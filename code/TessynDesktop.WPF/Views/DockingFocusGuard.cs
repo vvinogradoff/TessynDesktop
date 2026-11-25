@@ -46,6 +46,7 @@ public sealed class DockingFocusGuard : IDisposable
 	{
 		_manager = manager;
 		Policy = policy ?? new DockingFocusPolicy();
+		Current = this;
 		manager.ActiveContentChanged += OnDockingChanged;
 		manager.PreviewLostKeyboardFocus += OnPreviewLostKeyboardFocus;
 		_layoutProperty = DependencyPropertyDescriptor.FromProperty(DockingManager.LayoutProperty, typeof(DockingManager));
@@ -61,6 +62,14 @@ public sealed class DockingFocusGuard : IDisposable
 
 	/// <summary>Notes a user input seen anywhere in the process.</summary>
 	public void NoteInput() => Policy.NoteInput();
+
+	private static DockingFocusGuard? Current { get; set; }
+
+	/// <summary>
+	/// The app itself moves the keyboard focus on the user's behalf (the input box after the user opened a session, FR.6.20): the guard must not take it for the library's focus
+	/// following a layout change. A selection by keyboard automation or a slow load leaves no mouse or key input within the window, so the move notes one.
+	/// </summary>
+	public static void NoteDeliberateFocus() => Current?.NoteInput();
 
 	/// <summary>Notes a real docking change.</summary>
 	public void NoteDockingChange() => Policy.NoteLayoutChange();

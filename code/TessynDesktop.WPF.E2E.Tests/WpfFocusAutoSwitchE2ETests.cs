@@ -148,15 +148,16 @@ public sealed class WpfFocusAutoSwitchE2ETests : IDisposable
 			Assert.True(state.Panels.Single(p => p.Id == Focus).Selected);
 			Assert.False(state.Panels.Single(p => p.Id == Session).Selected);
 			Assert.Equal(0, _app.Count(ReasonText));
+			Assert.Equal(1, _app.Count(OpenReasonText));   // opening the session with an open item selected Focus (it already was: the call is the decision, logged once)
 
 			// Back to the Session view by hand. Amended 2026-11-25 (FR.6.25.6, TC.DS.63/71): opening a session with open items now selects Focus, once, with one log line.
 			await hook.BringForwardAsync(Session);
 			await hook.WaitStateAsync(r => r.Panels.Single(p => p.Id == Session).Selected, "the Session view selected");
 			await SwitchToAsync(process, QuietName, _quiet, 0);
-			Assert.Equal(0, _app.Count(OpenReasonText));
+			Assert.Equal(1, _app.Count(OpenReasonText));   // the quiet session did not add one
 			await SwitchToAsync(process, BusyName, _busy, 1);
 			await hook.WaitStateAsync(r => r.Panels.Single(p => p.Id == Focus).Selected && !r.Panels.Single(p => p.Id == Session).Selected, "Focus selected again for the session with an open item");
-			Assert.Equal(1, _app.Count(OpenReasonText));
+			Assert.Equal(2, _app.Count(OpenReasonText));
 			Assert.Equal(0, _app.Count(ReasonText));
 			AssertNoErrors();
 		}
