@@ -205,6 +205,34 @@ public sealed class WpfOpenDefaultE2ETests : OpenDefaultE2EBase
 	}
 }
 
+/// <summary>A group "Scripts" for ps1 with OS default OFF: the extension is registered, so the OS route launches it; a Ctrl+click would still preview.</summary>
+/// <remarks>Created by Claude</remarks>
+[Collection("wpf-app-e2e")]
+public sealed class WpfOpenDefaultRegisteredExtensionE2ETests : OpenDefaultE2EBase
+{
+	public WpfOpenDefaultRegisteredExtensionE2ETests() : base("{\"groups\":[{\"id\":\"scripts\",\"name\":\"Scripts\",\"patterns\":\"ps1\",\"autoClose\":false,\"osDefault\":false}]}")
+	{
+	}
+
+	[Fact]
+	public async Task TC_LK_84_CtrlShiftClick_on_a_script_of_a_registered_extension_launches_it_with_its_association()
+	{
+		var (process, page) = await StartAsync();
+		try
+		{
+			var at = await PointOfAsync(page, 2);
+			await page.ClickAsync(at.X, at.Y, modifiers: Ctrl | Shift);
+
+			Assert.True(await WaitForLogAsync(process, "Original open requested (test window, nothing started): " + Script), "No launch was logged. Log:\n" + Log);
+			Assert.DoesNotContain("Folder open requested", Log);
+		}
+		finally
+		{
+			Stop(process, page);
+		}
+	}
+}
+
 /// <summary>A group "Docs" for md with OS default on: a markdown path never opens a preview.</summary>
 /// <remarks>Created by Claude</remarks>
 [Collection("wpf-app-e2e")]

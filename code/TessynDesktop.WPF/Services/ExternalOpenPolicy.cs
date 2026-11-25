@@ -19,7 +19,7 @@ public enum ExternalOpenDecision
 /// <summary>
 /// The only place that decides what happens to a file handed to the system ("Open in default app", FR.26.10). Every type may open in the default
 /// app except the never-launched list of programs, scripts and shortcuts (<see cref="Constants.FileTypes.NeverLaunched"/>): such a file is shown in its
-/// folder instead, unless the user listed its extension in a preview group with "OS default" on (<c>lifted</c>). The name is judged the way Windows will
+/// folder instead, unless the user listed its extension in any preview group (<c>lifted</c>). The name is judged the way Windows will
 /// resolve it: trailing dots and spaces are dropped, alternate data streams are refused. A name with a control, format (right-to-left override,
 /// zero-width), private-use or surrogate character, or a non-ASCII extension, is refused (V8); the extension is compared ordinal and
 /// case-insensitively on the raw text, never through culture or invariant lowering.
@@ -34,7 +34,7 @@ public sealed class ExternalOpenPolicy
 	/// <summary>True when the default app may open a file with this name or path (an acceptable name that is not on the never-launched list).</summary>
 	public bool IsAllowed(string? fileNameOrPath) => Decide(fileNameOrPath) == ExternalOpenDecision.Open;
 
-	/// <summary>What to do with a file of this name or path; <paramref name="lifted"/> is true when a preview group with "OS default" lists its extension.</summary>
+	/// <summary>What to do with a file of this name or path; <paramref name="lifted"/> is true when any preview group lists its extension.</summary>
 	public ExternalOpenDecision Decide(string? fileNameOrPath, bool lifted = false)
 	{
 		var name = AcceptableName(fileNameOrPath);

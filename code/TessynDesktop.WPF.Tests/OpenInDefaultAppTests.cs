@@ -127,6 +127,18 @@ public sealed class OpenInDefaultAppTests : IDisposable
 	}
 
 	[Fact]
+	public async Task CtrlClickOnAFileOfAGroupWithoutOsDefault_StillPreviews()
+	{
+		_router.TakesFiles = true;   // the group takes it for a preview; OpensInOsDefault is false for it
+		await OpenWithPathAsync(Script, "run.ps1", "text/plain", Script);
+
+		_surface.RaisePathClicked(3, Script);
+
+		Assert.Single(_router.Files);
+		Assert.Empty(_original.Requested);
+	}
+
+	[Fact]
 	public async Task AProgramOrScript_ShowsItsFolder_AndSaysSo()
 	{
 		_original.Result = OriginalOpenResult.ShownInFolder;
@@ -356,12 +368,14 @@ public sealed class SystemOriginalFileLauncherTests : IDisposable
 		Assert.Empty(_starter.Opened);
 	}
 
-	[Fact]
-	public void AGroupWithOsDefault_LiftsTheDenyList_ForItsOwnExtensionsOnly()
+	[Theory]
+	[InlineData(true)]
+	[InlineData(false)]
+	public void AnExtensionListedInAGroup_LiftsTheDenyList_ForThatExtensionOnly_WhateverTheOsDefaultOption(bool osDefault)
 	{
 		var script = MakeFile("run.ps1");
 		var program = MakeFile("setup.exe");
-		var group = new PreviewGroupModel { Id = "g", Name = "Scripts", Patterns = "ps1", OsDefault = true };
+		var group = new PreviewGroupModel { Id = "g", Name = "Scripts", Patterns = "ps1", OsDefault = osDefault };
 
 		Assert.Equal(OriginalOpenResult.Opened, Launcher(group).TryOpenOriginal(script));
 		Assert.Equal(OriginalOpenResult.ShownInFolder, Launcher(group).TryOpenOriginal(program));
@@ -370,11 +384,11 @@ public sealed class SystemOriginalFileLauncherTests : IDisposable
 	}
 
 	[Fact]
-	public void AGroupWithoutOsDefault_DoesNotLiftTheDenyList()
+	public void WithoutAGroupForTheExtension_TheDenyListHolds()
 	{
 		var script = MakeFile("run.ps1");
 
-		Assert.Equal(OriginalOpenResult.ShownInFolder, Launcher(new PreviewGroupModel { Id = "g", Name = "Scripts", Patterns = "ps1" }).TryOpenOriginal(script));
+		Assert.Equal(OriginalOpenResult.ShownInFolder, Launcher(new PreviewGroupModel { Id = "g", Name = "Docs", Patterns = "md" }).TryOpenOriginal(script));
 		Assert.Empty(_starter.Opened);
 	}
 

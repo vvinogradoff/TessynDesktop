@@ -150,7 +150,7 @@ public static partial class Constants
 		/// <summary>
 		/// The types that are never launched from Tessyn: programs, scripts, shortcuts and system or installer files (FR.26.10, decision of
 		/// 2026-11-25; it replaces the allow-list of FR.23.18). Such a file is shown in its folder instead. Every other type may open in the OS
-		/// default app. A preview group with "OS default" on lifts the list for its own extensions.
+		/// default app. An extension listed in any preview group lifts the list for that extension.
 		/// </summary>
 		public static readonly IReadOnlySet<string> NeverLaunched = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 		{

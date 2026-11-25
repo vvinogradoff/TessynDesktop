@@ -4,7 +4,7 @@ namespace TessynDesktop.WPF.Services;
 
 /// <summary>
 /// <see cref="IOriginalFileLauncher"/>: the checks before the original of a file leaves Tessyn (FR.26.10). The name must be acceptable and decides open or
-/// folder through <see cref="ExternalOpenPolicy"/> (a preview group with "OS default" on lifts the never-launched list for its own extensions). The
+/// folder through <see cref="ExternalOpenPolicy"/> (an extension listed in any preview group lifts the never-launched list). The
 /// path must be a local absolute one: a drive letter, no UNC or device path, no alternate data stream, not on a network drive, not reached through a
 /// symbolic link or junction (the file or any folder above it), and the file must exist. Anything else is <see cref="OriginalOpenResult.Unreachable"/>
 /// and the caller falls back to the cache copy.
@@ -32,7 +32,7 @@ public sealed class SystemOriginalFileLauncher : IOriginalFileLauncher
 		if (string.IsNullOrWhiteSpace(absolutePath))
 			return OriginalOpenResult.Unreachable;
 
-		var lifted = _matcher.MatchFile(_settings.Groups, absolutePath)?.Group.OsDefault == true;
+		var lifted = _matcher.MatchFile(_settings.Groups, absolutePath) != null;   // an extension listed in any preview group was registered on purpose (FR.26.10)
 		var decision = _policy.Decide(absolutePath, lifted);
 		if (decision == ExternalOpenDecision.Refused)
 		{
