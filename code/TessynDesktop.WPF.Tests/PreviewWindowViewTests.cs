@@ -273,8 +273,8 @@ public sealed class PreviewWindowViewTests
 			client.Files["t"] = ("note.txt", "text/plain", "plain"u8.ToArray());
 			client.Files["c"] = ("main.cpp", "text/plain", "int main() {}"u8.ToArray());
 
-			// Source for markdown only; Open in default app for the types on the FR.23.18 list; each shown, not just not collapsed
-			foreach (var (handle, name, sourceShown, openShown) in new[] { ("h", "note.md", true, true), ("t", "note.txt", false, true), ("c", "main.cpp", false, false) })
+			// Source for markdown only; Open in default app for every file that is not refused (FR.26.10); each shown, not just not collapsed
+			foreach (var (handle, name, sourceShown, openShown) in new[] { ("h", "note.md", true, true), ("t", "note.txt", false, true), ("c", "main.cpp", false, true) })
 			{
 				PumpUntilLoaded(viewModel, new PreviewItemModel { Kind = PreviewItemKind.File, FileName = name }, new PreviewTarget(handle, name), client);
 				Layout((FrameworkElement)window.Content);

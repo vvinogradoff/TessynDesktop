@@ -36,6 +36,11 @@ public sealed class FakePreviewRouter : IPreviewRouter
 		StateChanged?.Invoke(this, EventArgs.Empty);
 	}
 
+	/// <summary>The file extensions (with the dot) a group with "OS default" on would take; empty by default.</summary>
+	public HashSet<string> OsDefaultExtensions { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+	public bool OpensInOsDefault(string? fileName) => fileName != null && OsDefaultExtensions.Contains(Path.GetExtension(fileName));
+
 	public bool WouldRouteFile(string? fileName) => false;
 
 	public bool TryOpenFile(PreviewItemModel item, PreviewTarget fileHandle, ITessynClient client) => false;

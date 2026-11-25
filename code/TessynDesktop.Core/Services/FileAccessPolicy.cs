@@ -66,6 +66,12 @@ public static class FileAccessPolicy
 		"mcp-tokens", "mcp", "profiles", "clients",
 	};
 
+	/// <summary>Image types the desktop client renders but the web client cannot: the relay keeps its allow-list without them (FR.26.10).</summary>
+	private static readonly HashSet<string> RelayRefusedExtensions = new(StringComparer.OrdinalIgnoreCase) { ".tif", ".tiff" };
+
+	/// <summary>True when the relay (web) transport may not read the file's type, although the daemon classifies it (tiff).</summary>
+	public static bool IsRefusedOnRelay(string path) => RelayRefusedExtensions.Contains(Path.GetExtension(path));
+
 	/// <summary>Type class and MIME type from the extension; <see cref="FileTypeClass.Other"/> with a generic MIME type for the rest.</summary>
 	public static (FileTypeClass Class, string Mime) Classify(string path)
 	{
@@ -246,6 +252,8 @@ public static class FileAccessPolicy
 		map[".gif"]  = (FileTypeClass.Image, "image/gif");
 		map[".webp"] = (FileTypeClass.Image, "image/webp");
 		map[".bmp"]  = (FileTypeClass.Image, "image/bmp");
+		map[".tif"]  = (FileTypeClass.Image, "image/tiff");   // the desktop client renders tiff; the relay refuses it (RelayRefusedExtensions)
+		map[".tiff"] = (FileTypeClass.Image, "image/tiff");
 		map[".svg"]  = (FileTypeClass.Text, "text/plain");   // svg can carry script: text, not an image
 
 		map[".mp4"]  = (FileTypeClass.Video, "video/mp4");

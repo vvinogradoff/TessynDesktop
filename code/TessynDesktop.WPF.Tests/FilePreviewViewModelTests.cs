@@ -201,14 +201,14 @@ public sealed class FilePreviewViewModelTests : IDisposable
 	[InlineData("code.vbs", "text/plain")]
 	[InlineData("installer.msi", "application/octet-stream")]
 	[InlineData("saver.scr", "application/octet-stream")]
-	public async Task ExecutablesAndScripts_CanNeverBeOpenedExternally(string name, string mime)
+	public async Task ExecutablesAndScripts_AreNeverLaunched_NotFromTheCacheCopyEither(string name, string mime)
 	{
 		await Open("h", name, mime, "MZ payload");
 
-		Assert.False(_preview.CanOpenExternally);
-		Assert.False(_preview.OpenExternalCommand.CanExecute(null));
+		Assert.True(_preview.CanOpenExternally);   // the button shows for every file that is not refused (FR.26.10): without an original it only says why nothing starts
 		await _preview.OpenExternalCommand.ExecuteAsync(null);
 
+		Assert.Equal(Constants.Texts.NotStartedNote, _preview.Message);
 		Assert.Empty(_external.Opened);
 		Assert.False(Directory.Exists(_temp.Paths.PreviewCacheDirectory) && Directory.EnumerateFiles(_temp.Paths.PreviewCacheDirectory, "*", SearchOption.AllDirectories).Any());
 	}

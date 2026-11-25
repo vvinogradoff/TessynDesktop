@@ -4,7 +4,7 @@ namespace TessynDesktop.WPF.Services;
 
 /// <summary>
 /// <see cref="IExternalFileLauncher"/> of a <c>--test-window</c> run: starts nothing (a media player or document viewer would open on the user's
-/// desktop), applies the same two gates as <see cref="SystemExternalFileLauncher"/> only as far as the allowlist, and logs what it was asked to open.
+/// desktop), applies the same two gates as <see cref="SystemExternalFileLauncher"/> only as far as the never-launched list, and logs what it was asked to open.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class LoggingExternalFileLauncher : IExternalFileLauncher

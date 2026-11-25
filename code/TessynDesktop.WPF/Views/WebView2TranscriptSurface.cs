@@ -80,6 +80,8 @@ public sealed class WebView2TranscriptSurface : ITranscriptSurface
 
 	public event EventHandler<PathClickedEventArgs>? PathClicked;
 
+	public event EventHandler<PathClickedEventArgs>? PathExternalRequested;
+
 	public event EventHandler<PathClickedEventArgs>? PathImageRequested;
 
 	public event EventHandler<TranscriptPaintedEventArgs>? Painted;
@@ -426,7 +428,16 @@ public sealed class WebView2TranscriptSurface : ITranscriptSurface
 					break;
 				case "path" when TokenMatches(root):
 					if (root.GetProperty("path").GetString() is { Length: > 0 } path)
-						PathClicked?.Invoke(this, new PathClickedEventArgs(root.GetProperty("i").GetInt32(), path));
+					{
+						// FR.26.10: the page marks an open in the OS default app (Ctrl+Shift+click, or its menu entry); the flag is validated like every page message:
+						// only a JSON true counts, and the daemon still checks that the path occurs in the entry.
+						var external = root.TryGetProperty(Constants.OpenDefault.PageMessageFlag, out var flag) && flag.ValueKind == JsonValueKind.True;
+						var args = new PathClickedEventArgs(root.GetProperty("i").GetInt32(), path);
+						if (external)
+							PathExternalRequested?.Invoke(this, args);
+						else
+							PathClicked?.Invoke(this, args);
+					}
 					break;
 				case "pathImage" when TokenMatches(root):
 					if (root.GetProperty("path").GetString() is { Length: > 0 } imagePath)

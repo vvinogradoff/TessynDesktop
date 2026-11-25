@@ -125,6 +125,27 @@ public sealed class FocusCardPathViewTests
 	}
 
 	[Fact]
+	public void TC_LK_80_CtrlShiftClickOnAPath_OpensTheOriginalInTheOs_NotThePreview()
+	{
+		var opened = new List<FocusPathRequest>();
+		bool taken = false, altTaken = false;
+		StaTestRunner.Run(() =>
+		{
+			var (focus, panel) = Show(Item(1));
+			focus.PathActivated += (_, r) => opened.Add(r);
+			var card = Descendants<FocusCardText>(panel).Single();
+			var point = CentreOf(card, Relative);
+
+			taken = card.TryActivatePathAt(point, ModifierKeys.Control | ModifierKeys.Shift);
+			altTaken = card.TryActivatePathAt(point, ModifierKeys.Shift);   // Shift alone is no gesture
+		});
+
+		Assert.True(taken);
+		Assert.False(altTaken);
+		Assert.Equal(new FocusPathRequest("a", "A1", Relative, false, External: true), Assert.Single(opened));
+	}
+
+	[Fact]
 	public void TC_FX_25_CtrlClickOnAPathOfAnExpandedClosedCard_IsMarkedClosed()
 	{
 		var opened = new List<FocusPathRequest>();

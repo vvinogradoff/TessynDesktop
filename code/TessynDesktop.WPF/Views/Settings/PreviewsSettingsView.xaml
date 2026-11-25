@@ -17,11 +17,13 @@
                     <ColumnDefinition Width="160" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="86" />
+                    <ColumnDefinition Width="86" />
                     <ColumnDefinition Width="92" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Style="{StaticResource SettingsLabel}" Margin="0" Text="Name" />
                 <TextBlock Grid.Column="1" Style="{StaticResource SettingsLabel}" Margin="8,0,0,0" Text="Patterns" />
                 <TextBlock Grid.Column="2" Style="{StaticResource SettingsLabel}" Margin="8,0,0,0" Text="Auto-close" />
+                <TextBlock Grid.Column="3" Style="{StaticResource SettingsLabel}" Margin="8,0,0,0" Text="OS default" ToolTip="Files of these types never open a preview: they open straight in the default Windows app" />
             </Grid>
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
@@ -56,13 +58,16 @@
                                 <ColumnDefinition Width="160" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="86" />
+                                <ColumnDefinition Width="86" />
                                 <ColumnDefinition Width="92" />
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="GroupNameBox" Grid.Column="0" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding NameAutomationName}" />
                             <TextBox Grid.Column="1" Margin="8,0,0,0" Text="{Binding Patterns, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="{Binding PatternsAutomationName}" />
                             <CheckBox Grid.Column="2" Margin="8,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="0" IsChecked="{Binding AutoClose}"
                                       AutomationProperties.Name="{Binding AutoCloseAutomationName}" />
-                            <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right">
+                            <CheckBox Grid.Column="3" Margin="8,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="0" IsChecked="{Binding OsDefault}"
+                                      AutomationProperties.Name="{Binding OsDefaultAutomationName}" ToolTip="Open files of these types in the default Windows app, never in a preview" />
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right">
                                 <Button Content="▲" Width="26" Margin="0,0,2,0" ToolTip="Move up" AutomationProperties.Name="{Binding UpAutomationName}"
                                         Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" />
                                 <Button Content="▼" Width="26" Margin="0,0,2,0" ToolTip="Move down" AutomationProperties.Name="{Binding DownAutomationName}"

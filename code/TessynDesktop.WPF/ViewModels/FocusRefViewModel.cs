@@ -13,17 +13,19 @@ public sealed partial class FocusRefViewModel
 
 	private readonly Action<FocusRefViewModel> _activate;
 	private readonly Action<FocusRefViewModel>? _activateSystem;
+	private readonly Action<FocusRefViewModel>? _activateExternal;
 
-	public FocusRefViewModel(AttentionRefDto reference, Action<FocusRefViewModel> activate, Action<FocusRefViewModel>? activateSystem = null)
+	public FocusRefViewModel(AttentionRefDto reference, Action<FocusRefViewModel> activate, Action<FocusRefViewModel>? activateSystem = null, Action<FocusRefViewModel>? activateExternal = null)
 	{
 		Reference = reference;
 		_activate = activate;
 		_activateSystem = activateSystem;
+		_activateExternal = activateExternal;
 		Label = LabelOf(reference);
 		ToolTip = reference.Kind switch
 		{
 			EntryKind => "Jump to this place in the output",
-			FileKind => reference.Path ?? reference.Name ?? string.Empty,
+			FileKind => (reference.Path ?? reference.Name ?? string.Empty) + "\n" + Constants.OpenDefault.CtrlShiftClickLine,
 			UrlKind => (reference.Url ?? string.Empty) + "\n" + Constants.SystemBrowser.CtrlClickLine,
 			_ => string.Empty,
 		};
@@ -40,6 +42,12 @@ public sealed partial class FocusRefViewModel
 
 	/// <summary>True for a url reference: only those have the system-browser gesture and menu entry (FR.26.9).</summary>
 	public bool IsUrl => Kind == UrlKind;
+
+	/// <summary>True when the reference has a context menu: a url (system browser) or a file (default app).</summary>
+	public bool HasMenu => IsUrl || IsFile;
+
+	/// <summary>True for a file reference: only those have the open-in-default-app gesture and menu entry (FR.26.10).</summary>
+	public bool IsFile => Kind == FileKind;
 
 	/// <summary>False for a kind this client does not know (it is listed but inert).</summary>
 	public bool IsKnown => Kind is EntryKind or FileKind or UrlKind;
@@ -64,4 +72,8 @@ public sealed partial class FocusRefViewModel
 	/// <summary>FR.26.9: Ctrl+click and the "Open in system browser" entry; the system launcher, never the router.</summary>
 	[RelayCommand(CanExecute = nameof(IsUrl))]
 	private void OpenInSystemBrowser() => _activateSystem?.Invoke(this);
+
+	/// <summary>FR.26.10: Ctrl+Shift+click and the "Open in default app" entry of a file reference; the original in the OS default app, never a preview.</summary>
+	[RelayCommand(CanExecute = nameof(IsFile))]
+	private void OpenInDefaultApp() => _activateExternal?.Invoke(this);
 }

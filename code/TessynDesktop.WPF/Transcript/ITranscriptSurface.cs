@@ -51,6 +51,9 @@ public interface ITranscriptSurface
 	/// <summary>The user clicked a local-path chip under an assistant entry (FR.26.5).</summary>
 	event EventHandler<PathClickedEventArgs>? PathClicked;
 
+	/// <summary>The user asked to open a path in the OS default app (Ctrl+Shift+click or the page's "Open in default app", FR.26.10); never a preview.</summary>
+	event EventHandler<PathClickedEventArgs>? PathExternalRequested;
+
 	/// <summary>The page shows an image path inline and asks for the image (FR.26.5): answer with <see cref="ShowPathImage"/>.</summary>
 	event EventHandler<PathClickedEventArgs>? PathImageRequested;
 

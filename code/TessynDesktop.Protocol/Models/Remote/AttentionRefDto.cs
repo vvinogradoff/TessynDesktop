@@ -1,8 +1,9 @@
 namespace TessynDesktop.Models.Remote;
 
 /// <summary>
-/// A reference on a Focus item (FR.23 amendment): an entry of a session transcript, a file or a URL. Never carries an absolute
-/// path; a client reads a file through <see cref="RefId"/> and <c>file.read</c>.
+/// A reference on a Focus item (FR.23 amendment): an entry of a session transcript, a file or a URL. Carries no absolute path on the
+/// relay; a client reads a file through <see cref="RefId"/> and <c>file.read</c>. Only the loopback transport (the local desktop client)
+/// also gets <see cref="AbsolutePath"/>, so that it can open the original file in the OS default app (FR.26.10).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed record AttentionRefDto
@@ -40,6 +41,9 @@ public sealed record AttentionRefDto
 
 	/// <summary>Path relative to the session's working directory, with forward slashes; omitted when the file lies outside it.</summary>
 	public string? Path { get; init; }
+
+	/// <summary>The resolved full path of the file. Filled only for the loopback transport, never over the relay (FR.26.10).</summary>
+	public string? AbsolutePath { get; init; }
 
 	public long? Size { get; init; }
 	public string? Mime { get; init; }

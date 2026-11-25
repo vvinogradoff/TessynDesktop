@@ -415,6 +415,9 @@ public sealed partial class FakeTessynClient : ITessynClient
 	/// <summary>When set, every <see cref="FilePreviewAsync"/> is refused with this message (for example the daemon's FileAccess refusal).</summary>
 	public string? FilePreviewRefusal { get; set; }
 
+	/// <summary>The resolved full path the loopback daemon reports for a handle (FR.26.10); a handle without one is answered without <c>AbsolutePath</c>, like the relay.</summary>
+	public Dictionary<string, string> PreviewAbsolutePaths { get; } = [];
+
 	/// <summary>Handles <see cref="FilePreviewAsync"/> issues, by "nodeId|entryId|path".</summary>
 	public Dictionary<string, string> PreviewHandles { get; } = [];
 
@@ -454,7 +457,7 @@ public sealed partial class FakeTessynClient : ITessynClient
 			throw new TessynRpcException(RemoteProtocol.ErrorCodes.InvalidParams, "The path does not occur in this entry");
 
 		var file = Files[handle];
-		return Task.FromResult(new FilePreviewResult(handle, file.Name, file.Mime, file.Bytes.Length, DateTimeOffset.UnixEpoch));
+		return Task.FromResult(new FilePreviewResult(handle, file.Name, file.Mime, file.Bytes.Length, DateTimeOffset.UnixEpoch, PreviewAbsolutePaths.GetValueOrDefault(handle)));
 	}
 
 	public Task<FilePreviewResult> FilePreviewForItemAsync(string nodeId, string itemId, string path, CancellationToken cancellationToken = default)
@@ -467,7 +470,7 @@ public sealed partial class FakeTessynClient : ITessynClient
 			throw new TessynRpcException(RemoteProtocol.ErrorCodes.InvalidParams, "The path does not occur in this item");
 
 		var file = Files[handle];
-		return Task.FromResult(new FilePreviewResult(handle, file.Name, file.Mime, file.Bytes.Length, DateTimeOffset.UnixEpoch));
+		return Task.FromResult(new FilePreviewResult(handle, file.Name, file.Mime, file.Bytes.Length, DateTimeOffset.UnixEpoch, PreviewAbsolutePaths.GetValueOrDefault(handle)));
 	}
 
 	/// <summary>When set, answers every <see cref="AttachmentImportAsync"/> (nodeId, sourcePath); throw a <see cref="TessynRpcException"/> to refuse. Default: succeeds with a path under <c>a temp folder</c>.</summary>

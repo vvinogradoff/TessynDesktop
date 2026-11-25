@@ -238,6 +238,6 @@ public sealed class InlineVideoTests : IDisposable
 		Assert.DoesNotContain(".avi", Constants.FileTypes.Video);
 		Assert.DoesNotContain(".wmv", Constants.FileTypes.Video);
 		Assert.All(new[] { ".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v", ".wmv" }, e => Assert.Contains(e, Constants.FileTypes.InlineVideo));
-		Assert.All(new[] { ".mkv", ".avi", ".wmv" }, e => Assert.Contains(e, Constants.FileTypes.ExternallyOpenable));
+		Assert.All(new[] { ".mkv", ".avi", ".wmv" }, e => Assert.True(new ExternalOpenPolicy().IsAllowed("clip" + e)));
 	}
 }

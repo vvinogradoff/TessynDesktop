@@ -107,17 +107,42 @@ public sealed class FocusCardText : RichTextBox
 	/// <summary>Opens a marked path: the card's item asks the session to preview it (FR.23.30).</summary>
 	public void ActivatePath(string path) => Item?.OpenPath(path);
 
+	/// <summary>Opens a marked path in the OS default app: the card's item asks the session to open the original (FR.26.10).</summary>
+	public void OpenPathExternal(string path) => Item?.OpenPathExternal(path);
+
 	/// <summary>
-	/// A press at <paramref name="point"/> with <paramref name="modifiers"/>: Ctrl+left on a marked path opens it and the press is taken (true); any other
-	/// press is left to the text selection (false), so a plain click and a drag select as before (FR.23.25).
+	/// A press at <paramref name="point"/> with <paramref name="modifiers"/>: Ctrl+left on a marked path opens its preview, Ctrl+Shift+left opens the original in
+	/// the OS default app (FR.26.10), and the press is taken (true); any other press is left to the text selection (false), so a plain click and a drag select
+	/// as before (FR.23.25).
 	/// </summary>
 	public bool TryActivatePathAt(Point point, ModifierKeys modifiers)
 	{
 		if ((modifiers & ModifierKeys.Control) == 0 || PathAt(point) is not { } path)
 			return false;
 
-		ActivatePath(path);
+		if ((modifiers & (ModifierKeys.Shift | ModifierKeys.Alt)) == ModifierKeys.Shift)
+			OpenPathExternal(path);
+		else
+			ActivatePath(path);
+
 		return true;
+	}
+
+	/// <summary>FR.26.10: a right-click on a marked path offers "Open in default app" and Copy; anywhere else the text keeps its own menu.</summary>
+	protected override void OnContextMenuOpening(ContextMenuEventArgs e)
+	{
+		if (PathAt(Mouse.GetPosition(this)) is { } path)
+		{
+			var menu = new ContextMenu();
+			var open = new MenuItem { Header = Constants.OpenDefault.MenuHeader, InputGestureText = Constants.OpenDefault.Gesture };
+			open.Click += (_, _) => OpenPathExternal(path);
+			menu.Items.Add(open);
+			menu.Items.Add(new MenuItem { Header = "Copy", Command = ApplicationCommands.Copy, CommandTarget = this });
+			menu.Closed += (_, _) => ClearValue(ContextMenuProperty);
+			ContextMenu = menu;
+		}
+
+		base.OnContextMenuOpening(e);
 	}
 
 	protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs e)

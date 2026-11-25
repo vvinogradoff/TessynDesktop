@@ -161,7 +161,12 @@ function onLinkClick(e) {
     return;
   }
   const pth = e.target.closest && e.target.closest('.pth, img.pimg');
-  if (pth) { if (PathSlots.opens(e)) { const p = pathOf(pth); if (p) { e.preventDefault(); post({ ev: 'path', tok: S.tok, i: p.i, path: p.path }); } } return; }
+  if (pth) {
+    // Ctrl+click previews; Ctrl+Shift+click opens the original in the OS default app (FR.26.10). A plain click only selects.
+    const ext = PathSlots.forcesExternal(e);
+    if (PathSlots.opens(e) || ext) { const p = pathOf(pth); if (p) { e.preventDefault(); post(ext ? { ev: 'path', tok: S.tok, i: p.i, path: p.path, external: true } : { ev: 'path', tok: S.tok, i: p.i, path: p.path }); } }
+    return;
+  }
   const a = e.target.closest && e.target.closest('a');
   if (!a) return;
   e.preventDefault();

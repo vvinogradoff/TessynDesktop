@@ -27,12 +27,15 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 	private readonly IUiDispatcher _ui;
 	private readonly ILogger<FilePreviewViewModel> _logger;
 	private readonly IVideoThumbnailService? _thumbnails;
+	private readonly IOriginalFileLauncher? _original;
 	private readonly bool _ownsSurface;
 	private readonly Dictionary<string, string> _openedVideos = new(StringComparer.Ordinal);
+	private readonly Dictionary<string, string> _openedCopies = new(StringComparer.Ordinal);
 
 	private CancellationTokenSource? _cts;
 	private int _loadToken;
 	private string? _handle;
+	private string? _originalPath;
 	private string? _rawName;
 	private string? _cachedPath;
 	private string? _markdownSource;
@@ -80,9 +83,11 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 		IUiDispatcher ui,
 		ILogger<FilePreviewViewModel> logger,
 		IVideoThumbnailService? thumbnails = null,
-		bool ownsSurface = false)
+		bool ownsSurface = false,
+		IOriginalFileLauncher? original = null)
 	{
 		_ownsSurface = ownsSurface;
+		_original = original;
 		_thumbnails = thumbnails;
 		_loader = loader;
 		_surface = surface;
@@ -117,6 +122,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 		IsOpen = true;
 		Title = target.Name;
 		_handle = target.Handle;
+		_originalPath = target.OriginalPath;
 		IsLoading = true;
 		var token = ++_loadToken;
 		var cts = _cts = new CancellationTokenSource();
@@ -182,6 +188,28 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 
 		_openedVideos[key] = loaded.FilePath;
 		_logger.LogInformation("Opening an inline video in the default player: {Name} ({Size} bytes)", loaded.Name, loaded.Size);
+		return _external.TryOpen(loaded.FilePath);
+	}
+
+	/// <summary>
+	/// Opens the cache copy of the file behind a handle in the default app (FR.26.10 fallback when the original cannot be reached): copied into the preview cache
+	/// once per <paramref name="key"/> and launched through <see cref="IExternalFileLauncher"/>, whose type and cache-only gates apply. False when it could not be
+	/// fetched or started.
+	/// </summary>
+	public async Task<bool> OpenCacheCopyInDefaultAppAsync(string handle, string key, CancellationToken cancellationToken)
+	{
+		if (_openedCopies.TryGetValue(key, out var cached) && File.Exists(cached))
+			return _external.TryOpen(cached);
+
+		var loaded = await _loader.LoadAsync(handle, saveToFile: true, progress: null, cancellationToken);
+		if (loaded.Refusal != null || loaded.FilePath == null)
+		{
+			_store.Delete(loaded.FilePath);
+			return false;
+		}
+
+		_openedCopies[key] = loaded.FilePath;
+		_logger.LogInformation("Opening the cache copy in the default app: {Name} ({Size} bytes)", loaded.Name, loaded.Size);
 		return _external.TryOpen(loaded.FilePath);
 	}
 
@@ -254,7 +282,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 		Kind = loaded.Kind;
 		_logger.LogInformation("Preview opened: {Name} ({Kind}, {Size} bytes){Refused}", loaded.Name, loaded.Kind, loaded.Size, loaded.Refusal == null ? string.Empty : " refused");
 		_cachedPath = loaded.FilePath;
-		CanOpenExternally = _openPolicy.IsAllowed(loaded.Name) && loaded.Refusal == null;
+		CanOpenExternally = _openPolicy.Decide(loaded.Name, lifted: true) != ExternalOpenDecision.Refused && (loaded.Refusal == null || loaded.Kind == PreviewKind.Unsupported);   // every file that is not refused (FR.26.10): a type without a preview still opens in the OS
 		if (loaded.Refusal != null)
 		{
 			Error = loaded.Refusal;
@@ -361,14 +389,39 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 
 	private bool CanOpen() => CanOpenExternally && !IsLoading;
 
-	/// <summary>Opens the file in the system's default app, for allowlisted document and media types only; downloads it first when it is not in the cache yet (a PDF, a markdown or text file).</summary>
+	/// <summary>
+	/// Opens the original file in the system's default app (FR.26.10), or its folder for a program or script; without a reachable original the cache copy opens,
+	/// downloaded first when it is not in the cache yet (a PDF, a markdown or text file).
+	/// </summary>
 	[RelayCommand(CanExecute = nameof(CanOpen))]
 	private async Task OpenExternalAsync()
 	{
 		var name = _rawName ?? Title;   // the policy judges the real name, never the display form
 		var handle = _handle;
-		if (handle == null || !_openPolicy.IsAllowed(name))
+		if (handle == null || _openPolicy.Decide(name, lifted: true) == ExternalOpenDecision.Refused)
 			return;
+
+		// The original first (FR.26.10): a program or script shows its folder; an unreachable original falls back to the cache copy below.
+		if (_originalPath != null && _original != null)
+		{
+			switch (_original.TryOpenOriginal(_originalPath))
+			{
+				case OriginalOpenResult.Opened:
+					return;
+				case OriginalOpenResult.ShownInFolder:
+					Message = Constants.Texts.OpenedFolderNote;
+					return;
+				case OriginalOpenResult.Refused or OriginalOpenResult.Failed:
+					Message = Constants.Texts.OpenInDefaultAppFailed;
+					return;
+			}
+		}
+
+		if (!_openPolicy.IsAllowed(name))
+		{
+			Message = Constants.Texts.NotStartedNote;   // no original to show: a program or script has no cache copy to launch
+			return;
+		}
 
 		var token = _loadToken;
 		try
@@ -434,6 +487,7 @@ public sealed partial class FilePreviewViewModel : ObservableObject, IDisposable
 	private void Reset()
 	{
 		_handle = null;
+		_originalPath = null;
 		_rawName = null;
 		_markdownSource = null;
 		_markdownHtml = null;

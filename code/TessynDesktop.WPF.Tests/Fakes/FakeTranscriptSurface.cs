@@ -94,6 +94,8 @@ public sealed class FakeTranscriptSurface : ITranscriptSurface
 
 	public event EventHandler<PathClickedEventArgs>? PathClicked;
 
+	public event EventHandler<PathClickedEventArgs>? PathExternalRequested;
+
 	public event EventHandler<PathClickedEventArgs>? PathImageRequested;
 
 	public List<(int Entry, string Path, string? Src, bool Denied)> PathImages { get; } = [];
@@ -105,6 +107,8 @@ public sealed class FakeTranscriptSurface : ITranscriptSurface
 	public void GoToEntry(int index, string? quote, bool highlight) => Calls.Add($"goto:{index}:{quote ?? "-"}:{(highlight ? "hl" : "nohl")}");
 
 	public void RaiseViewChanged(int topIndex, bool atBottom) => ViewChanged?.Invoke(this, new ViewAnchorEventArgs(topIndex, atBottom));
+
+	public void RaisePathExternalRequested(int entryIndex, string path) => PathExternalRequested?.Invoke(this, new PathClickedEventArgs(entryIndex, path));
 
 	public void RaisePathClicked(int entryIndex, string path) => PathClicked?.Invoke(this, new PathClickedEventArgs(entryIndex, path));
 

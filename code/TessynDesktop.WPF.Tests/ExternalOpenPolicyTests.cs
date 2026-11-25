@@ -5,7 +5,8 @@ using TessynDesktop.WPF.Tests.Fakes;
 namespace TessynDesktop.WPF.Tests;
 
 /// <summary>
-/// The security rule of the preview pane: only documents and media may be handed to the default app; an executable or script never.
+/// The security rule of "Open in default app" (FR.26.10): every type may be handed to the default app except programs, scripts and shortcuts, which are shown in
+/// their folder instead; a preview group with "OS default" on lifts the list for its own extensions.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class ExternalOpenPolicyTests
@@ -29,7 +30,14 @@ public sealed class ExternalOpenPolicyTests
 	[InlineData("page.html")]
 	[InlineData("page.HTM")]
 	[InlineData("dir/with/slashes/readme.md")]
-	public void DocumentsAndMedia_AreAllowed(string name) => Assert.True(_policy.IsAllowed(name));
+	[InlineData("song.mp3")]
+	[InlineData("report.docx")]
+	[InlineData("archive.zip")]
+	[InlineData("drawing.svg")]
+	[InlineData("Program.cs")]
+	[InlineData("script.sh")]
+	[InlineData("code.mjs")]
+	public void EverythingThatIsNotOnTheDenyList_IsAllowed(string name) => Assert.True(_policy.IsAllowed(name));
 
 	[Theory]
 	[InlineData("setup.exe")]
@@ -40,7 +48,6 @@ public sealed class ExternalOpenPolicyTests
 	[InlineData("shortcut.lnk")]
 	[InlineData("link.url")]
 	[InlineData("code.js")]
-	[InlineData("code.mjs")]
 	[InlineData("code.vbs")]
 	[InlineData("code.vbe")]
 	[InlineData("code.wsf")]
@@ -54,14 +61,57 @@ public sealed class ExternalOpenPolicyTests
 	[InlineData("tool.jar")]
 	[InlineData("settings.reg")]
 	[InlineData("applet.cpl")]
-	[InlineData("drawing.svg")]
-	[InlineData("script.sh")]
-	[InlineData("Program.cs")]
+	[InlineData("code.jse")]
+	[InlineData("code.wsh")]
+	[InlineData("patch.msp")]
+	[InlineData("patch.mst")]
+	[InlineData("module.psd1")]
+	[InlineData("pack.appx")]
+	[InlineData("pack.appxbundle")]
+	[InlineData("pack.msix")]
+	[InlineData("pack.msixbundle")]
+	[InlineData("deploy.application")]
+	[InlineData("widget.gadget")]
+	[InlineData("folder.library-ms")]
+	[InlineData("page.settingcontent-ms")]
+	[InlineData("cmd.scf")]
+	[InlineData("setup.inf")]
+	[InlineData("driver.sys")]
+	[InlineData("control.ocx")]
+	[InlineData("help.chm")]
+	public void ProgramsScriptsAndShortcuts_AreShownInTheirFolder_NeverLaunched(string name)
+	{
+		Assert.False(_policy.IsAllowed(name));
+		Assert.Equal(ExternalOpenDecision.ShowInFolder, _policy.Decide(name));
+	}
+
+	[Theory]
 	[InlineData("noextension")]
 	[InlineData(".md")]
+	[InlineData("Makefile")]
+	public void AFileWithoutAnExtension_IsShownInItsFolder(string name) => Assert.Equal(ExternalOpenDecision.ShowInFolder, _policy.Decide(name));
+
+	[Theory]
 	[InlineData("")]
 	[InlineData(null)]
-	public void ExecutablesScriptsAndOtherTypes_AreRefused(string? name) => Assert.False(_policy.IsAllowed(name));
+	public void NoName_IsRefused(string? name) => Assert.Equal(ExternalOpenDecision.Refused, _policy.Decide(name));
+
+	[Theory]
+	[InlineData("run.ps1")]
+	[InlineData("setup.exe")]
+	[InlineData("run.EXE.")]
+	public void AnExtensionOfAnOsDefaultGroup_LiftsTheDenyList(string name)
+	{
+		Assert.Equal(ExternalOpenDecision.ShowInFolder, _policy.Decide(name));
+		Assert.Equal(ExternalOpenDecision.Open, _policy.Decide(name, lifted: true));
+	}
+
+	[Theory]
+	[InlineData("a.md\u0000.exe")]
+	[InlineData("report.pdf:evil.exe")]
+	[InlineData("annual\u202Efdp.png")]
+	[InlineData("picture.pn\u0261")]
+	public void TheLiftNeverRescuesAnUnacceptableName(string name) => Assert.Equal(ExternalOpenDecision.Refused, _policy.Decide(name, lifted: true));
 
 	[Theory]
 	[InlineData("run.exe.")]

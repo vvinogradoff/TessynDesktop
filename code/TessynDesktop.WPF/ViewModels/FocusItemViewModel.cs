@@ -63,6 +63,9 @@ public sealed partial class FocusItemViewModel : ObservableObject
 	/// <summary>A path written in this card's title or body was activated (Ctrl+click or Invoke, FR.23.30).</summary>
 	public void OpenPath(string path) => _owner.ActivatePath(this, path);
 
+	/// <summary>A path written in this card's title or body was opened in the OS default app (Ctrl+Shift+click or the menu entry, FR.26.10).</summary>
+	public void OpenPathExternal(string path) => _owner.ActivatePath(this, path, external: true);
+
 	/// <summary>The card of an elevated run (FR.23.32), set when the item carries the <c>elevatedRun</c> action; null for every other item. The facts come from it, never from the body.</summary>
 	public ElevatedRunCardViewModel? Elevated { get; private set; }
 
@@ -205,7 +208,7 @@ public sealed partial class FocusItemViewModel : ObservableObject
 		{
 			Refs.Clear();
 			foreach (var reference in refs)
-				Refs.Add(new FocusRefViewModel(reference, _owner.ActivateRef, _owner.ActivateRefInSystemBrowser));
+				Refs.Add(new FocusRefViewModel(reference, _owner.ActivateRef, _owner.ActivateRefInSystemBrowser, _owner.ActivateRefExternal));
 			OnPropertyChanged(nameof(HasRefs));
 		}
 	}

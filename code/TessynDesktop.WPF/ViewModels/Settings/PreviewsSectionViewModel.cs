@@ -177,7 +177,7 @@ public sealed partial class PreviewsSectionViewModel : SettingsSectionViewModel,
 		for (var i = 0; i < groups.Count; i++)
 		{
 			var row = Groups[i];
-			if (groups[i].Id != row.Id || groups[i].Name != row.Name.Trim() || groups[i].Patterns != row.Patterns.Trim() || groups[i].AutoClose != row.AutoClose)
+			if (groups[i].Id != row.Id || groups[i].Name != row.Name.Trim() || groups[i].Patterns != row.Patterns.Trim() || groups[i].AutoClose != row.AutoClose || groups[i].OsDefault != row.OsDefault)
 				return true;
 		}
 

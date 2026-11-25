@@ -154,6 +154,10 @@ public sealed partial class SessionPaneViewModel
 		{
 			Notice = null;
 			var result = await _client.FilePreviewForItemAsync(nodeId, request.ItemId, request.Path);
+			var target = new PreviewTarget(result.Handle, result.Name, result.AbsolutePath);
+			if (await TryOpenInOsAsync(target, result.Mime, request.External, nodeId + "|" + request.ItemId + "|" + request.Path))
+				return;   // the OS default app (FR.26.10)
+
 			var routedItem = new PreviewItemModel
 			{
 				Kind = PreviewItemKind.File,
@@ -164,13 +168,13 @@ public sealed partial class SessionPaneViewModel
 				SourceNodeId = nodeId,
 				SourceFocusItemId = request.IsClosed ? null : request.ItemId,
 			};
-			if (TryRouteFile(routedItem, new PreviewTarget(result.Handle, result.Name)))
+			if (TryRouteFile(routedItem, target))
 				return;   // a preview window shows it (FR.29.4)
 
 			if (InlinePathMarker.IsInlineVideo(request.Path))
 			{
-				// A video opens in the default media player (FR.26.6), not in the pane.
-				if (!await Preview.OpenVideoInDefaultPlayerAsync(result.Handle, nodeId + "|" + request.ItemId + "|" + request.Path, CancellationToken.None))
+				// A video opens in the default media player (FR.26.6), not in the pane: the original when it is known, else the cache copy.
+				if (!TryOpenOriginal(target) && !await Preview.OpenVideoInDefaultPlayerAsync(result.Handle, nodeId + "|" + request.ItemId + "|" + request.Path, CancellationToken.None))
 					Notice = "The video could not be opened in the default player.";
 				return;
 			}
@@ -194,34 +198,18 @@ public sealed partial class SessionPaneViewModel
 
 	private void OnRefActivated(object? sender, AttentionRefDto reference) => _ui.Post(() => _ = ActivateRefAsync(reference));
 
+	/// <summary>FR.26.10: a Focus file reference opened with Ctrl+Shift+click or its menu entry goes to the OS default app, never to a preview.</summary>
+	private void OnRefExternalActivated(object? sender, AttentionRefDto reference) => _ui.Post(() => _ = ActivateRefAsync(reference, external: true));
+
 	/// <summary>Acts on a reference of a Focus item: entry → jump, file → preview, url → system browser (http/https only).</summary>
-	public Task ActivateRefAsync(AttentionRefDto reference)
+	public Task ActivateRefAsync(AttentionRefDto reference, bool external = false)
 	{
 		switch (reference.Kind)
 		{
 			case FocusRefViewModel.EntryKind:
 				return JumpToEntryAsync(reference);
 			case FocusRefViewModel.FileKind:
-				if (string.IsNullOrEmpty(reference.RefId))
-					return Task.CompletedTask;
-
-				var fileName = reference.Name ?? reference.Label ?? "file";
-				var routed = new PreviewItemModel
-				{
-					Kind = PreviewItemKind.File,
-					FileName = fileName,
-					RefId = reference.RefId,
-					SourceNodeId = NodeId,
-					SourceFocusItemId = FocusItemOf(reference),
-				};
-				if (TryRouteFile(routed, new PreviewTarget(reference.RefId, fileName)))
-				{
-					Notice = null;
-					return Task.CompletedTask;   // a preview window shows it (FR.29.4)
-				}
-
-				Notice = Constants.Texts.FilePreviewUnavailable;   // no preview target could show it
-				return Task.CompletedTask;
+				return ActivateFileRefAsync(reference, external);
 			case FocusRefViewModel.UrlKind:
 				if (_previewRouter?.TryOpenUrl(new PreviewItemModel { Kind = PreviewItemKind.Url, Url = reference.Url, SourceNodeId = NodeId, SourceFocusItemId = FocusItemOf(reference) }) == true)
 					return Task.CompletedTask;
@@ -231,6 +219,95 @@ public sealed partial class SessionPaneViewModel
 				return Task.CompletedTask;
 			default:
 				return Task.CompletedTask;
+		}
+	}
+
+	private async Task ActivateFileRefAsync(AttentionRefDto reference, bool external)
+	{
+		if (string.IsNullOrEmpty(reference.RefId))
+			return;
+
+		var fileName = reference.Name ?? reference.Label ?? "file";
+		var target = new PreviewTarget(reference.RefId, fileName, reference.AbsolutePath);
+		if (await TryOpenInOsAsync(target, reference.Mime, external, "ref|" + reference.RefId))
+			return;   // the OS default app (FR.26.10)
+
+		var routed = new PreviewItemModel
+		{
+			Kind = PreviewItemKind.File,
+			FileName = fileName,
+			RefId = reference.RefId,
+			SourceNodeId = NodeId,
+			SourceFocusItemId = FocusItemOf(reference),
+		};
+		if (TryRouteFile(routed, target))
+		{
+			Notice = null;
+			return;   // a preview window shows it (FR.29.4)
+		}
+
+		Notice = Constants.Texts.FilePreviewUnavailable;   // no preview target could show it
+	}
+
+	// ---- open in the OS default app (FR.26.10) ----
+
+	private static readonly FileKindClassifier KindClassifier = new();
+	private static readonly ExternalOpenPolicy OpenPolicy = new();
+
+	/// <summary>
+	/// Opens the file in the OS default app instead of a preview when the user asked for it (<paramref name="forced"/>: Ctrl+Shift+click or the menu entry), a
+	/// preview group with "OS default" on lists its type, or the client cannot preview its type at all. False when the file is to be previewed as before.
+	/// </summary>
+	private async Task<bool> TryOpenInOsAsync(PreviewTarget target, string? mime, bool forced, string cacheKey)
+	{
+		if (!forced && _previewRouter?.OpensInOsDefault(target.Name) != true && KindClassifier.Classify(target.Name, mime) != PreviewKind.Unsupported)
+			return false;
+
+		if (TryOpenOriginal(target))
+			return true;
+
+		// The original cannot be reached (no path, moved, behind a link): the cache copy, under the cache launcher's own gates.
+		if (Preview == null || OpenPolicy.Decide(target.Name) != ExternalOpenDecision.Open)
+		{
+			Notice = OpenPolicy.Decide(target.Name) == ExternalOpenDecision.ShowInFolder ? Constants.Texts.NotStartedNote : Constants.Texts.OpenInDefaultAppFailed;
+			return true;
+		}
+
+		try
+		{
+			Notice = await Preview.OpenCacheCopyInDefaultAppAsync(target.Handle, cacheKey, CancellationToken.None) ? null : Constants.Texts.OpenInDefaultAppFailed;
+		}
+		catch (Exception ex)
+		{
+			_logger.LogInformation(ex, "The cache copy could not be opened in the default app");
+			Notice = Constants.Texts.OpenInDefaultAppFailed;
+		}
+
+		return true;
+	}
+
+	/// <summary>
+	/// Tries the original file of <paramref name="target"/>: true when the request was handled (the app opened, the folder opened, or a refusal that is shown as
+	/// the notice); false when there is no original or it cannot be reached, and the caller uses the cache copy.
+	/// </summary>
+	private bool TryOpenOriginal(PreviewTarget target)
+	{
+		if (target.OriginalPath == null || _originalLauncher == null)
+			return false;
+
+		switch (_originalLauncher.TryOpenOriginal(target.OriginalPath))
+		{
+			case OriginalOpenResult.Opened:
+				Notice = null;
+				return true;
+			case OriginalOpenResult.ShownInFolder:
+				Notice = Constants.Texts.OpenedFolderNote;
+				return true;
+			case OriginalOpenResult.Unreachable:
+				return false;
+			default:
+				Notice = Constants.Texts.OpenInDefaultAppFailed;
+				return true;
 		}
 	}
 
@@ -338,6 +415,9 @@ public sealed partial class SessionPaneViewModel
 
 	private void OnPathClicked(object? sender, PathClickedEventArgs e) => _ui.Post(() => _ = PreviewLocalPathAsync(e.EntryIndex, e.Path));
 
+	/// <summary>FR.26.10: Ctrl+Shift+click on a path, or the page's "Open in default app": the original in the OS default app, never a preview.</summary>
+	private void OnPathExternalRequested(object? sender, PathClickedEventArgs e) => _ui.Post(() => _ = PreviewLocalPathAsync(e.EntryIndex, e.Path, external: true));
+
 	private readonly Dictionary<string, string> _inlineImages = new(StringComparer.Ordinal);
 	private readonly SemaphoreSlim _inlineImageSlots = new(3);
 
@@ -404,7 +484,7 @@ public sealed partial class SessionPaneViewModel
 	}
 
 	/// <summary>A path chip was clicked: ask the daemon for a handle (it checks that the path occurs in that entry), then open the preview.</summary>
-	public async Task PreviewLocalPathAsync(int entryIndex, string path)
+	public async Task PreviewLocalPathAsync(int entryIndex, string path, bool external = false)
 	{
 		var nodeId = NodeId;
 		var entry = _current?.Entries.FirstOrDefault(e => e.Index == entryIndex);
@@ -421,6 +501,10 @@ public sealed partial class SessionPaneViewModel
 		{
 			Notice = null;
 			var result = await _client.FilePreviewAsync(nodeId, entry.EntryId, path);
+			var target = new PreviewTarget(result.Handle, result.Name, result.AbsolutePath);
+			if (await TryOpenInOsAsync(target, result.Mime, external, nodeId + "|" + entry.EntryId + "|" + path))
+				return;   // the OS default app (FR.26.10)
+
 			var routedItem = new PreviewItemModel
 			{
 				Kind = PreviewItemKind.File,
@@ -430,13 +514,13 @@ public sealed partial class SessionPaneViewModel
 				Path = path,
 				SourceNodeId = nodeId,
 			};
-			if (TryRouteFile(routedItem, new PreviewTarget(result.Handle, result.Name)))
+			if (TryRouteFile(routedItem, target))
 				return;   // a preview window or panel shows it, a video too when a group takes its type (FR.29.4); otherwise as before (FR.26.6)
 
 			if (InlinePathMarker.IsInlineVideo(path))
 			{
-				// A video opens in the default media player (FR.26.6), not in the pane.
-				if (!await Preview.OpenVideoInDefaultPlayerAsync(result.Handle, nodeId + "|" + entry.EntryId + "|" + path, CancellationToken.None))
+				// A video opens in the default media player (FR.26.6), not in the pane: the original when it is known, else the cache copy.
+				if (!TryOpenOriginal(target) && !await Preview.OpenVideoInDefaultPlayerAsync(result.Handle, nodeId + "|" + entry.EntryId + "|" + path, CancellationToken.None))
 					Notice = "The video could not be opened in the default player.";
 				return;
 			}

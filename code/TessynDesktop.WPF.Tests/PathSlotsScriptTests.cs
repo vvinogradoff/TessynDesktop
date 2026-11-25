@@ -155,4 +155,50 @@ public sealed class PathSlotsScriptTests
 	[InlineData("{ type: 'click', button: 2, ctrlKey: true, shiftKey: true }", false)]
 	[InlineData("{ type: 'auxclick', button: 1, ctrlKey: true, shiftKey: true }", false)]
 	public void OnlyACtrlShiftLeftClick_ForcesTheSystemBrowser(string ev, bool expected) => Assert.Equal(expected, Eval($"g.forcesBrowser({ev})").GetBoolean());
+
+	[Theory]
+	[InlineData("{ type: 'click', button: 0, ctrlKey: true, shiftKey: true }", true)]     // FR.26.10: a path opens in the OS default app
+	[InlineData("{ type: 'click', button: 0, ctrlKey: true }", false)]                    // Ctrl+click alone is the preview
+	[InlineData("{ type: 'click', button: 0 }", false)]                                   // a plain click only selects
+	[InlineData("{ type: 'click', button: 0, shiftKey: true }", false)]
+	[InlineData("{ type: 'click', button: 0, ctrlKey: true, shiftKey: true, altKey: true }", false)]
+	[InlineData("{ type: 'click', button: 2, ctrlKey: true, shiftKey: true }", false)]
+	[InlineData("{ type: 'auxclick', button: 1, ctrlKey: true, shiftKey: true }", false)]
+	public void OnlyACtrlShiftLeftClick_OpensAPathInTheOsDefaultApp(string ev, bool expected) => Assert.Equal(expected, Eval($"g.forcesExternal({ev})").GetBoolean());
+
+	[Fact]
+	public void CtrlShiftOnAPath_IsNotThePreviewGesture_AndTheOtherWayRound()
+	{
+		Assert.False(Eval("g.opens({ type: 'click', button: 0, ctrlKey: true, shiftKey: true })").GetBoolean());
+		Assert.False(Eval("g.forcesExternal({ type: 'click', button: 0, ctrlKey: true })").GetBoolean());
+	}
+
+	[Theory]
+	[InlineData("transcript.js")]
+	[InlineData("copymenu.js")]
+	public void ThePageScripts_ThatCarryTheGesturesAndTheMenu_AreValidJavaScript(string name)
+	{
+		var file = Path.Combine(AppContext.BaseDirectory, Constants.Paths.WebAssetsFolder, name);
+		Assert.True(System.IO.File.Exists(file), name + " was not copied next to the test assembly");
+		var info = new ProcessStartInfo("node") { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
+		info.ArgumentList.Add("--check");
+		info.ArgumentList.Add(file);
+		using var process = Process.Start(info)!;
+		var error = process.StandardError.ReadToEnd();
+		Assert.True(process.WaitForExit(20_000));
+		Assert.True(process.ExitCode == 0, error);
+	}
+
+	[Fact]
+	public void TheTranscriptPostsTheExternalFlag_OnlyForCtrlShift_AndTheMenuOffersTheEntryOnPaths()
+	{
+		var transcript = System.IO.File.ReadAllText(Path.Combine(AppContext.BaseDirectory, Constants.Paths.WebAssetsFolder, "transcript.js"));
+		var menu = System.IO.File.ReadAllText(Path.Combine(AppContext.BaseDirectory, Constants.Paths.WebAssetsFolder, "copymenu.js"));
+
+		Assert.Contains("PathSlots.forcesExternal(e)", transcript);
+		Assert.Contains("external: true", transcript);
+		Assert.Contains("data-act=\"external\"", menu);
+		Assert.Contains("Open in default app", menu);
+		Assert.DoesNotContain("a path keeps its own behaviour", menu);
+	}
 }

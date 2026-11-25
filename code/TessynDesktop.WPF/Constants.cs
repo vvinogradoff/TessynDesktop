@@ -72,6 +72,14 @@ public static partial class Constants
 		public const string FileAccessRefusalFragment = "cannot be read remotely";
 
 		public const string PreviewUnsupported = "This file type has no preview.";
+
+		/// <summary>FR.26.10: a program, script or shortcut is never started from Tessyn; its folder opens instead.</summary>
+		public const string OpenedFolderNote = "Programs and scripts are not started from Tessyn: its folder is open with the file selected.";
+
+		/// <summary>FR.26.10: a program or script whose original cannot be shown in its folder has nothing to launch.</summary>
+		public const string NotStartedNote = "Programs and scripts are not started from Tessyn.";
+
+		public const string OpenInDefaultAppFailed = "The file could not be opened in the default app.";
 		public const string PreviewTiffUndecodable = "This TIFF image could not be decoded.";
 		public const string PreviewTruncated = "Showing the first part of a large file.";
 		public const string PdfHint = "PDF files open in your default PDF app.";
@@ -140,16 +148,34 @@ public static partial class Constants
 		};
 
 		/// <summary>
-		/// The only types that may be opened in the default app: documents, media and html pages (decision A33: the page's scripts run in the
-		/// default browser). Executables and scripts never leave the preview.
+		/// The types that are never launched from Tessyn: programs, scripts, shortcuts and system or installer files (FR.26.10, decision of
+		/// 2026-11-25; it replaces the allow-list of FR.23.18). Such a file is shown in its folder instead. Every other type may open in the OS
+		/// default app. A preview group with "OS default" on lifts the list for its own extensions.
 		/// </summary>
-		public static readonly IReadOnlySet<string> ExternallyOpenable = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+		public static readonly IReadOnlySet<string> NeverLaunched = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 		{
-			".md", ".markdown", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".mp4", ".webm", ".mov", ".m4v", ".ogv", ".mkv", ".avi", ".wmv", ".pdf", ".html", ".htm",
+			".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi", ".msp", ".mst", ".scr", ".pif",
+			".lnk", ".url", ".hta", ".reg", ".cpl", ".jar", ".appx", ".appxbundle", ".msix", ".msixbundle", ".application", ".gadget", ".library-ms",
+			".settingcontent-ms", ".scf", ".inf", ".sys", ".dll", ".ocx", ".chm",
 		};
 
 		/// <summary>Remote media links by extension (FR.26.4); svg is left out on purpose.</summary>
 		public static readonly IReadOnlySet<string> RemoteImage = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".avif" };
+	}
+
+	/// <summary>Opening a file in the OS default app (FR.26.10).</summary>
+	public static class OpenDefault
+	{
+		/// <summary>The flag of the page's <c>path</c> message that asks for the OS default app instead of the preview.</summary>
+		public const string PageMessageFlag = "external";
+
+		/// <summary>The line a file reference's tooltip adds (FR.26.10).</summary>
+		public const string CtrlShiftClickLine = "Ctrl+Shift+click: open in the default app";
+
+		/// <summary>The context menu entry of a path or a file reference.</summary>
+		public const string MenuHeader = "Open in default app";
+
+		public const string Gesture = "Ctrl+Shift+click";
 	}
 
 	/// <summary>Sizes and counts.</summary>

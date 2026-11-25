@@ -29,6 +29,12 @@ public interface IPreviewRouter
 	/// <summary>The session the main window shows now: the source of items opened without a Focus item.</summary>
 	string? CurrentNodeId { get; }
 
+	/// <summary>
+	/// True when a preview group with "OS default" on lists the file's extension (FR.26.10): the file never opens a preview tab, window or panel, the caller
+	/// opens the original in the OS default app. Independent of the preview windows mode.
+	/// </summary>
+	bool OpensInOsDefault(string? fileName);
+
 	/// <summary>True when a file of this name would go to a preview window now (mode on and a matching group); lets a caller decide before fetching anything (a video path).</summary>
 	bool WouldRouteFile(string? fileName);
 

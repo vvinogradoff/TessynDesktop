@@ -58,10 +58,13 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:FocusRefViewModel}">
                             <Button Command="{Binding OpenCommand}" ToolTip="{Binding ToolTip}" Margin="0,0,6,6" Padding="8,3" AutomationProperties.Name="{Binding Label}"
-                                    PreviewMouseLeftButtonDown="OnRefDown" ContextMenuService.IsEnabled="{Binding IsUrl}">
+                                    PreviewMouseLeftButtonDown="OnRefDown" ContextMenuService.IsEnabled="{Binding HasMenu}">
                                 <Button.ContextMenu>
                                     <ContextMenu>
-                                        <MenuItem Header="Open in system browser" InputGestureText="Ctrl+click" Command="{Binding OpenInSystemBrowserCommand}" />
+                                        <MenuItem Header="Open in system browser" InputGestureText="Ctrl+click" Command="{Binding OpenInSystemBrowserCommand}"
+                                                  Visibility="{Binding IsUrl, Converter={StaticResource BoolToVis}}" />
+                                        <MenuItem Header="Open in default app" InputGestureText="Ctrl+Shift+click" Command="{Binding OpenInDefaultAppCommand}"
+                                                  Visibility="{Binding IsFile, Converter={StaticResource BoolToVis}}" />
                                     </ContextMenu>
                                 </Button.ContextMenu>
                                 <StackPanel Orientation="Horizontal">

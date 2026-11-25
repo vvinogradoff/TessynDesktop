@@ -8,14 +8,18 @@ const COPY_SLOP_PX = 4;      // a right-click this close to the selection's boxe
 const CM_MARGIN_PX = 4;      // the menu keeps this distance from the edges of the page
 const cm = document.createElement('div');
 cm.className = 'cm'; cm.hidden = true; cm.setAttribute('role', 'menu');
-cm.innerHTML = '<button type="button" role="menuitem" data-act="system" hidden>Open in system browser<span class="k">Ctrl+Shift+click</span></button><button type="button" role="menuitem" data-act="text">Copy<span class="k">Ctrl+C</span></button><button type="button" role="menuitem" data-act="markdown">Copy as Markdown<span class="k">Ctrl+Shift+C</span></button>';
+cm.innerHTML = '<button type="button" role="menuitem" data-act="system" hidden>Open in system browser<span class="k">Ctrl+Shift+click</span></button><button type="button" role="menuitem" data-act="external" hidden>Open in default app<span class="k">Ctrl+Shift+click</span></button><button type="button" role="menuitem" data-act="text">Copy<span class="k">Ctrl+C</span></button><button type="button" role="menuitem" data-act="markdown">Copy as Markdown<span class="k">Ctrl+Shift+C</span></button>';
 document.body.appendChild(cm);
 
 function menuOpen() { return !cm.hidden; }
 let menuHref = null;   // the link the menu was opened on (FR.26.9), or null
-function showEntries(link, copy) {
+let menuOnSel = false;   // a path's menu was opened on the selection: its Copy copies the selection, not the path
+let menuPath = null;   // the path (or inline image) the menu was opened on (FR.26.10): { i, path }, or null
+function showEntries(link, copy, path) {
   menuHref = link;
+  menuPath = path || null;
   cm.querySelector('[data-act=system]').hidden = !link;
+  cm.querySelector('[data-act=external]').hidden = !menuPath;
   cm.querySelectorAll('[data-act=text],[data-act=markdown]').forEach(b => { b.hidden = !copy; });
 }
 function hideMenu() { cm.hidden = true; cm.querySelectorAll('.on').forEach(b => b.classList.remove('on')); }
@@ -40,7 +44,19 @@ function showMenu(x, y) {
 document.addEventListener('contextmenu', e => {
   e.preventDefault();   // the browser's own menu is off in the host; the page shows only this one
   hideMenu();
-  if (!S || !vp.contains(e.target) || !e.target.closest || e.target.closest('.pth, img.pimg')) return;   // a path keeps its own behaviour
+  if (!S || !vp.contains(e.target) || !e.target.closest) return;
+  const pth = e.target.closest('.pth, img.pimg');
+  if (pth) {
+    // FR.26.10: a path or an inline image offers "Open in default app" and Copy (the selection when the click is on one, else the path itself).
+    const p = pathOf(pth);
+    if (!p) return;
+    const sel = transcriptSelection();
+    showEntries(null, true, p);
+    menuOnSel = !!(sel && onSelection(sel, e.clientX, e.clientY));
+    cm.querySelector('[data-act=markdown]').hidden = !menuOnSel;
+    showMenu(e.clientX, e.clientY);
+    return;
+  }
   const a = e.target.closest('a'), href = a && !a.classList.contains('blocked') ? (a.getAttribute('href') || '') : '';
   if (a && !/^https?:\/\//i.test(href)) return;   // a blocked or non-http(s) link has no menu
   const sel = transcriptSelection(), copy = !!(sel && onSelection(sel, e.clientX, e.clientY));
@@ -49,7 +65,13 @@ document.addEventListener('contextmenu', e => {
   showMenu(e.clientX, e.clientY);
 }, true);
 cm.addEventListener('mousedown', e => e.preventDefault());   // pressing a menu item keeps the selection and the focus where they are
-function chooseEntry(act) { const href = menuHref; hideMenu(); if (act === 'system') { if (href) post({ ev: 'link', href: href, sys: true }); } else copySelection(act); }
+function chooseEntry(act) {
+  const href = menuHref, p = menuPath; hideMenu();
+  if (act === 'system') { if (href) post({ ev: 'link', href: href, sys: true }); }
+  else if (act === 'external') { if (p) post({ ev: 'path', tok: S.tok, i: p.i, path: p.path, external: true }); }
+  else if (p && act === 'text' && !menuOnSel) post({ ev: 'copy', kind: 'text', text: p.path });   // Copy on a path: the selection, else the path as written
+  else copySelection(act);
+}
 cm.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-act]'); if (b) chooseEntry(b.getAttribute('data-act')); });
 document.addEventListener('mousedown', e => { if (menuOpen() && !cm.contains(e.target)) hideMenu(); }, true);
 vp.addEventListener('wheel', hideMenu, { passive: true });

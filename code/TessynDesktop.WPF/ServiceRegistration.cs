@@ -95,9 +95,17 @@ public sealed class ServiceRegistration
 		services.AddSingleton<IVideoThumbnailService, ShellVideoThumbnailService>();
 		// A test window never starts a media player or any other program: the launcher only logs the file it was asked to open.
 		if (options.TestWindow)
+		{
 			services.AddSingleton<IExternalFileLauncher, LoggingExternalFileLauncher>();
+			services.AddSingleton<IShellStarter, LoggingShellStarter>();   // the original-file launcher keeps all its checks and only logs the launch (FR.26.10)
+		}
 		else
+		{
 			services.AddSingleton<IExternalFileLauncher, SystemExternalFileLauncher>();
+			services.AddSingleton<IShellStarter, SystemShellStarter>();
+		}
+
+		services.AddSingleton<IOriginalFileLauncher, SystemOriginalFileLauncher>();
 		services.AddSingleton<IEntryRenderer, MarkdigEntryRenderer>();
 		services.AddSingleton<IMarkdownRenderer>(sp => (MarkdigEntryRenderer)sp.GetRequiredService<IEntryRenderer>());
 		services.AddSingleton<SwitchLatencyTracker>();
@@ -116,10 +124,12 @@ public sealed class ServiceRegistration
 				new FilePreviewLoader(client, sp.GetRequiredService<FileKindClassifier>(), sp.GetRequiredService<PreviewFileStore>(), sp.GetRequiredService<ExternalOpenPolicy>(), sp.GetRequiredService<ITiffConverter>()),
 				sp.GetRequiredService<IPreviewSurface>(), sp.GetRequiredService<IMarkdownRenderer>(), sp.GetRequiredService<IExternalFileLauncher>(),
 				sp.GetRequiredService<ExternalOpenPolicy>(), sp.GetRequiredService<PreviewFileStore>(), sp.GetRequiredService<IUrlLauncher>(),
-				sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<ILogger<FilePreviewViewModel>>(), sp.GetRequiredService<IVideoThumbnailService>()),
+				sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<ILogger<FilePreviewViewModel>>(), sp.GetRequiredService<IVideoThumbnailService>(),
+				original: sp.GetRequiredService<IOriginalFileLauncher>()),
 			sp.GetRequiredService<MediaPreviewPolicy>(),
 			sp.GetRequiredService<IClientStateStore>(),
-			sp.GetRequiredService<ISystemUrlLauncher>())
+			sp.GetRequiredService<ISystemUrlLauncher>(),
+			sp.GetRequiredService<IOriginalFileLauncher>())
 		{
 			TestDropPaths = options.TestDropPaths,
 			PreviewRouter = sp.GetRequiredService<IPreviewRouter>(),

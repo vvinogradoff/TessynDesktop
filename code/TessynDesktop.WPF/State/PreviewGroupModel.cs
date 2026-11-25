@@ -15,5 +15,11 @@ public sealed class PreviewGroupModel
 	/// <summary>The group's window closes when the Focus item it came from is resolved or another session is selected.</summary>
 	public bool AutoClose { get; set; }
 
+	/// <summary>
+	/// Files of this group's extensions never open a preview tab, window or panel: they go straight to the OS default app (the original file), and the
+	/// extension may be a program or script that is otherwise only shown in its folder (FR.26.10). Off by default; a settings file without it loads off.
+	/// </summary>
+	public bool OsDefault { get; set; }
+
 	public PreviewGroupModel Clone() => (PreviewGroupModel)MemberwiseClone();
 }

@@ -5,8 +5,8 @@ using TessynDesktop.WPF.Infrastructure;
 namespace TessynDesktop.WPF.Services;
 
 /// <summary>
-/// <see cref="IExternalFileLauncher"/> over the shell. Two gates before anything starts: the file's type must be on the
-/// <see cref="ExternalOpenPolicy"/> allowlist, and the file must lie inside the preview cache (a file this app wrote itself, never
+/// <see cref="IExternalFileLauncher"/> over the shell. Two gates before anything starts: the file's type must not be on the
+/// <see cref="ExternalOpenPolicy"/> never-launched list (programs and scripts), and the file must lie inside the preview cache (a file this app wrote itself, never
 /// an arbitrary path from the daemon or a transcript).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
@@ -39,7 +39,7 @@ public sealed class SystemExternalFileLauncher : IExternalFileLauncher
 	{
 		if (!_policy.IsAllowed(path))
 		{
-			_logger.LogWarning("Refused to open a file of a type that is not on the allowlist");
+			_logger.LogWarning("Refused to open a file of a type that is never launched");
 			return false;
 		}
 

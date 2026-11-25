@@ -66,6 +66,10 @@ public sealed class RecordingPreviewRouter : IPreviewRouter
 
 	public bool TakesFiles { get; set; }
 
+	public HashSet<string> OsDefaultExtensions { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+	public bool OpensInOsDefault(string? fileName) => fileName != null && OsDefaultExtensions.Contains(Path.GetExtension(fileName));
+
 	public List<PreviewItemModel> Urls { get; } = [];
 
 	public List<(PreviewItemModel Item, PreviewTarget Target)> Files { get; } = [];

@@ -35,7 +35,7 @@ public sealed class FilePreviewLoader : IFilePreviewLoader
 		var kind = _classifier.Classify(first.Name, first.Mime);
 		progress?.Report(new PreviewProgress(0, first.Size));
 
-		if (kind == PreviewKind.Unsupported)
+		if (kind == PreviewKind.Unsupported && !saveToFile)
 			return Refused(first, kind, Constants.Texts.PreviewUnsupported);
 		if (kind == PreviewKind.Pdf && !saveToFile)
 			return new LoadedPreview(first.Name, first.Mime, kind, first.Size, null, null, false, null);
@@ -44,13 +44,13 @@ public sealed class FilePreviewLoader : IFilePreviewLoader
 
 		var textKind = kind is PreviewKind.Text or PreviewKind.Markdown or PreviewKind.Html;
 		var isText = !saveToFile && textKind;
-		var limit = saveToFile && textKind ? Constants.Limits.MaxPreviewPdfBytes : _classifier.LimitOf(kind);
+		var limit = saveToFile && textKind ? Constants.Limits.MaxPreviewPdfBytes : saveToFile && kind == PreviewKind.Unsupported ? Constants.Limits.MaxPreviewVideoBytes : _classifier.LimitOf(kind);
 		if (!isText && first.Size > limit)
 			return Refused(first, kind, $"{Constants.Texts.PreviewTooLarge} ({FormatSize(first.Size)}, limit {FormatSize(limit)}).");
 
 		// The cache file is always "content" + the checked extension; the display name never reaches the disk (V9). The type was checked above.
 		var extension = isText ? null : _openPolicy.ExtensionOf(first.Name);
-		if (!isText && (extension == null || !Constants.FileTypes.ExternallyOpenable.Contains(extension)))
+		if (!isText && extension == null)
 			return Refused(first, kind, Constants.Texts.PreviewUnsupported);
 
 		var path = isText ? null : _store.NewFilePath(extension!);

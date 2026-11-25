@@ -33,7 +33,7 @@ public sealed class PreviewContentFactory : IPreviewContentFactory
 		return new FilePreviewViewModel(
 			new FilePreviewLoader(client, Get<FileKindClassifier>(), Get<PreviewFileStore>(), Get<ExternalOpenPolicy>()),
 			surface, Get<IMarkdownRenderer>(), Get<IExternalFileLauncher>(), Get<ExternalOpenPolicy>(), Get<PreviewFileStore>(), Get<IUrlLauncher>(),
-			Get<IUiDispatcher>(), Get<ILogger<FilePreviewViewModel>>(), Get<IVideoThumbnailService>(), ownsSurface: true);
+			Get<IUiDispatcher>(), Get<ILogger<FilePreviewViewModel>>(), Get<IVideoThumbnailService>(), ownsSurface: true, original: Get<IOriginalFileLauncher>());
 	}
 
 	public PreviewBrowserContent CreateBrowser()

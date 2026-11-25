@@ -39,12 +39,12 @@ public sealed class PreviewFileStore
 	}
 
 	/// <summary>
-	/// Creates the folder of a new load and returns the path of its file: <c>content</c> + <paramref name="extension"/>. The extension must be on
-	/// the externally-openable list (documents and media); anything else is refused.
+	/// Creates the folder of a new load and returns the path of its file: <c>content</c> + <paramref name="extension"/>. The extension must be
+	/// a plain ASCII one that is not on the never-launched list (programs and scripts, FR.26.10); anything else is refused.
 	/// </summary>
 	public string NewFilePath(string extension)
 	{
-		if (!Constants.FileTypes.ExternallyOpenable.Contains(extension) || extension.Length > 8 || extension.Any(c => c > 127))
+		if (extension.Length is < 2 or > 8 || extension[0] != '.' || !extension.Skip(1).All(char.IsAsciiLetterOrDigit) || Constants.FileTypes.NeverLaunched.Contains(extension))
 			throw new ArgumentException("The extension is not allowed in the preview cache.", nameof(extension));
 
 		var folder = Path.Combine(_paths.PreviewCacheDirectory, Guid.NewGuid().ToString("N"));

@@ -70,7 +70,7 @@ public sealed class AttentionRpcModule : IRemoteRpcModule
 	/// <summary>The item with its action (tdcp-spec 10.A13): the elevated run behind it, without paths over the relay.</summary>
 	private AttentionItemDto ToItemDto(AttentionItemModel item)
 	{
-		var dto = item.ToDto();
+		var dto = WithLoopbackPaths(item, item.ToDto());
 		if (item.ElevatedRunId == null || _elevatedRuns?.Find(item.ElevatedRunId) is not { } run)
 			return dto;
 
@@ -79,6 +79,18 @@ public sealed class AttentionRpcModule : IRemoteRpcModule
 
 		// The body also holds the working directory (FR.23.31); over the relay it shows the folder name only: no path leaves the machine (tdcp-spec 8.2).
 		return dto with { Action = action, Body = relay && dto.Body != null ? dto.Body.Replace(run.WorkingDir, ElevatedRunDtoMapping.FolderName(run.WorkingDir), StringComparison.Ordinal) : dto.Body };
+	}
+
+	/// <summary>FR.26.10: the local desktop client gets the full path of each file reference (it opens the original in the OS default app); the relay never does.</summary>
+	private static AttentionItemDto WithLoopbackPaths(AttentionItemModel item, AttentionItemDto dto)
+	{
+		if (TdcpCallContext.Transport != TdcpTransport.Loopback || dto.Refs == null)
+			return dto;
+
+		var paths = new Dictionary<string, string>(StringComparer.Ordinal);
+		foreach (var model in item.Refs.Where(r => r.Kind == "file" && r.RefId != null && !string.IsNullOrEmpty(r.AbsolutePath)))
+			paths.TryAdd(model.RefId!, model.AbsolutePath!);
+		return dto with { Refs = [.. dto.Refs.Select(r => r.RefId != null && paths.TryGetValue(r.RefId, out var path) ? r with { AbsolutePath = path } : r)] };
 	}
 
 	/// <summary>FR.23.31: the card of an elevated run is answered with Run as administrator or Decline, never with a reply or a dismiss.</summary>

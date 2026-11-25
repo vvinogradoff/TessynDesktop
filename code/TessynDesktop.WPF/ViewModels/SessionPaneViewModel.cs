@@ -29,6 +29,7 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 	private readonly IEntryRenderer _renderer;
 	private readonly IUrlLauncher _launcher;
 	private readonly ISystemUrlLauncher _systemLauncher;
+	private readonly IOriginalFileLauncher? _originalLauncher;
 	private readonly IUiDispatcher _ui;
 	private readonly SwitchLatencyTracker _switchTracker;
 	private readonly ILogger<SessionPaneViewModel> _logger;
@@ -115,8 +116,10 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		FilePreviewViewModel? preview = null,
 		MediaPreviewPolicy? media = null,
 		IClientStateStore? stateStore = null,
-		ISystemUrlLauncher? systemLauncher = null)
+		ISystemUrlLauncher? systemLauncher = null,
+		IOriginalFileLauncher? originalLauncher = null)
 	{
+		_originalLauncher = originalLauncher;
 		_client = client;
 		_surface = surface;
 		_renderer = renderer;
@@ -141,6 +144,8 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		Focus.SessionLoaded += OnFocusSessionLoaded;
 		_surface.ViewChanged += OnViewChanged;
 		_surface.PathClicked += OnPathClicked;
+		_surface.PathExternalRequested += OnPathExternalRequested;
+		Focus.RefExternalActivated += OnRefExternalActivated;
 		_surface.PathImageRequested += OnPathImageRequested;
 
 		_client.NotificationReceived += OnNotification;
@@ -837,6 +842,8 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		_surface.PageRestarted -= OnPageRestarted;
 		_surface.ViewChanged -= OnViewChanged;
 		_surface.PathClicked -= OnPathClicked;
+		_surface.PathExternalRequested -= OnPathExternalRequested;
+		Focus.RefExternalActivated -= OnRefExternalActivated;
 		_surface.PathImageRequested -= OnPathImageRequested;
 		UnhookPreviewRouter();
 		Focus.RefActivated -= OnRefActivated;

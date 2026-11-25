@@ -114,7 +114,9 @@ public sealed class FileAccessService : IFileAccessService
 		_previews[handle] = new PreviewHandle(node.NodeId, full, _time.GetUtcNow() + Constants.FileAccess.PreviewHandleLifetime);
 
 		var (_, mime) = FileAccessPolicy.Classify(full);
-		return new FilePreviewResult(handle, Path.GetFileName(full), mime, opened.Length, opened.LastWriteUtc);
+		// Only the local desktop client learns the resolved path (FR.26.10): it opens the original in the OS default app. A relay client never does.
+		var absolutePath = transport == TdcpTransport.Loopback ? full : null;
+		return new FilePreviewResult(handle, Path.GetFileName(full), mime, opened.Length, opened.LastWriteUtc, absolutePath);
 	}
 
 	/// <summary>The path occurs in the text as written; slashes of both kinds are the same character, and case is ignored (Windows paths).</summary>
@@ -264,7 +266,7 @@ public sealed class FileAccessService : IFileAccessService
 			FileTypeClass.Video => settings.MaxVideoFileBytes,
 			_ => 0,
 		};
-		if (kind == FileTypeClass.Other)
+		if (kind == FileTypeClass.Other || FileAccessPolicy.IsRefusedOnRelay(opened.FinalPath))
 			return "Its type is not on the allowlist (md, txt, code, json, images, video, pdf).";
 		if (opened.Length > cap)
 			return $"It is larger than the {cap} byte limit for its type.";

@@ -136,6 +136,9 @@ public sealed partial class FocusViewModel : ObservableObject, IDisposable
 	/// <summary>A path written in a card's title or body was activated (FR.23.30); the owner asks the daemon to preview it.</summary>
 	public event EventHandler<FocusPathRequest>? PathActivated;
 
+	/// <summary>A file reference was opened in the OS default app (Ctrl+Shift+click or its menu entry, FR.26.10).</summary>
+	public event EventHandler<AttentionRefDto>? RefExternalActivated;
+
 	/// <summary>
 	/// Raised once after the items of a newly shown session loaded successfully (argument: its node id), with <see cref="OpenCount"/> already set (FR.6.25.1). Not raised
 	/// when that first load failed, nor for later refreshes (FR.23.16 live updates), nor when the session changed again before the load finished.
@@ -564,8 +567,10 @@ public sealed partial class FocusViewModel : ObservableObject, IDisposable
 	internal ElevatedRunCardViewModel CreateElevatedCard(ElevatedRunDto run, string nodeId) =>
 		new(run, nodeId, _client, _elevatedLauncher, _clipboard, _ui, _logger, _time, () => _ui.Post(() => _ = RequestRefresh()));
 
-	internal void ActivatePath(FocusItemViewModel item, string path) =>
-		PathActivated?.Invoke(this, new FocusPathRequest(item.NodeId, item.Id, path, item.IsClosed));
+	internal void ActivatePath(FocusItemViewModel item, string path, bool external = false) =>
+		PathActivated?.Invoke(this, new FocusPathRequest(item.NodeId, item.Id, path, item.IsClosed, external));
+
+	internal void ActivateRefExternal(FocusRefViewModel reference) => RefExternalActivated?.Invoke(this, reference.Reference);
 
 	internal void ActivateRef(FocusRefViewModel reference) => RefActivated?.Invoke(this, reference.Reference);
 

@@ -53,9 +53,12 @@ public partial class FocusPanel : UserControl, IPanelSelectionAware
 	/// <summary>FR.26.9: Ctrl+click on a url reference opens the system browser and takes the press, so the routed open does not run.</summary>
 	private void OnRefDown(object sender, MouseButtonEventArgs e)
 	{
-		if (sender is FrameworkElement { DataContext: FocusRefViewModel reference } && TryOpenRefInSystemBrowser(reference, Keyboard.Modifiers))
+		if (sender is FrameworkElement { DataContext: FocusRefViewModel reference } && (TryOpenRefInDefaultApp(reference, Keyboard.Modifiers) || TryOpenRefInSystemBrowser(reference, Keyboard.Modifiers)))
 			e.Handled = true;
 	}
+
+	/// <summary>The press on a file reference with <paramref name="modifiers"/>: Ctrl+Shift opens the original in the OS default app (true, FR.26.10); anything else is the normal click (false).</summary>
+	public bool TryOpenRefInDefaultApp(FocusRefViewModel reference, ModifierKeys modifiers) => new OpenDefaultGesture().TryRun(reference.OpenInDefaultAppCommand, modifiers);
 
 	/// <summary>The press on a reference with <paramref name="modifiers"/>: Ctrl opens a url reference in the system browser (true); anything else is the normal click (false).</summary>
 	public bool TryOpenRefInSystemBrowser(FocusRefViewModel reference, ModifierKeys modifiers) => new SystemBrowserGesture().TryRun(reference.OpenInSystemBrowserCommand, modifiers);

@@ -53,7 +53,6 @@ public sealed class TiffPreviewTests : IDisposable
 	[InlineData(".tiff")]
 	public void TiffFiles_MayBeOpenedInTheDefaultApp(string extension)
 	{
-		Assert.Contains(extension, Constants.FileTypes.ExternallyOpenable);
 		Assert.True(new ExternalOpenPolicy().IsAllowed("scan" + extension));
 	}
 

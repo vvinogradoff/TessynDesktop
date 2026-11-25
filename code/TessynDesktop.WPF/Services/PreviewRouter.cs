@@ -133,8 +133,13 @@ public sealed class PreviewRouter : IPreviewRouter, IDisposable
 	/// <summary>Docked mode (FR.29.17): the external windows are off (not <see cref="IsActive"/>) and the main window can dock panels.</summary>
 	private bool IsDocked => !IsActive && _dock != null;
 
+	public bool OpensInOsDefault(string? fileName) => _matcher.MatchFile(_settings.Groups, fileName)?.Group.OsDefault == true;
+
 	public bool WouldRouteFile(string? fileName)
 	{
+		if (OpensInOsDefault(fileName))
+			return false;
+
 		if ((IsActive || IsDocked) && _matcher.MatchFile(_settings.Groups, fileName) != null)
 			return true;
 
@@ -143,6 +148,9 @@ public sealed class PreviewRouter : IPreviewRouter, IDisposable
 
 	public bool TryOpenFile(PreviewItemModel item, PreviewTarget fileHandle, ITessynClient client)
 	{
+		if (OpensInOsDefault(item.FileName))
+			return false;   // a group with "OS default" on: the caller opens the original in the default app (FR.26.10)
+
 		var docked = IsDocked;
 		var match = IsActive || docked ? _matcher.MatchFile(_settings.Groups, item.FileName) : null;
 		if (match != null)
@@ -735,12 +743,12 @@ public sealed class PreviewRouter : IPreviewRouter, IDisposable
 			else if (item.NodeId != null && item.ItemId != null && item.Path != null)
 			{
 				var result = await client.FilePreviewForItemAsync(item.NodeId, item.ItemId, item.Path);
-				target = new PreviewTarget(result.Handle, string.IsNullOrEmpty(result.Name) ? name : result.Name);
+				target = new PreviewTarget(result.Handle, string.IsNullOrEmpty(result.Name) ? name : result.Name, result.AbsolutePath);
 			}
 			else if (item.NodeId != null && item.EntryId != null && item.Path != null)
 			{
 				var result = await client.FilePreviewAsync(item.NodeId, item.EntryId, item.Path);
-				target = new PreviewTarget(result.Handle, string.IsNullOrEmpty(result.Name) ? name : result.Name);
+				target = new PreviewTarget(result.Handle, string.IsNullOrEmpty(result.Name) ? name : result.Name, result.AbsolutePath);
 			}
 			else
 			{
