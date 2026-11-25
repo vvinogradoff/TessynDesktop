@@ -20,7 +20,18 @@ public partial class RecentDropdown : UserControl
 	/// <summary>The shell layout whose Sessions panel comes forward after a pick; the running app supplies it, tests set it.</summary>
 	public IShellLayout? Layout { get; set; }
 
-	private void OnOpened(object? sender, EventArgs e) => (DataContext as RecentViewModel)?.RefreshCommand.Execute(null);
+	private static int _openPopups;
+
+	/// <summary>True while a Recent drop-down popup is open: the input box does not take the focus of a session the user opened until it closes (FR.6.20).</summary>
+	public static bool IsAnyOpen => _openPopups > 0;
+
+	private void OnOpened(object? sender, EventArgs e)
+	{
+		_openPopups++;
+		(DataContext as RecentViewModel)?.RefreshCommand.Execute(null);
+	}
+
+	private void OnClosed(object? sender, EventArgs e) => _openPopups = Math.Max(0, _openPopups - 1);
 
 	private void OnRowClick(object sender, RoutedEventArgs e)
 	{

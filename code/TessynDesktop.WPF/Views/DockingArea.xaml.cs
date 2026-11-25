@@ -321,9 +321,12 @@ public partial class DockingArea : UserControl, IDockingSurface, IShellLayout
 		Evaluate();
 	}
 
-	public bool IsSelectedWithSessionView(string panelId)
+	public bool IsSelectedWithSessionView(string panelId) =>
+		IsTabbedWithSessionView(panelId) && _panels.TryGetValue(panelId, out var panel) && panel.IsSelected;
+
+	public bool IsTabbedWithSessionView(string panelId)
 	{
-		if (!_panels.TryGetValue(panelId, out var panel) || !IsInLayout(panel) || panel.IsFloating || panel.IsAutoHidden || !panel.IsSelected)
+		if (!_panels.TryGetValue(panelId, out var panel) || !IsInLayout(panel) || panel.IsFloating || panel.IsAutoHidden)
 			return false;
 
 		var session = SessionDocument();

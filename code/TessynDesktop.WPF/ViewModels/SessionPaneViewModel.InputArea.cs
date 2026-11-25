@@ -119,11 +119,16 @@ public sealed partial class SessionPaneViewModel
 	/// </summary>
 	private void OnFocusSessionLoaded(object? sender, string nodeId)
 	{
-		if (nodeId != NodeId || FocusBadge != 0 || _shellLayout is not { } layout || !layout.IsSelectedWithSessionView(Constants.DockedShell.FocusPanelId))
+		if (nodeId != NodeId)
 			return;
 
-		_logger.LogInformation(Constants.DockedShell.FocusAutoSwitchLog, nodeId);
-		layout.BringForward(Constants.DockedShell.SessionPanelId);
+		if (FocusBadge == 0 && _shellLayout is { } layout && layout.IsSelectedWithSessionView(Constants.DockedShell.FocusPanelId))
+		{
+			_logger.LogInformation(Constants.DockedShell.FocusAutoSwitchLog, nodeId);
+			layout.BringForward(Constants.DockedShell.SessionPanelId);
+		}
+
+		OnOpenFocusLoaded(nodeId);   // FR.6.25.6: the opposite switch for a session the user opened, or the input focus
 	}
 
 	/// <summary>Collapses an expanded input area and expands a collapsed one (a double click on the splitter above it, FR.12.29).</summary>

@@ -99,7 +99,17 @@ public sealed partial class MainViewModel : ObservableObject
 
 			var last = _stateStore.State.LastSelectedNodeId;
 			if (last != null)
-				tree.SelectNodeById(last);
+			{
+				_restoring = true;   // the start-up restore is not an open by the user (FR.6.20, FR.6.25.6)
+				try
+				{
+					tree.SelectNodeById(last);
+				}
+				finally
+				{
+					_restoring = false;
+				}
+			}
 		}
 		catch (Exception ex)
 		{
@@ -114,13 +124,15 @@ public sealed partial class MainViewModel : ObservableObject
 		UpdateStatus();
 	}
 
+	private bool _restoring;
+
 	private void OnTreeSelectionChanged(object? sender, TreeNodeViewModel node)
 	{
 		_stateStore.Update(state => state.LastSelectedNodeId = node.Id);
 		if (!node.IsSessionLike || Session == null)
 			return;
 
-		_ = Session.OpenAsync(node.Id, node.Label);
+		_ = Session.OpenAsync(node.Id, node.Label, _restoring ? SessionOpenIntent.Restore : SessionOpenIntent.User);
 	}
 
 	/// <summary>The selected session was deleted (here or by another client): the pane stops showing it, as Avalonia clears its selected session.</summary>

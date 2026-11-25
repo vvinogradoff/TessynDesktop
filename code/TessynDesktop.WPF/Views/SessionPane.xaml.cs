@@ -79,6 +79,7 @@ public partial class SessionPane : UserControl
 		{
 			_subscribed.FindFocusRequested -= OnFindFocusRequested;
 			_subscribed.InputCaretRequested -= OnInputCaretRequested;
+			_subscribed.InputFocusRequested -= OnInputFocusRequested;
 			_subscribed.PropertyChanged -= OnViewModelPropertyChanged;
 		}
 
@@ -87,6 +88,7 @@ public partial class SessionPane : UserControl
 		{
 			_subscribed.FindFocusRequested += OnFindFocusRequested;
 			_subscribed.InputCaretRequested += OnInputCaretRequested;
+			_subscribed.InputFocusRequested += OnInputFocusRequested;
 			_subscribed.PropertyChanged += OnViewModelPropertyChanged;
 		}
 
@@ -216,6 +218,51 @@ public partial class SessionPane : UserControl
 			FindBox.Focus();
 			FindBox.SelectAll();
 		}, System.Windows.Threading.DispatcherPriority.Input);
+	}
+
+	private const int InputFocusRetries = 20;
+	private const int InputFocusRetryMs = 100;
+
+	/// <summary>
+	/// A session the user opened is loaded (FR.6.20): the input box takes the keyboard focus, unless another window of the app (a dialog) or the Recent popup is open, in which case
+	/// it waits for them to close (a short retry). A restore at start-up only does it while the main window is active. Taking the focus inside our own window never takes the
+	/// OS foreground (the test-window guard stays in charge of that).
+	/// </summary>
+	private void OnInputFocusRequested(object? sender, bool onlyWhenActive)
+	{
+		var node = _subscribed?.NodeId;
+		var attempt = 0;
+		void Try()
+		{
+			if (_subscribed == null || _subscribed.NodeId != node || !InputBox.IsVisible || !_subscribed.ShowInputBox)
+				return;   // another session opened meanwhile, or the input is hidden
+
+			var window = Window.GetWindow(this);
+			if (onlyWhenActive && window is not { IsActive: true })
+				return;
+
+			var blocked = RecentDropdown.IsAnyOpen || Application.Current.Windows.OfType<Window>().Any(w => w != window && w.IsActive && w.IsVisible);
+			if (blocked && attempt++ < InputFocusRetries)
+			{
+				var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(InputFocusRetryMs) };
+				timer.Tick += (_, _) =>
+				{
+					timer.Stop();
+					Try();
+				};
+				timer.Start();
+				return;
+			}
+
+			if (blocked)
+				return;
+
+			var taken = InputBox.Focus() || (window != null && ReferenceEquals(FocusManager.GetFocusedElement(window), InputBox));   // an inactive (test) window keeps the logical focus only
+			var logger = ((App)Application.Current).Services.GetRequiredService<ILogger<SessionPane>>();
+			logger.LogInformation(Constants.DockedShell.InputFocusLog, node, taken ? "taken" : "refused");
+		}
+
+		Dispatcher.BeginInvoke(Try, System.Windows.Threading.DispatcherPriority.Input);
 	}
 
 	private void OnFindKeyDown(object sender, KeyEventArgs e)

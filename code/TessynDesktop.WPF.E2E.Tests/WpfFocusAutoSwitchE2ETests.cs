@@ -21,6 +21,8 @@ public sealed class WpfFocusAutoSwitchE2ETests : IDisposable
 	private const string QuietName = "Quiet session";
 	private const string BusyName = "Busy session";
 	private const string ReasonText = "no open Focus items, back to the Session view";
+	private const string OpenReasonText = "open Focus items, Focus brought forward";
+	private const string InputFocusText = "input box focus on open (taken)";
 
 	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
 	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
@@ -147,15 +149,74 @@ public sealed class WpfFocusAutoSwitchE2ETests : IDisposable
 			Assert.False(state.Panels.Single(p => p.Id == Session).Selected);
 			Assert.Equal(0, _app.Count(ReasonText));
 
-			// Back to the Session view by hand; switching to a session with open items does not select Focus (TC.DS.54).
+			// Back to the Session view by hand. Amended 2026-11-25 (FR.6.25.6, TC.DS.63/71): opening a session with open items now selects Focus, once, with one log line.
 			await hook.BringForwardAsync(Session);
 			await hook.WaitStateAsync(r => r.Panels.Single(p => p.Id == Session).Selected, "the Session view selected");
 			await SwitchToAsync(process, QuietName, _quiet, 0);
+			Assert.Equal(0, _app.Count(OpenReasonText));
 			await SwitchToAsync(process, BusyName, _busy, 1);
-			state = await hook.StateAsync();
-			Assert.True(state.Panels.Single(p => p.Id == Session).Selected);
-			Assert.False(state.Panels.Single(p => p.Id == Focus).Selected);
-			Assert.Equal(0, _app.Count(ReasonText));   // the Session view was already selected: nothing was done
+			await hook.WaitStateAsync(r => r.Panels.Single(p => p.Id == Focus).Selected && !r.Panels.Single(p => p.Id == Session).Selected, "Focus selected again for the session with an open item");
+			Assert.Equal(1, _app.Count(OpenReasonText));
+			Assert.Equal(0, _app.Count(ReasonText));
+			AssertNoErrors();
+		}
+		finally
+		{
+			_app.Stop(process);
+		}
+	}
+
+	/// <summary>TC.DS.57: a session opened by a click in the tree puts the keyboard focus in the input box once it loaded (log line of the pane; the test window is never activated).</summary>
+	[Fact]
+	public async Task TC_DS_57_67_opening_a_session_from_the_tree_focuses_the_input_box_and_a_session_with_only_decided_items_stays_on_the_Session_view()
+	{
+		var decided = await _env.PostAsync(new JsonObject { ["kind"] = "decided", ["title"] = "Chose A" }, _busy);
+		Assert.DoesNotContain("error", decided.ToJsonString(), StringComparison.OrdinalIgnoreCase);
+		using var process = await StartAsync();
+		try
+		{
+			using var hook = await TabFocusOverSessionAsync(process);
+			await hook.BringForwardAsync(Session);
+			await hook.WaitStateAsync(r => r.Panels.Single(p => p.Id == Session).Selected, "the Session view selected");
+			var before = _app.Count(InputFocusText);
+
+			await SwitchToAsync(process, QuietName, _quiet, 0);
+			Assert.True(await _app.WaitForLogAsync(process, StepTimeout, InputFocusText), "The input box did not take the focus. Log:\n" + _app.ReadLog());
+			Assert.True(_app.Count(InputFocusText) > before);
+
+			var seen = _app.Count(InputFocusText);
+			await SwitchToAsync(process, BusyName, _busy, 0);   // decided only: no open items
+			await hook.WaitStateAsync(r => r.Panels.Single(p => p.Id == Session).Selected && !r.Panels.Single(p => p.Id == Focus).Selected, "the Session view stays selected");
+			Assert.True(_app.Count(InputFocusText) > seen);
+			Assert.Equal(0, _app.Count(OpenReasonText));
+			AssertNoErrors();
+		}
+		finally
+		{
+			_app.Stop(process);
+		}
+	}
+
+	/// <summary>TC.DS.63: a session with an open Ask opened by the user brings Focus forward once, with one log line, and the input box does not take the focus.</summary>
+	[Fact]
+	public async Task TC_DS_63_opening_a_session_with_an_open_ask_selects_Focus_with_one_log_line_and_no_input_focus()
+	{
+		await PostBusyItemAsync();
+		using var process = await StartAsync();
+		try
+		{
+			using var hook = await WpfDockingHookClient.ConnectAsync(process);
+			Assert.True((await hook.TabAsync(Focus, Session)).Ok);
+			await hook.BringForwardAsync(Session);
+			await hook.WaitStateAsync(r => r.Panels.Single(p => p.Id == Session).Selected, "the Session view selected");
+			var focusLines = _app.Count(InputFocusText);
+
+			await SwitchToAsync(process, BusyName, _busy, 1);
+
+			await hook.WaitStateAsync(r => r.Panels.Single(p => p.Id == Focus).Selected, "Focus selected");
+			Assert.Equal(1, _app.Count(OpenReasonText));
+			Assert.Contains(_busy.NodeId, _app.ReadLog());
+			Assert.Equal(focusLines, _app.Count(InputFocusText));
 			AssertNoErrors();
 		}
 		finally
