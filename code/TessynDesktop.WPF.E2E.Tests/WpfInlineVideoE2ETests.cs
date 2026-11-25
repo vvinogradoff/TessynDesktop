@@ -98,7 +98,7 @@ public sealed class WpfInlineVideoE2ETests : IDisposable
 			await page.ClickAsync(frame.Left + frame.Width / 2, (frame.Top + frame.Bottom) / 2);
 			await Task.Delay(1500);
 			Assert.DoesNotContain("Opening an inline video", _app.ReadLog());
-			Assert.DoesNotContain("External open requested", _app.ReadLog());
+			Assert.DoesNotContain("Original open requested", _app.ReadLog());
 			Assert.DoesNotContain("Preview opened", _app.ReadLog());
 
 			// The pointer cursor on the frame only with Ctrl held.
@@ -110,14 +110,14 @@ public sealed class WpfInlineVideoE2ETests : IDisposable
 
 			// Ctrl+click on the frame asks the host to open the video in the default media player (the test window only logs the request).
 			await page.ClickAsync(frame.Left + frame.Width / 2, (frame.Top + frame.Bottom) / 2, modifiers: Ctrl);
-			Assert.True(await _app.WaitForLogAsync(process, StepTimeout, "Opening an inline video in the default player: clip.mp4", "External open requested (test window, nothing started): .mp4"),
+			Assert.True(await _app.WaitForLogAsync(process, StepTimeout, "Original open requested (test window, nothing started):", "clip.mp4"),   // FR.26.10: the original opens, not the cache copy
 				"The Ctrl+click on the frame did not ask to open the video. Log:\n" + _app.ReadLog());
 			Assert.DoesNotContain("Preview opened", _app.ReadLog());   // the pane stays closed: a video opens in the player
 
-			// ... and so does Ctrl+click on the path (a second request: the cached copy is opened).
+			// ... and so does Ctrl+click on the path (a second request: the original is opened again).
 			path = await RectOfAsync(page, ".pth", 0);
 			await page.ClickAsync(path.Left + 5, path.Y, modifiers: Ctrl);
-			Assert.True(await WaitUntilAsync(async () => await Task.FromResult(CountOf(_app.ReadLog(), "External open requested (test window, nothing started): .mp4") == 2)),
+			Assert.True(await WaitUntilAsync(async () => await Task.FromResult(CountOf(_app.ReadLog(), "Original open requested (test window, nothing started):") == 2)),
 				"The Ctrl+click on the path did not ask to open the video. Log:\n" + _app.ReadLog());
 			AssertNoErrors();
 		}
