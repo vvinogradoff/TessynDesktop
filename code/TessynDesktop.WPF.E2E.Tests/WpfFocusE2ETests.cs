@@ -174,7 +174,7 @@ public sealed class WpfFocusE2ETests : IDisposable
 	}
 
 	[Fact]
-	public async Task A_script_reference_is_shown_as_text_and_offers_no_external_open()
+	public async Task A_script_reference_is_shown_as_text_and_its_external_open_only_shows_the_folder()
 	{
 		_env.WriteFile("tools/run.ps1", "Write-Host 'hello'\n");
 		await PostAsync(FocusRefsEnv.ItemWithRefs("Run this script?", FocusRefsEnv.FileRef("tools/run.ps1", label: "the script")));
@@ -186,7 +186,10 @@ public sealed class WpfFocusE2ETests : IDisposable
 			var shown = await _app.WaitForLogAsync(process, StepTimeout, "Preview opened: run.ps1 (\"Text\",", "Preview page rendered text: true");
 			Assert.True(shown, "The script was not shown as text. Log:\n" + _app.ReadLog());
 			Assert.Contains("Preview panel opened: group default", _app.ReadLog());   // no group lists .ps1: the default Preview panel (FR.29.18)
-			Assert.False(_clicker.Exists(process, "Open in default app from panel Preview"), "A script must never be offered for external opening.");
+			// FR.26.10: the button is offered for every file that is not refused, but a script is never started: its folder opens instead.
+			Assert.True(await _clicker.ClickAsync(process, "Open in default app from panel Preview", StepTimeout), "Open in default app is offered.");
+			Assert.True(await _app.WaitForLogAsync(process, StepTimeout, "Folder open requested (test window, nothing started):", "run.ps1"), "No folder open was logged. Log:\n" + _app.ReadLog());
+			Assert.DoesNotContain("Original open requested", _app.ReadLog());
 			AssertNoErrors();
 		}
 		finally

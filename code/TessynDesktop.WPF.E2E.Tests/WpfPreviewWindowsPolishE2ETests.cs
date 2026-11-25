@@ -28,7 +28,7 @@ public sealed class WpfPreviewWindowsPolishE2ETests
 
 			// Both controls are in the window and nowhere else: the pane's own header (with the file name) is gone.
 			Assert.True(await h.PressAsync(process, window, OpenName), "Open in default app is in the title bar");
-			await h.WaitForLogAsync(process, "the test launcher logs the open", "External open requested (test window, nothing started)");
+			await h.WaitForLogAsync(process, "the test launcher logs the open", "Original open requested (test window, nothing started):", "plan1.md");   // FR.26.10: the original opens
 			Assert.Single(AllNamed(window, OpenName));
 			Assert.Single(AllNamed(window, SourceName));
 			Assert.Null(PreviewWindowsHarness.FindElement(window, "plan1.md"));   // no header row naming the file
@@ -48,7 +48,7 @@ public sealed class WpfPreviewWindowsPolishE2ETests
 	}
 
 	[Fact]
-	public async Task TC_PW_70_a_cpp_window_shows_neither_control_because_neither_applies()
+	public async Task TC_PW_70_a_cpp_window_shows_Open_in_default_app_but_no_Source()
 	{
 		using var h = new PreviewWindowsHarness();
 		var (process, page) = await h.StartWithPageAsync(monitors: 2);
@@ -58,8 +58,8 @@ public sealed class WpfPreviewWindowsPolishE2ETests
 			await h.WaitForTitlesAsync(process, "main.cpp - Text and code");
 			var window = h.PreviewWindowTitled(process, "main.cpp - Text and code");
 
-			await h.WaitForLogAsync(process, "the file page rendered", "Preview opened: main.cpp");   // .cpp is not on the FR.23.18 list and is not markdown
-			Assert.Null(PreviewWindowsHarness.FindElement(window, OpenName));
+			await h.WaitForLogAsync(process, "the file page rendered", "Preview opened: main.cpp");   // .cpp is not markdown
+			Assert.NotNull(PreviewWindowsHarness.FindElement(window, OpenName));   // FR.26.10: Open in default app shows for every file that is not refused
 			Assert.Null(PreviewWindowsHarness.FindElement(window, SourceName));
 			Assert.Null(PreviewWindowsHarness.FindElement(window, "main.cpp"));
 			h.AssertNoErrors();

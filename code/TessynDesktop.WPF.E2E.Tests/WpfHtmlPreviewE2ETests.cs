@@ -233,7 +233,7 @@ public sealed class WpfHtmlPreviewE2ETests
 			await WaitForFrameAsync(h, preview, "h1");
 			// TC.LK.51: Open in default app is offered for the page; the test launcher receives the cache copy (content.html), nothing is started.
 			Assert.True(await h.PressAsync(process, window, "Open in default app"), "The window has no Open in default app button for an html file.");
-			await h.WaitForLogAsync(process, "the test launcher logs the html open", "External open requested (test window, nothing started): .html file");
+			await h.WaitForLogAsync(process, "the test launcher logs the html open", "Original open requested (test window, nothing started):", "page.html");   // FR.26.10: the original opens
 			h.AssertNoErrors();
 		}
 		finally
