@@ -33,6 +33,10 @@ public sealed class AttentionPathWordingTests
 		Assert.Contains("never a bare file name", description);
 		Assert.Contains("relative to your working directory or absolute", description);
 		Assert.Contains("for a document the user should read or edit always such a path", description);
+		var kindEntry = description.IndexOf("kind=entry", System.StringComparison.Ordinal);
+		var kindFile = description.IndexOf("kind=file", System.StringComparison.Ordinal);
+		var kindUrl = description.IndexOf("kind=url links a page. File paths written in an item", System.StringComparison.Ordinal);
+		Assert.True(kindEntry >= 0 && kindEntry < kindFile && kindFile < kindUrl, "kind=entry, kind=file, kind=url stay one sequence, the path rule follows as its own sentence");
 
 		var item = post["inputSchema"]!["properties"]!["items"]!["items"]!["properties"]!;
 		Assert.Contains("never a bare file name", (string)item["body"]!["description"]!);
