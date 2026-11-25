@@ -34,5 +34,7 @@ public sealed class ShellLayoutHost : IShellLayout
 
 	public bool IsSelectedWithSessionView(string panelId) => _layout?.IsSelectedWithSessionView(panelId) ?? false;
 
+	public bool IsTabbedWithSessionView(string panelId) => _layout?.IsTabbedWithSessionView(panelId) ?? false;
+
 	public void ResetLayout() => _layout?.ResetLayout();
 }

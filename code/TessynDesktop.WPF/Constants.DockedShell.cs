@@ -15,6 +15,12 @@ public static partial class Constants
 		/// <summary>The log line written when Focus gives way to the Session view because the shown session has no open items (FR.6.25.4); the argument is the node id.</summary>
 		public const string FocusAutoSwitchLog = "Session {NodeId}: no open Focus items, back to the Session view";
 
+		/// <summary>The log line written when a session the user opened has open Focus items and Focus comes forward (FR.6.25.6, FR.6.25.8); the argument is the node id.</summary>
+		public const string FocusOpenSwitchLog = "Session {NodeId}: open Focus items, Focus brought forward";
+
+		/// <summary>The log line written when the input box takes the keyboard focus for a session the user opened (FR.6.20); the arguments are the node id and whether it took it.</summary>
+		public const string InputFocusLog = "Session {NodeId}: input box focus on open ({Result})";
+
 		/// <summary>Default width of the left pane in device-independent pixels (FR.6.12).</summary>
 		public const double DefaultLeftPaneWidth = 320;
 

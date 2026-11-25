@@ -63,7 +63,7 @@
                 <TextBlock x:Name="Chevron" Style="{StaticResource IconText}" FontSize="10" Margin="6,0,0,0" VerticalAlignment="Center" Text="{StaticResource GlyphChevronDown}" />
             </v:RecentButtonPanel>
         </ToggleButton>
-        <Popup x:Name="Menu" PlacementTarget="{Binding ElementName=Toggle}" Placement="Bottom" StaysOpen="False" ButtonBase.Click="OnRowClick" Opened="OnOpened">
+        <Popup x:Name="Menu" PlacementTarget="{Binding ElementName=Toggle}" Placement="Bottom" StaysOpen="False" ButtonBase.Click="OnRowClick" Opened="OnOpened" Closed="OnClosed">
             <Border Background="{DynamicResource ApplicationBackgroundBrush}" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" BorderThickness="1"
                     Padding="4" MinWidth="320" Width="{Binding ActualWidth, ElementName=Toggle}" MaxHeight="480">
                 <DockPanel>

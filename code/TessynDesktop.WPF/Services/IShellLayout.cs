@@ -32,6 +32,12 @@ public interface IShellLayout
 	/// </summary>
 	bool IsSelectedWithSessionView(string panelId);
 
+	/// <summary>
+	/// True when the panel is tabbed with the Session view in the session area (the document pane), selected or not; false for a side pane, floating, auto-hidden or closed
+	/// (FR.6.25.7: the gate of both automatic switches).
+	/// </summary>
+	bool IsTabbedWithSessionView(string panelId);
+
 	/// <summary>Restores the default layout (FR.6.12, FR.6.19). The caller asks the user first.</summary>
 	void ResetLayout();
 

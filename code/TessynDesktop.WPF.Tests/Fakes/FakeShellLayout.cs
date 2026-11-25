@@ -50,5 +50,10 @@ public sealed class FakeShellLayout : IShellLayout
 
 	public bool IsSelectedWithSessionView(string panelId) => FocusSelectedWithSession && panelId == Constants.DockedShell.FocusPanelId;
 
+	/// <summary>What <see cref="IsTabbedWithSessionView"/> answers; true also while <see cref="FocusSelectedWithSession"/> is.</summary>
+	public bool FocusTabbedWithSession { get; set; }
+
+	public bool IsTabbedWithSessionView(string panelId) => (FocusTabbedWithSession || FocusSelectedWithSession) && panelId == Constants.DockedShell.FocusPanelId;
+
 	public void ResetLayout() => Resets++;
 }

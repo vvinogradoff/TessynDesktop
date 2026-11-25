@@ -2071,7 +2071,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 						"properties": {
 							"kind":           { "type": "string", "enum": ["critical", "ask", "todo", "alert", "decided"], "description": "critical: the user must know immediately (always notifies). ask: you need their answer, decision or approval. todo: something only they can do. alert: worth knowing, no reply needed. decided: a call you made that they may override." },
 							"title":          { "type": "string", "description": "One line, up to 200 characters." },
-							"body":           { "type": "string", "description": "Markdown, self-contained, up to 20,000 characters." },
+							"body":           { "type": "string", "description": "Markdown, self-contained, up to 20,000 characters. Write every file path in it relative to your working directory (with a folder separator) or absolute, never a bare file name." },
 							"options":        { "type": "array", "maxItems": 10, "items": { "type": "string" }, "description": "Answer options the user can pick (each up to 200 characters)." },
 							"recommendation": { "type": "string", "description": "Your recommended answer, up to 1,000 characters." },
 							"key":            { "type": "string", "description": "Stable dedupe key of your choosing, up to 100 characters." },
@@ -2095,7 +2095,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 							"refs": {
 								"type": "array",
 								"maxItems": 10,
-								"description": "References that point the user at the exact thing the item is about, instead of pasting bulky output or a long plan into the body. kind=entry: a quote of an entry of this session (or of another one, see session); kind=file: a file you wrote or read; kind=url: a page. A reference that cannot be resolved fails the whole call - fix it and post again.",
+								"description": "References that point the user at the exact thing the item is about, instead of pasting bulky output or a long plan into the body. kind=entry: a quote of an entry of this session (or of another one, see session); kind=file: a file you wrote or read, by an absolute path or one relative to your working directory (never a bare file name); kind=url: a page. A reference that cannot be resolved fails the whole call - fix it and post again.",
 								"items": {
 									"type": "object",
 									"properties": {
@@ -2103,7 +2103,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 										"quote":      { "type": "string", "maxLength": 300, "description": "entry: text copied exactly from the entry (whitespace is normalised, nothing else); it must occur exactly once in the entry. Quote a distinctive part, not the whole entry." },
 										"session":    { "type": "string", "description": "entry: short id or node id of the session the entry belongs to. Default: this session." },
 										"occurrence": { "type": "string", "enum": ["last", "first"], "description": "entry: which entry to pick when several hold the quote - the newest (last, default) or the oldest (first)." },
-										"path":       { "type": "string", "description": "file: absolute path, or relative to this session's working directory (a relative path must stay inside it, otherwise give an absolute path). The file must exist." },
+										"path":       { "type": "string", "description": "file: absolute path, or relative to this session's working directory with a folder separator, for example docs/plan.md (a relative path must stay inside it, otherwise give an absolute path); never a bare file name or a path relative to another folder. The file must exist." },
 										"url":        { "type": "string", "description": "url: an http or https URL." },
 										"label":      { "type": "string", "maxLength": 100, "description": "Short text the user sees for the reference." }
 									},

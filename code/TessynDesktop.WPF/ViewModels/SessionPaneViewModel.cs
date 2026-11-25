@@ -183,7 +183,8 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 	/// <summary>Shows a session: from the cache when loaded before (then catches up), otherwise its newest page.</summary>
 	/// <param name="nodeId">The session's node id.</param>
 	/// <param name="title">The name known from the tree, shown until the session header arrives.</param>
-	public async Task OpenAsync(string nodeId, string? title = null)
+	/// <param name="intent">Who asked: only a <see cref="SessionOpenIntent.User"/> or <see cref="SessionOpenIntent.Restore"/> open of a different session takes the input focus or switches to Focus.</param>
+	public async Task OpenAsync(string nodeId, string? title = null, SessionOpenIntent intent = SessionOpenIntent.Background)
 	{
 		if (nodeId == NodeId && _current != null)
 			return;
@@ -196,7 +197,7 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 			Preview?.CloseCommand.Execute(null);
 		}
 
-		await OpenCoreAsync(nodeId, title, target: null, preloaded: null, shown: null);
+		await OpenCoreAsync(nodeId, title, target: null, preloaded: null, shown: null, intent);
 	}
 
 	/// <summary>
@@ -206,10 +207,11 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 	/// (so a caller can announce the navigation without racing a later selection). Returns whether that happened. No newer pages are
 	/// loaded here: after a jump they come on demand when the user scrolls down (<see cref="OnNewerRequested"/>).
 	/// </summary>
-	private async Task<bool> OpenCoreAsync(string nodeId, string? title, JumpTarget? target, SessionEntriesResult? preloaded, Action? shown)
+	private async Task<bool> OpenCoreAsync(string nodeId, string? title, JumpTarget? target, SessionEntriesResult? preloaded, Action? shown, SessionOpenIntent intent = SessionOpenIntent.Background)
 	{
 		var wasShown = false;
 		var switching = nodeId != NodeId;
+		BeginOpenDecision(nodeId, switching ? intent : SessionOpenIntent.Background);
 		if (switching)
 			AbandonImport();   // first: a copy that ends at once still adds to the text this switch is about to save
 		if (NodeId != null)
@@ -278,6 +280,7 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 				ScrollToTarget(model, target);
 			wasShown = true;
 			shown?.Invoke();
+			OnOpenShown(nodeId);
 			_logger.LogInformation("Session {NodeId} opened: {Loaded} of {Total} entries loaded ({Kind})", nodeId, model.Entries.Count, model.Total, warm ? "warm" : "cold");
 
 			var detail = await detailTask;
@@ -318,6 +321,7 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 			LeaveDraft(NodeId, InputText);
 
 		_openToken++;
+		_openDecision = null;
 		NodeId = null;
 		HasSession = false;
 		_current = null;

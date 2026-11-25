@@ -205,7 +205,7 @@ public sealed class SessionListsHost : ISessionListActions, IDisposable
 		// The tree selection opens the session (and expands its parents); a session the tree does not know is opened directly.
 		var selected = _main.Tree?.SelectNodeById(nodeId) == true;
 		if (session.NodeId != nodeId)
-			_ = session.OpenAsync(nodeId, name);
+			_ = session.OpenAsync(nodeId, name, SessionOpenIntent.User);
 
 		_logger.LogInformation("Opened {NodeId} from a session list (tree row {InTree})", nodeId, selected);
 	}

@@ -210,7 +210,7 @@ public static partial class Constants
 			"When you need several decisions at once, post one ask with a questionnaire (questions, each with your recommended answer) instead of listing the questions in the body.";
 
 		public const string AttentionGuidance =
-			"The user has a Focus view beside this session's output. Pin anything they need there with `mcp__" + Agent.McpServerName + "__post_attention`: `critical` — they must know immediately (it notifies them at once); `ask` — you need their answer, decision or approval; `todo` — something only they can do; `alert` — worth knowing, no reply needed; `decided` — a call you made for them so work isn't blocked, which they may want to override. When an item is about bulky output or a file you wrote (a plan, a report), do not paste it into the body: add `refs` — an `entry` ref with an exact `quote` from the output, or a `file` ref with the path — so the user can jump to it or preview it. Write each item so it stands on its own: the user may read it days later without this conversation. Post each item once — it stays pinned until resolved, so don't restate pinned items in later replies; refer to them by id. When the user answers an item in conversation, or it no longer applies, call `mcp__" + Agent.McpServerName + "__resolve_attention`. " +
+			"The user has a Focus view beside this session's output. Pin anything they need there with `mcp__" + Agent.McpServerName + "__post_attention`: `critical` — they must know immediately (it notifies them at once); `ask` — you need their answer, decision or approval; `todo` — something only they can do; `alert` — worth knowing, no reply needed; `decided` — a call you made for them so work isn't blocked, which they may want to override. When an item is about bulky output or a file you wrote (a plan, a report), do not paste it into the body: add `refs` — an `entry` ref with an exact `quote` from the output, or a `file` ref with the path — so the user can jump to it or preview it. Write each item so it stands on its own: the user may read it days later without this conversation. Give every file path, in the text of an item and in `file` references alike, either relative to your working directory (with a folder separator, for example `docs/plan.md`) or absolute (prefer absolute for a file outside the working directory); never a bare file name or a path relative to some other folder. For a document the user should read or edit (a `.md`, a plan, a report) always give such a path. Post each item once — it stays pinned until resolved, so don't restate pinned items in later replies; refer to them by id. When the user answers an item in conversation, or it no longer applies, call `mcp__" + Agent.McpServerName + "__resolve_attention`. " +
 			"When you need the user's decision, approval or action, post it with `mcp__" + Agent.McpServerName + "__post_attention` (kind `ask` with `options` and your `recommendation`, or `todo`), not only in the reply text. Report decisions you made on their behalf as `decided`. " + QuestionnaireGuidanceSentence + " When the user answers in chat, close the item with `mcp__" + Agent.McpServerName + "__resolve_attention`. This takes precedence over a project's \"ask in plain text\" rule, which is about the interactive question picker, not the Focus view.";
 
 		/// <summary>
@@ -662,7 +662,7 @@ SESSION TRANSCRIPT TO COMPACT:
 			"An ask can carry a questionnaire: up to 20 questions, each yes_no, single (2-4 choices), multi (2-4 choices) or text, with your recommended answer filled in; the user keeps or overrides each one and answers them all in one reply. Use it whenever you need several decisions at once — put the context in body and the questions in questions, not in body.";
 
 		public const string PostToolDescription =
-			"Pin items in the user's Focus view, next to this session's output, where they stay visible until resolved. Kinds: critical (the user must know immediately — always notifies them), ask (you need their answer or approval), todo (something only they can do), alert (worth knowing, no reply needed), decided (a call you made for them that they may override). Write each body so it stands on its own. Post an item once: re-posting an open item with the same key or title updates it instead of adding a copy. Don't restate pinned items in later replies — refer to them by id (A1, A2, …). Set notify=true to also ping the user's Telegram and desktop, only when they must act soon. Add `refs` (up to 10 per item) when the item is about bulky output or a file you wrote, instead of pasting it into the body: kind=entry with `quote` (text copied exactly from an entry of this session, or of another session with `session`; up to 300 characters, `occurrence` last or first) lets the user jump to that spot in the output; kind=file with `path` (absolute, or relative to the working directory; a relative path must stay inside it, otherwise give an absolute path) lets them preview a file, for example a plan awaiting approval; kind=url links a page. A quote that is not found, or that occurs more than once in the entry, and a file that does not exist fail the whole call with a message naming the reference — fix it and post again. " + QuestionnaireToolSentence + " Top-level sessions only — a worker's call is refused; report to your supervisor instead.";
+			"Pin items in the user's Focus view, next to this session's output, where they stay visible until resolved. Kinds: critical (the user must know immediately — always notifies them), ask (you need their answer or approval), todo (something only they can do), alert (worth knowing, no reply needed), decided (a call you made for them that they may override). Write each body so it stands on its own. Post an item once: re-posting an open item with the same key or title updates it instead of adding a copy. Don't restate pinned items in later replies — refer to them by id (A1, A2, …). Set notify=true to also ping the user's Telegram and desktop, only when they must act soon. Add `refs` (up to 10 per item) when the item is about bulky output or a file you wrote, instead of pasting it into the body: kind=entry with `quote` (text copied exactly from an entry of this session, or of another session with `session`; up to 300 characters, `occurrence` last or first) lets the user jump to that spot in the output; kind=file with `path` (absolute, or relative to the working directory with a folder separator; a relative path must stay inside it, otherwise give an absolute path; never a bare file name) lets them preview a file, for example a plan awaiting approval. File paths written in an item's title or body follow the same rule: relative to your working directory or absolute, never a bare file name or relative to another folder, and for a document the user should read or edit always such a path; kind=url links a page. A quote that is not found, or that occurs more than once in the entry, and a file that does not exist fail the whole call with a message naming the reference — fix it and post again. " + QuestionnaireToolSentence + " Top-level sessions only — a worker's call is refused; report to your supervisor instead.";
 
 		public const string ResolveToolDescription =
 			"Close a pinned Focus item: status=answered when the user answered it in conversation (note = their answer), status=resolved when it is done or no longer applies (note = why).";
@@ -999,7 +999,7 @@ SESSION TRANSCRIPT TO COMPACT:
 			not a validated schema. Don't ask for JSON back-and-forth between sessions — markdown is
 			what an LLM reads and writes best. If a worker produces something genuinely large or
 			structured (data files, generated code, a big table), tell it to write a file in the working
-			directory and return the path instead of inlining the content.
+			directory and return its path instead of inlining the content (an absolute path, or one relative to that working directory with a folder separator such as `out/report.md`; never a bare file name).
 
 			Other tools: `list_sessions` to find your workers before deciding new-vs-resume — with no
 			arguments it lists your project's sessions newest first, with your own workers nested under
@@ -1057,7 +1057,7 @@ SESSION TRANSCRIPT TO COMPACT:
 			a wider listing):
 			- Return concise markdown as your final response. Honor any `outputFormat` guidance in the
 			  prompt. If your result is large or structured, write it to a file in your working
-			  directory and return the path rather than inlining it.
+			  directory and return its path rather than inlining it (an absolute path, or one relative to your working directory with a folder separator such as `out/report.md`; never a bare file name).
 			- Don't spawn further sub-sessions unless the task genuinely requires it — orchestration
 			  depth is limited and nesting adds latency for no benefit on simple tasks.
 			- You are headless and the CLI process is terminated between turns. Never use the CLI's
@@ -1104,7 +1104,7 @@ SESSION TRANSCRIPT TO COMPACT:
 			not a validated schema. Don't ask for JSON back-and-forth between sessions — markdown is
 			what an LLM reads and writes best. If a worker produces something genuinely large or
 			structured (data files, generated code, a big table), tell it to write a file in the working
-			directory and return the path instead of inlining the content.
+			directory and return its path instead of inlining the content (an absolute path, or one relative to that working directory with a folder separator such as `out/report.md`; never a bare file name).
 
 			Other tools: `list_sessions` to find your workers before deciding new-vs-resume — with no
 			arguments it lists your project's sessions newest first, with your own workers nested under
@@ -1148,7 +1148,7 @@ SESSION TRANSCRIPT TO COMPACT:
 			a wider listing):
 			- Return concise markdown as your final response. Honor any `outputFormat` guidance in the
 			  prompt. If your result is large or structured, write it to a file in your working
-			  directory and return the path rather than inlining it.
+			  directory and return its path rather than inlining it (an absolute path, or one relative to your working directory with a folder separator such as `out/report.md`; never a bare file name).
 			- Don't spawn further sub-sessions unless the task genuinely requires it — orchestration
 			  depth is limited and nesting adds latency for no benefit on simple tasks.
 			- You are headless. Never use Codex sub-agents or Codex's own scheduling. Use
