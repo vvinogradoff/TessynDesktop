@@ -98,6 +98,8 @@ input, textarea, select { font: inherit; font-size: 16px; color: var(--fg); }
 .menu { position: absolute; right: 0; top: 44px; z-index: 50; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); min-width: 190px; overflow: hidden; }
 .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 13px 16px; }
 .menu button + button { border-top: 1px solid var(--border); }
+.menu { max-width: min(280px, calc(100vw - 16px)); }
+.menu button:disabled { color: var(--muted); }
 .body { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
 .empty-state { height: 100%; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--muted); }
 .empty-state .big { font-size: 44px; }

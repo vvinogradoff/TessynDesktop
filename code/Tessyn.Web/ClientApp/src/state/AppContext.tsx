@@ -11,6 +11,7 @@ import type {
 import { effectiveChoice } from '../lib/engines';
 import { anchorEntryId, emptyTranscript, indexOfEntryId, planAppended, staleAnchor } from '../lib/transcript';
 import { keepNavTarget, takeNavTarget, topFrame } from '../lib/navStack';
+import { focusParam, isOpenFocusMessage } from '../lib/push';
 import type { NavFrame } from '../lib/navStack';
 import { clearDrafts, readJson, removeKey, writeJson } from '../lib/storage';
 import { initialState, reduce } from './appState';
@@ -339,6 +340,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		const stream = new EventStream({ onEvent, onResync: () => void resync() });
 		streamRef.current = stream;
 		stream.start();
+		// A notification click that had to start the app: the URL names the session, and the Focus tab is where the item is.
+		const focusId = focusParam(window.location.search);
+		if (focusId) {
+			if (hashSessionId() === focusId) navTarget.current = { nodeId: focusId, tab: 'focus', mark: false, at: Date.now() };
+			window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+		}
 		syncFromHash();
 	}, [onEvent, refreshTree, resync, syncFromHash]);
 
@@ -403,6 +410,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		if (hashSessionId() === t.nodeId) void loadSession(t.nodeId);
 		else window.location.hash = HASH_PREFIX + encodeURIComponent(t.nodeId);
 	}, [fail, fetchAttention, loadAround, loadSession, reloadEntries]);
+
+	// A tap on a push notification while the app is already open: the service worker posts the session to show on its Focus tab.
+	useEffect(() => {
+		if (!('serviceWorker' in navigator)) return;
+		const onMessage = (e: MessageEvent) => {
+			if (stateRef.current.auth === 'in' && isOpenFocusMessage(e.data)) goTo({ nodeId: e.data.nodeId, tab: 'focus', mark: false });
+		};
+		navigator.serviceWorker.addEventListener('message', onMessage);
+		return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+	}, [goTo]);
 
 	const actions = useMemo<Actions>(() => ({
 		dispatch,

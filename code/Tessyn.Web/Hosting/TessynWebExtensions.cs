@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Tessyn.Web.Auth;
 using Tessyn.Web.Link;
 using Tessyn.Web.Options;
+using Tessyn.Web.Push;
 
 namespace Tessyn.Web.Hosting;
 
@@ -45,6 +46,11 @@ public static class TessynWebExtensions
 		services.AddSingleton<AuthSessionService>();
 		services.AddSingleton<TrustedDevice>();
 		services.AddSingleton<LinkTokenValidator>();
+		services.AddSingleton<PushStateDirectory>();
+		services.AddSingleton<VapidKeyStore>();
+		services.AddSingleton<PushSubscriptionStore>();
+		services.AddSingleton<IPushSender, WebPushSender>();
+		services.AddSingleton<PushNotifier>();
 		services.AddSingleton<TessynWebOptionsValidator>();
 		services.AddSingleton(sp => new SpaFiles(sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
 

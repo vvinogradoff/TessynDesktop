@@ -80,6 +80,9 @@ public static partial class RemoteProtocol
 		public const string SessionReset = "session.reset";
 		public const string TurnCompleted = "turn.completed";
 		public const string AttentionChanged = "attention.changed";
+
+		/// <summary>A Focus item was newly created (never an update, resolve or dismiss): <c>{ nodeId, sessionName, itemId, number, kind, title }</c>. Carries no body and no paths; the relay turns it into a Web Push.</summary>
+		public const string AttentionPosted = "attention.posted";
 		public const string TagsChanged = "tags.changed";
 		public const string UsageChanged = "usage.changed";
 		public const string IndexChanged = "index.changed";

@@ -193,6 +193,45 @@ public static class Constants
 	{
 		public const string LinkStatus = "link.status";
 		public const string Resync = "resync";
+
+		/// <summary>A new Focus item was created in a session (daemon notification); the relay turns it into a Web Push.</summary>
+		public const string AttentionPosted = "attention.posted";
+	}
+
+	public static class Push
+	{
+		public const string KeyPath = "/api/push/key";
+		public const string SubscribePath = "/api/push/subscribe";
+		public const string UnsubscribePath = "/api/push/unsubscribe";
+
+		public const string VapidFileName = "vapid-keys.json";
+		public const string SubscriptionsFileName = "push-subscriptions.json";
+
+		public const int SubscriptionBodyBytes = 8 * 1024;
+		public const int MaxEndpointLength = 2048;
+		public const int MaxKeyLength = 256;
+		public const int MaxSubscriptions = 20;
+
+		public const int TimeToLiveSeconds = 24 * 60 * 60;
+		public const string UrgencyHeader = "Urgency";
+		public const string TopicHeader = "Topic";
+		public const string UrgencyHigh = "high";
+		public const string UrgencyNormal = "normal";
+		public const int TopicLength = 32;
+
+		public const string TitleSeparator = " · ";
+		public const string BatchTag = "tessyn-focus-batch";
+		public const string BatchTitle = "Tessyn Focus";
+		public const string BatchBodyFormat = "{0} new Focus items";
+		public const string InvalidSubscriptionMessage = "Invalid push subscription";
+		public const string TooManySubscriptionsMessage = "Too many push subscriptions";
+
+		public const string KindCritical = "critical";
+		public const string KindAlert = "alert";
+		public const string KindAsk = "ask";
+		public const string KindTodo = "todo";
+		public static readonly IReadOnlyList<string> PushingKinds = [KindCritical, KindAlert, KindAsk, KindTodo];
+		public static readonly IReadOnlyList<string> HighUrgencyKinds = [KindCritical, KindAsk];
 	}
 
 	public static class Remote

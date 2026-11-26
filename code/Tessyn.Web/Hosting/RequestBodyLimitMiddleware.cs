@@ -49,7 +49,10 @@ public sealed class RequestBodyLimitMiddleware
 			return Constants.Limits.LoginBodyBytes;
 		if (path.Equals(Constants.Paths.Rpc, StringComparison.OrdinalIgnoreCase))
 			return Constants.Limits.RpcBodyBytes;
-		if (path.Equals(Constants.Paths.LinkReply, StringComparison.OrdinalIgnoreCase)
+		if (path.Equals(Constants.Push.SubscribePath, StringComparison.OrdinalIgnoreCase)
+			|| path.Equals(Constants.Push.UnsubscribePath, StringComparison.OrdinalIgnoreCase))
+			return Constants.Push.SubscriptionBodyBytes;
+		if (path.Equals(Constants.Paths.LinkReply,StringComparison.OrdinalIgnoreCase)
 			|| path.Equals(Constants.Paths.LinkEvents, StringComparison.OrdinalIgnoreCase))
 			return Constants.Limits.LinkBodyBytes;
 		return Constants.Limits.MaxBodyBytes;

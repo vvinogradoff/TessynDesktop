@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { httpTransport } from './api/http';
 import { setTransport } from './api/rpc';
 import { App } from './App';
+import { watchBadge } from './lib/badge';
 import './styles.css';
 
 async function boot(): Promise<void> {
@@ -16,6 +17,7 @@ async function boot(): Promise<void> {
 			window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js').catch(() => {}); });
 		}
 	}
+	watchBadge();
 	createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
 }
 

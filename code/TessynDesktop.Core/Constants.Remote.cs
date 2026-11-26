@@ -52,6 +52,7 @@ public static partial class Constants
 			public const string SessionReset = RemoteProtocol.Events.SessionReset;
 			public const string TurnCompleted = RemoteProtocol.Events.TurnCompleted;
 			public const string AttentionChanged = RemoteProtocol.Events.AttentionChanged;
+			public const string AttentionPosted = RemoteProtocol.Events.AttentionPosted;
 			public const string TagsChanged = RemoteProtocol.Events.TagsChanged;
 			public const string UsageChanged = RemoteProtocol.Events.UsageChanged;
 			public const string IndexChanged = RemoteProtocol.Events.IndexChanged;

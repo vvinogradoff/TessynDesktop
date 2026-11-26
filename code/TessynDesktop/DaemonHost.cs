@@ -137,6 +137,16 @@ public sealed class DaemonHost
 			Log.Error(ex, "Could not start the Focus item sound");
 		}
 
+		// Web Push: a new Focus item is announced to the relay as attention.posted. Never allowed to break start-up.
+		try
+		{
+			Services.GetRequiredService<FocusPostedPublisher>().Start();
+		}
+		catch (Exception ex)
+		{
+			Log.Error(ex, "Could not start the Focus push publisher");
+		}
+
 		// Remote API (web client): publish the daemon's events as remote notifications. Never allowed to break start-up.
 		try
 		{
@@ -302,6 +312,7 @@ public sealed class DaemonHost
 		services.AddSingleton<ISessionTagService, SessionTagService>();
 		services.AddSingleton<IDraftService, DraftService>();
 		services.AddSingleton<FocusItemSoundNotifier>(); // FR.22: the Focus item sound follows new items only
+		services.AddSingleton<FocusPostedPublisher>();   // Web Push: attention.posted for new items only (same lifetime as the sound notifier)
 		services.AddSingleton<FocusDraftLifecycle>(); // FR.23.19: removes a Focus reply draft when its item closes or its session is deleted
 		services.AddSingleton<ClaudeProcessLauncher>();
 		services.AddSingleton<IClaudeProcessManager, ClaudeProcessManager>();
