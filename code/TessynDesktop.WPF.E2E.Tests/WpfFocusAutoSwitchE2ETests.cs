@@ -190,7 +190,7 @@ public sealed class WpfFocusAutoSwitchE2ETests : IDisposable
 			Assert.Contains("(logical, window inactive)", _app.ReadLog());
 
 			var seen = _app.Count(InputFocusText);
-			await SwitchToAsync(process, BusyName, _busy, 0);   // decided only: no open items
+			await SwitchToAsync(process, BusyName, _busy, 1);   // one decided item: the load line counts every item, but nothing counts as open for the switch
 			await hook.WaitStateAsync(r => r.Panels.Single(p => p.Id == Session).Selected && !r.Panels.Single(p => p.Id == Focus).Selected, "the Session view stays selected");
 			Assert.True(_app.Count(InputFocusText) > seen);
 			Assert.Equal(0, _app.Count(OpenReasonText));
