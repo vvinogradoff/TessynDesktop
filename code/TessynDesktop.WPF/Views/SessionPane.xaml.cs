@@ -257,12 +257,9 @@ public partial class SessionPane : UserControl
 			if (blocked)
 				return;
 
-			DockingFocusGuard.NoteDeliberateFocus();   // the user opened this session: the docking focus guard must let the move through
-			var taken = InputBox.Focus() || ReferenceEquals(FocusManager.GetFocusedElement(FocusManager.GetFocusScope(InputBox)), InputBox);   // an inactive (test) window keeps the logical focus only
+			var result = InputFocusOnOpen.Apply(InputBox, window);
 			var logger = ((App)Application.Current).Services.GetRequiredService<ILogger<SessionPane>>();
-			logger.LogInformation(Constants.DockedShell.InputFocusLog, node, taken
-				? "taken"
-				: $"refused: enabled={InputBox.IsEnabled} visible={InputBox.IsVisible} focusable={InputBox.Focusable} windowActive={window?.IsActive} focused={Keyboard.FocusedElement?.GetType().Name}");
+			logger.LogInformation(Constants.DockedShell.InputFocusLog, node, result);
 		}
 
 		Dispatcher.BeginInvoke(Try, System.Windows.Threading.DispatcherPriority.Input);

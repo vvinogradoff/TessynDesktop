@@ -22,7 +22,8 @@ public sealed class WpfFocusAutoSwitchE2ETests : IDisposable
 	private const string BusyName = "Busy session";
 	private const string ReasonText = "no open Focus items, back to the Session view";
 	private const string OpenReasonText = "open Focus items, Focus brought forward";
-	private const string InputFocusText = "input box focus on open (taken)";
+	private const string InputFocusText = "input box focus on open (";   // "(taken)" in an active window, "(logical, window inactive)" in the never-activated test window; never "(refused"
+	private const string InputFocusRefused = "input box focus on open (refused";
 
 	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
 	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
@@ -184,6 +185,9 @@ public sealed class WpfFocusAutoSwitchE2ETests : IDisposable
 			await SwitchToAsync(process, QuietName, _quiet, 0);
 			Assert.True(await _app.WaitForLogAsync(process, StepTimeout, InputFocusText), "The input box did not take the focus. Log:\n" + _app.ReadLog());
 			Assert.True(_app.Count(InputFocusText) > before);
+			// The test window is never activated: the focus is the LOGICAL focus of its focus scope, which WPF turns into keyboard focus on activation (FR.6.20, TC.DS.57).
+			Assert.Equal(0, _app.Count(InputFocusRefused));
+			Assert.Contains("(logical, window inactive)", _app.ReadLog());
 
 			var seen = _app.Count(InputFocusText);
 			await SwitchToAsync(process, BusyName, _busy, 0);   // decided only: no open items
