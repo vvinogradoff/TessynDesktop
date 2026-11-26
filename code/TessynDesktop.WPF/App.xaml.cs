@@ -89,6 +89,14 @@ public partial class App : Application
 		appearanceApplier.ApplyToWindow(window);   // FR.9.14: the window is styled for the stored theme before it is shown ...
 		window.ContentRendered += (_, _) => appearanceApplier.ApplyToWindow(window);   // ... and again once its first frame is up
 		window.Show();
+		if (!options.TestWindow)
+		{
+			// FR.6.26: a test window is never active, so the guard would never arm there; it is not started at all.
+			var focusGuard = _host.Services.GetRequiredService<FocusGuardController>();
+			_host.Services.GetRequiredService<FocusGuardWpfBinder>().Attach(focusGuard, window);
+			focusGuard.Start();
+		}
+
 		var liveUpdate = _host.Services.GetService<LiveUpdateService>();
 		if (liveUpdate != null)
 			liveUpdate.Checked += _host.Services.GetRequiredService<ConnectionViewModel>().RecheckDaemonBuild; // FR.32.9: the stale-daemon banner follows each check for a newer build

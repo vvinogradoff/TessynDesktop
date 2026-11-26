@@ -9,12 +9,20 @@ public sealed class SystemShellStarter : IShellStarter
 {
 	private readonly ILogger<SystemShellStarter> _logger;
 
-	public SystemShellStarter(ILogger<SystemShellStarter> logger) => _logger = logger;
+	private readonly IFocusGuardIntent? _focusGuard;
+
+	/// <param name="focusGuard">FR.6.26.5: told before a file's app or Explorer starts, so it is not taken back from.</param>
+	public SystemShellStarter(ILogger<SystemShellStarter> logger, IFocusGuardIntent? focusGuard = null)
+	{
+		_logger = logger;
+		_focusGuard = focusGuard;
+	}
 
 	public bool OpenFile(string fullPath)
 	{
 		try
 		{
+			_focusGuard?.NoteOwnSwitch();
 			Process.Start(new ProcessStartInfo(fullPath) { UseShellExecute = true, Verb = "open" })?.Dispose();
 			return true;
 		}
@@ -30,6 +38,7 @@ public sealed class SystemShellStarter : IShellStarter
 		try
 		{
 			// One argument string: Explorer wants /select,"<path>" and parses its own command line.
+			_focusGuard?.NoteOwnSwitch();
 			Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, Arguments = "/select,\"" + fullPath + "\"" })?.Dispose();
 			return true;
 		}

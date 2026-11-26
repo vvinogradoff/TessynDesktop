@@ -157,7 +157,7 @@
                         </ItemsControl.Style>
                     </ItemsControl>
                     <StackPanel Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}">
-                        <TextBox Text="{Binding AnswerText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="300"
+                        <TextBox Text="{Binding AnswerText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="40" MaxHeight="300" v:FocusGuardInput.IsGuarded="True"
                                  VerticalScrollBarVisibility="Auto" AutomationProperties.Name="{Binding TextAutomationName}" />
                         <TextBlock Text="{Binding RecommendedMarker}" FontSize="11" Margin="2,2,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                    Visibility="{Binding ShowTextMarker, Converter={StaticResource BoolToVis}}" />
@@ -207,7 +207,7 @@
                             <!-- free-text answer: a 2 px accent border and a resize grip at the bottom right (FR.23.28) -->
                             <Border x:Name="ReplyFrame" BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}">
                                 <Grid>
-                                    <TextBox x:Name="ReplyBox" Text="{Binding ReplyText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="600"
+                                    <TextBox x:Name="ReplyBox" Text="{Binding ReplyText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="600" v:FocusGuardInput.IsGuarded="True"
                                              BorderThickness="0" VerticalScrollBarVisibility="Auto" ToolTip="Your answer; sent with Reply or Send answers" AutomationProperties.Name="Your answer" />
                                     <Thumb x:Name="ReplyGrip" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="14" Height="14" Cursor="SizeNWSE"
                                            DragDelta="OnReplyGripDragDelta" ToolTip="Drag to resize" AutomationProperties.Name="Resize the answer box">

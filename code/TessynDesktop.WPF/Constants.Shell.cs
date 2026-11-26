@@ -67,6 +67,9 @@ public static partial class Constants
 
 		/// <summary>The docked preview panels' layouts and open panels (FR.29.21, FR.29.22).</summary>
 		public const string PreviewDock = "previewDock";
+
+		/// <summary>The Focus guard's switches (FR.6.26.8).</summary>
+		public const string FocusGuard = "focusGuard";
 	}
 
 	/// <summary>Defaults of the client settings sections; they mirror the Avalonia client's.</summary>
@@ -87,6 +90,12 @@ public static partial class Constants
 
 		/// <summary>FR.32.10: the host starts normally unless the User turns "Start daemon elevated" on.</summary>
 		public const bool StartDaemonElevated = false;
+
+		/// <summary>FR.6.26.8: "Keep the typing focus in Tessyn" is on by default.</summary>
+		public const bool KeepTypingFocus = true;
+
+		/// <summary>FR.6.26.8: "Hold keys typed during a takeover" is on by default.</summary>
+		public const bool HoldKeysDuringTakeover = true;
 	}
 
 	/// <summary>Labels of the dialogs.</summary>

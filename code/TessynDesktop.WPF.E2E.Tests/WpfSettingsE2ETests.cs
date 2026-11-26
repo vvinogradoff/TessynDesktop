@@ -144,4 +144,39 @@ public sealed class WpfSettingsE2ETests : IDisposable
 			_app.Stop(process);
 		}
 	}
+
+	/// <summary>
+	/// TC.DS.85 (FR.6.26.8): the Typing focus tab has both switches on by default; the second is enabled only while the first is on; Save stores them in the
+	/// client settings (section <c>focusGuard</c>).
+	/// </summary>
+	[Fact]
+	public async Task TheTypingFocusSwitches_AreOnByDefault_TheSecondFollowsTheFirst_AndSaveStoresThem()
+	{
+		const string keep = "Keep the typing focus in Tessyn";
+		const string hold = "Hold keys typed during a takeover";
+		using var process = await StartAsync();
+		try
+		{
+			Assert.True(await _clicker.ClickMainMenuItemAsync(process, "Settings…", StepTimeout), "The Settings entry of the main menu was not found. Log:\n" + _app.ReadLog());
+			Assert.True(await _clicker.SelectTabAsync(process, "Typing focus tab", StepTimeout), "The Typing focus tab was not found. Log:\n" + _app.ReadLog());
+			await WaitForAsync(() => _clicker.IsCheckBoxChecked(process, keep), "The first switch is not on by default");
+			Assert.True(_clicker.IsCheckBoxChecked(process, hold), "The second switch must be on by default");
+			Assert.True(_clicker.IsCheckBoxEnabled(process, hold), "The second switch must be enabled while the first is on");
+
+			Assert.True(await _clicker.ToggleCheckBoxAsync(process, keep, StepTimeout));
+			await WaitForAsync(() => !_clicker.IsCheckBoxEnabled(process, hold), "The second switch did not follow the first");
+			Assert.True(await _clicker.ClickAsync(process, "Save settings", StepTimeout));
+
+			var file = Path.Combine(_root, "clients", "wpf.json");
+			await WaitForAsync(() => File.Exists(file) && File.ReadAllText(file).Replace(" ", "").Contains("\"keepTypingFocus\":false", StringComparison.OrdinalIgnoreCase),
+				"The client settings file did not get the switch");
+			var stored = File.ReadAllText(file);
+			Assert.Contains("focusGuard", stored);
+			Assert.Contains("\"holdKeys\":true", stored.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
+		}
+		finally
+		{
+			_app.Stop(process);
+		}
+	}
 }
