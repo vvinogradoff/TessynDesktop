@@ -100,6 +100,9 @@ public static partial class Constants
 		/// <summary>Appended after <see cref="MaxListedModels"/> entries. {0} = how many more.</summary>
 		public const string UnknownModelMoreFormat = "(+{0} more)";
 
+		/// <summary>FR.34.23: a mid-run option change whose correction cannot be sent because the session's API model is gone. {0} = toggle, {1} = its new state, {2} = the reason.</summary>
+		public const string MidRunCorrectionSkippedFormat = "[{0} was {1}; the correction for this run was not sent: {2}]";
+
 		/// <summary>FR.34.4: a key is refused deletion while models use it. {0} = key name, {1} = display names joined with ", ".</summary>
 		public const string KeyInUseMessageFormat = "Key '{0}' is used by: {1}.";
 

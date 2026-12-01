@@ -92,6 +92,42 @@ public sealed class SessionOptionsServiceTests : IDisposable
 	}
 
 	[Fact]
+	public async Task SetAsync_WhenTheApiModelOfTheRunningSessionWasDeleted_StoresTheToggleAndSendsNoCorrection_WithoutThrowing()
+	{
+		_session.ModelId      = "api:deepseek-v4-flash";
+		_session.IsAutoCommit = false;
+		_engine.Busy          = true;
+		var refusal = string.Format(Constants.ApiModels.MissingModelMessageFormat, _session.ModelId);
+		var service = new SessionOptionsService(_env.Registry, _env.Settings, _engine, new RefusingSettingsResolver(refusal), TestEngines.Claude(_streaming, _env.Settings), _turns);
+
+		var result = await service.SetAsync(_session.NodeId, Patch(changeAutoCommit: true, autoCommit: true));
+
+		Assert.True(_session.IsAutoCommit);   // the User's choice is kept
+		Assert.True(result.Options.AutoCommit);
+		Assert.Empty(_engine.Corrections);     // the running turn is not touched: no process was started for it
+		Assert.Equal(string.Format(Constants.ApiModels.MidRunCorrectionSkippedFormat, "AutoCommit", "enabled", refusal), Assert.Single(result.Corrections!));
+		Assert.Equal([_session.NodeId], _settingsChanged);
+	}
+
+	[Fact]
+	public async Task SetAsync_AResolverFailureOfAClaudeSession_StillFailsTheCall()
+	{
+		_session.ModelId      = "claude-sonnet-5-5";
+		_session.IsAutoCommit = false;
+		_engine.Busy          = true;
+		var service = new SessionOptionsService(_env.Registry, _env.Settings, _engine, new RefusingSettingsResolver("no profile"), TestEngines.Claude(_streaming, _env.Settings), _turns);
+
+		await Assert.ThrowsAsync<TdcpException>(() => service.SetAsync(_session.NodeId, Patch(changeAutoCommit: true, autoCommit: true)));
+
+		Assert.False(_session.IsAutoCommit);   // unchanged, as before (the options are stored only when the settings resolved)
+	}
+
+	private sealed class RefusingSettingsResolver(string message) : ITurnSettingsResolver
+	{
+		public Task<TurnSettings> ResolveAsync(SessionNodeModel node, TurnOptionsModel? options) => throw new TdcpException(message);
+	}
+
+	[Fact]
 	public async Task SetAsync_ChangingAutoCommitToDoNotCommit_SendsTheOffCorrection()
 	{
 		_session.IsAutoCommit = true;
