@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+﻿﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -46,10 +46,10 @@ public sealed partial class ApiModelsSectionViewModel : SettingsSectionViewModel
 
 	public ObservableCollection<ApiModelRowViewModel> Rows { get; } = [];
 
-	/// <summary>The stored keys with Replace valueâ€¦ and Delete (they act at once).</summary>
+	/// <summary>The stored keys with Replace value… and Delete (they act at once).</summary>
 	public ObservableCollection<ApiKeyRowViewModel> StoredKeys { get; } = [];
 
-	/// <summary>The dropdown entries every row shares: the stored key names (and the names loaded rows point at), then Create newâ€¦.</summary>
+	/// <summary>The dropdown entries every row shares: the stored key names (and the names loaded rows point at), then Create new….</summary>
 	public ObservableCollection<string> KeyOptions { get; } = [];
 
 	public bool HasChanges => IsAvailable && (_removed.Count > 0 || Rows.Any(r => r.IsDirty));
@@ -164,7 +164,7 @@ public sealed partial class ApiModelsSectionViewModel : SettingsSectionViewModel
 		}
 	}
 
-	/// <summary>Replace valueâ€¦: asks for a new value of a stored key (the name is fixed) and stores it at once.</summary>
+	/// <summary>Replace value…: asks for a new value of a stored key (the name is fixed) and stores it at once.</summary>
 	[RelayCommand]
 	public async Task ReplaceKeyAsync(ApiKeyRowViewModel? key)
 	{
@@ -442,7 +442,7 @@ public sealed partial class ApiModelsSectionViewModel : SettingsSectionViewModel
 		}
 	}
 
-	/// <summary>Adds a stored name to the dropdown, before Create newâ€¦, when it is not there yet.</summary>
+	/// <summary>Adds a stored name to the dropdown, before Create new…, when it is not there yet.</summary>
 	private void EnsureOption(string name)
 	{
 		if (!KeyOptions.Contains(name))

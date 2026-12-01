@@ -69,7 +69,7 @@
                                         <TextBlock Style="{StaticResource SettingsHint}" Text="{Binding KeyMissingText}" />
                                         <TextBlock Style="{StaticResource SettingsError}" Text="{Binding ErrorText}" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
                                                    AutomationProperties.Name="Row error" />
-                                        <Expander Header="Advanced" IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Margin="0,4,0,0" AutomationProperties.Name="Advanced">
+                                        <Expander Header="Advanced" IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Margin="0,4,0,0" AutomationProperties.Name="Advanced" AutomationProperties.AutomationId="ApiModelAdvanced">
                                             <StackPanel Margin="12,6,0,4">
                                                 <StackPanel Orientation="Horizontal">
                                                     <StackPanel Margin="0,0,16,0">

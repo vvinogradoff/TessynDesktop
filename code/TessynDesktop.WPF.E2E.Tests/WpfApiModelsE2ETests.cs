@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+﻿﻿using System.Diagnostics;
 using TessynDesktop.Models;
 using TessynDesktop.Models.Remote;
 using TessynDesktop.Services;
@@ -42,14 +42,14 @@ internal sealed class ForwardingEventBus(Func<IRemoteEventBus> target) : IRemote
 /// <summary>
 /// End to end for Settings > API Models (TC.AM.23, TC.AM.24, FR.34.6, FR.34.7): the BUILT WPF app against a real loopback daemon whose <c>apiKeys.*</c> and <c>apiModels.*</c> are the real
 /// <see cref="ApiModelsRpcModule"/> over the real registry and a real DPAPI key store in a temp folder. The key dialog is answered by the <c>--test-dialog</c> script
-/// (<c>key:&lt;name&gt;=&lt;value&gt;</c>), so no window waits for typing; the key is fake (<c>sk-test-â€¦</c>). Run only through <c>tools\e2e\Run-WpfE2E.ps1</c>.
+/// (<c>key:&lt;name&gt;=&lt;value&gt;</c>), so no window waits for typing; the key is fake (<c>sk-test-…</c>). Run only through <c>tools\e2e\Run-WpfE2E.ps1</c>.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 [Collection("wpf-app-e2e")]
 public sealed class WpfApiModelsE2ETests : IDisposable
 {
 	private const string KeyValue = "sk-test-1";
-	private const string Create = "Create newâ€¦";
+	private const string Create = "Create new…";
 
 	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
 	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
@@ -63,6 +63,7 @@ public sealed class WpfApiModelsE2ETests : IDisposable
 	private readonly AppProcessHarness _app;
 	private readonly UiAutomationClicker _clicker = new();
 	private readonly UiAutomationComboBox _combos = new();
+	private readonly UiAutomationExpander _expanders = new();
 	private readonly ScriptedSettingsSections _sections = new();
 	private readonly string _main;
 
@@ -126,7 +127,7 @@ public sealed class WpfApiModelsE2ETests : IDisposable
 
 	private async Task OpenApiModelsTabAsync(Process process)
 	{
-		Assert.True(await _clicker.ClickMainMenuItemAsync(process, "Settingsâ€¦", StepTimeout), "The Settings entry of the main menu was not found. Log:\n" + _app.ReadLog());
+		Assert.True(await _clicker.ClickMainMenuItemAsync(process, "Settings…", StepTimeout), "The Settings entry of the main menu was not found. Log:\n" + _app.ReadLog());
 		Assert.True(await _clicker.SelectTabAsync(process, "API Models tab", StepTimeout), "The API Models tab was not found. Log:\n" + _app.ReadLog());
 		Assert.True(await _clicker.WaitForButtonAsync(process, "Add model", StepTimeout), "The API Models tab did not load. Log:\n" + _app.ReadLog());
 	}
@@ -137,14 +138,17 @@ public sealed class WpfApiModelsE2ETests : IDisposable
 		Assert.True(await _clicker.WaitForButtonGoneAsync(process, "Close settings", StepTimeout));
 	}
 
-	/// <summary>Adds a row and fills it as the User would; the API key stays on Create newâ€¦.</summary>
+	/// <summary>Adds a row and fills it as the User would; the API key stays on Create new….</summary>
 	private async Task FillNewRowAsync(Process process)
 	{
 		Assert.True(await _clicker.ClickAsync(process, "Add model", StepTimeout));
 		Assert.True(await _clicker.SetTextAsync(process, "Display name", "Flash", StepTimeout));
 		Assert.True(await _clicker.SetTextAsync(process, "Endpoint URL", "https://openrouter.ai/api/v1", StepTimeout));
 		Assert.True(await _clicker.SetTextAsync(process, "Model name", "deepseek/flash", StepTimeout));
-		Assert.True(await _combos.SelectAsync(process, "API key", Create, StepTimeout), "The Create newâ€¦ entry was not found. Log:\n" + _app.ReadLog());
+		// Tier, context window and max output sit in the row's collapsed Advanced expander: UI Automation does not see them until it is open.
+		Assert.True(_expanders.TrySet(process, "ApiModelAdvanced", expand: true), "The Advanced expander of the row was not found. Log:\n" + _app.ReadLog());
+		Assert.True(await _expanders.WaitForStateAsync(process, "ApiModelAdvanced", System.Windows.Automation.ExpandCollapseState.Expanded, StepTimeout));
+		Assert.True(await _combos.SelectAsync(process, "API key", Create, StepTimeout), "The Create new… entry was not found. Log:\n" + _app.ReadLog());
 		Assert.True(await _combos.SelectAsync(process, "Orchestration tier", "1 Haiku", StepTimeout), "The tier was not found. Log:\n" + _app.ReadLog());
 	}
 
@@ -218,7 +222,7 @@ public sealed class WpfApiModelsE2ETests : IDisposable
 			Assert.True(await _clicker.ClickAsync(process, "Close settings", StepTimeout));
 			Assert.True(await _clicker.WaitForButtonGoneAsync(process, "Close settings", StepTimeout));
 			await OpenApiModelsTabAsync(process);
-			Assert.False(_clicker.Exists(process, "Display name"), "A row was left after the cancelled Save.");
+			Assert.Null(_clicker.GetText(process, "Display name")); // a text box, not a button: Exists() only looks for buttons; no row is left after the cancelled Save
 			Assert.Empty(_keys.ListNames());
 			Assert.DoesNotContain("[ERR]", _app.ReadLog());
 		}

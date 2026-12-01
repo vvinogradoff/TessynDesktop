@@ -465,6 +465,29 @@ public sealed class ToolbarViewModelTests
 	}
 
 	[Fact]
+	public async Task LocalTools_PickingClaudeOrLocalModelsReadsNothingNew_OnlyTheSwitchBetweenLocalAndApiReloads()
+	{
+		StatefulOptions();
+		_client.Catalog = LocalAndApiCatalog();
+		_client.LocalToolsGetHandler = _ => Profile();
+		using var pane = await OpenedAsync(configure: s => s.DirectoryId = "d1");
+		await pane.LoadCatalogAsync();
+		var readsAtOpen = _client.Calls.Count(c => c.StartsWith("localTools.get", StringComparison.Ordinal));
+		Assert.Equal(1, readsAtOpen);   // as on master: once per directory, whatever the model
+
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "opus");
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "llama");
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "opus");
+		await pane.LocalTools.Idle;
+		Assert.Equal(readsAtOpen, _client.Calls.Count(c => c.StartsWith("localTools.get", StringComparison.Ordinal)));   // Claude <-> local: no further read
+
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "api:deepseek-v4-flash");
+		await pane.LocalTools.Idle;
+		Assert.Equal(readsAtOpen + 1, _client.Calls.Count(c => c.StartsWith("localTools.get", StringComparison.Ordinal)));
+		Assert.Contains("localTools.get:d1:api", _client.Calls);   // the API kind's own selection, read once
+	}
+
+	[Fact]
 	public async Task LocalTools_ReadTheProfileOfTheSessionsDirectoryOnce()
 	{
 		StatefulOptions();
