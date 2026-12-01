@@ -13,7 +13,12 @@ namespace Tessyn.Web.Push;
 /// <remarks>Created by Claude</remarks>
 public sealed class WebPushSender : IPushSender
 {
-	private readonly WebPushClient _client = new();
+	private readonly WebPushClient _client = new(new HttpClient(new SocketsHttpHandler
+	{
+		PooledConnectionIdleTimeout = Constants.Push.ConnectionIdleTimeout,
+		PooledConnectionLifetime    = Constants.Push.ConnectionLifetime,
+		ConnectTimeout              = Constants.Push.ConnectTimeout,
+	}) { Timeout = Constants.Push.SendTimeout });
 	private readonly VapidDetails _vapid;
 	private readonly WireJson _json;
 	private readonly ILogger<WebPushSender> _logger;
@@ -41,7 +46,22 @@ public sealed class WebPushSender : IPushSender
 				},
 			};
 
-			await _client.SendNotificationAsync(new PushSubscription(subscription.Endpoint, subscription.P256dh, subscription.Auth), payload, options, cancellationToken);
+			var target = new PushSubscription(subscription.Endpoint, subscription.P256dh, subscription.Auth);
+			for (var attempt = 1; ; attempt++)
+			{
+				try
+				{
+					await _client.SendNotificationAsync(target, payload, options, cancellationToken);
+					break;
+				}
+				catch (Exception ex) when (attempt < Constants.Push.SendAttempts && !cancellationToken.IsCancellationRequested
+					&& ex is TaskCanceledException or HttpRequestException)
+				{
+					_logger.LogInformation("Push attempt {Attempt} failed ({Error}); retrying on a fresh connection", attempt, ex.GetType().Name);
+				}
+			}
+
+			_logger.LogInformation("Push delivered to the push service");
 			return PushSendOutcome.Delivered;
 		}
 		catch (WebPushException ex) when (ex.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)

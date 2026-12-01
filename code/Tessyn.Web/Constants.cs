@@ -212,6 +212,14 @@ public static class Constants
 		public const int MaxKeyLength = 256;
 		public const int MaxSubscriptions = 20;
 
+		// Outbound push connection: pushes are hours apart and push services drop idle connections silently, so a pooled
+		// connection must not outlive a short idle period; one send never waits long and is retried once on a fresh connection.
+		public static readonly TimeSpan ConnectionIdleTimeout = TimeSpan.FromSeconds(30);
+		public static readonly TimeSpan ConnectionLifetime = TimeSpan.FromMinutes(5);
+		public static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
+		public static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(20);
+		public const int SendAttempts = 2;
+
 		public const int TimeToLiveSeconds = 24 * 60 * 60;
 		public const string UrgencyHeader = "Urgency";
 		public const string TopicHeader = "Topic";
