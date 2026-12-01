@@ -9,7 +9,7 @@ public static class ApiKeyRules
 	/// <summary>1-64 characters from letters, digits, space, '.', '_', '-'; no leading or trailing space.</summary>
 	public static bool IsValidName(string? name)
 	{
-		if (string.IsNullOrEmpty(name) || name.Length > Constants.ApiModels.MaxKeyNameLength)
+		if (string.IsNullOrEmpty(name) || name.Length > ApiModelRuleConstants.MaxKeyNameLength)
 			return false;
 		if (name[0] == ' ' || name[^1] == ' ')
 			return false;
@@ -28,6 +28,6 @@ public static class ApiKeyRules
 	/// <summary>Non-empty, at most 8,192 characters, no line breaks (tested on the trimmed value).</summary>
 	public static bool IsValidValue(string? trimmedValue)
 		=> !string.IsNullOrEmpty(trimmedValue)
-		&& trimmedValue.Length <= Constants.ApiModels.MaxKeyValueLength
+		&& trimmedValue.Length <= ApiModelRuleConstants.MaxKeyValueLength
 		&& trimmedValue.IndexOfAny(LineBreaks) < 0;
 }

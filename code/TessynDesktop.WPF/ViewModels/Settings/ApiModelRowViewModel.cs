@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using TessynDesktop.Client;
+using TessynDesktop.Models;
+using TessynDesktop.Services.ApiModels;
 using TessynDesktop.Models.Remote;
 
 namespace TessynDesktop.WPF.ViewModels.Settings;
@@ -195,24 +197,24 @@ public sealed partial class ApiModelRowViewModel : ObservableObject
 	{
 		ClearErrors();
 		var name = DisplayName.Trim();
-		if (name.Length < ApiModelInputRules.MinDisplayNameLength || name.Length > ApiModelInputRules.MaxDisplayNameLength)
-			Fail("displayName", ApiModelInputRules.DisplayNameRequiredMessage);
+		if (name.Length < ApiModelRuleConstants.MinDisplayNameLength || name.Length > ApiModelRuleConstants.MaxDisplayNameLength)
+			Fail("displayName", ApiModelRuleConstants.DisplayNameRequiredMessage);
 		else if (otherNames.Any(o => string.Equals(o.Trim(), name, StringComparison.OrdinalIgnoreCase)))
-			Fail("displayName", ApiModelInputRules.DisplayNameDuplicateMessage);
+			Fail("displayName", ApiModelRuleConstants.DisplayNameDuplicateMessage);
 
-		if (ApiModelInputRules.ValidateUrl(EndpointUrl) is { } urlError)
-			Fail("endpointUrl", urlError);
+		if (!ApiEndpointResolver.TryValidateUrl(EndpointUrl, out var urlError))
+			Fail("endpointUrl", urlError!);
 		if (ModelName.Trim().Length == 0)
-			Fail("modelName", ApiModelInputRules.ModelNameRequiredMessage);
+			Fail("modelName", ApiModelRuleConstants.ModelNameRequiredMessage);
 		if (string.IsNullOrEmpty(KeyOption))
-			Fail("apiKeyName", ApiModelInputRules.ApiKeyRequiredMessage);
+			Fail("apiKeyName", ApiModelRuleConstants.ApiKeyNameRequiredMessage);
 		if (Tier == null)
-			Fail("tier", ApiModelInputRules.TierRequiredMessage);
+			Fail("tier", ApiModelRuleConstants.TierRequiredMessage);
 
-		if (ContextWindowText.Trim().Length > 0 && !(ParseInt(ContextWindowText) is { } window && window >= ApiModelInputRules.MinContextWindow && window <= ApiModelInputRules.MaxContextWindow))
-			Fail("contextWindow", ApiModelInputRules.ContextWindowRangeMessage);
-		if (MaxOutputText.Trim().Length > 0 && !(ParseInt(MaxOutputText) is { } output && output >= ApiModelInputRules.MinMaxOutputTokens && output <= ApiModelInputRules.MaxMaxOutputTokens))
-			Fail("maxOutputTokens", ApiModelInputRules.MaxOutputTokensRangeMessage);
+		if (ContextWindowText.Trim().Length > 0 && !(ParseInt(ContextWindowText) is { } window && window >= ApiModelRuleConstants.MinContextWindow && window <= ApiModelRuleConstants.MaxContextWindow))
+			Fail("contextWindow", ApiModelRuleConstants.ContextWindowRangeMessage);
+		if (MaxOutputText.Trim().Length > 0 && !(ParseInt(MaxOutputText) is { } output && output >= ApiModelRuleConstants.MinMaxOutputTokens && output <= ApiModelRuleConstants.MaxMaxOutputTokens))
+			Fail("maxOutputTokens", ApiModelRuleConstants.MaxOutputTokensRangeMessage);
 
 		ErrorText = _fieldErrors.Count == 0 ? null : string.Join(Environment.NewLine, _fieldErrors.Values);
 		if (_fieldErrors.Count > 0)
@@ -249,7 +251,7 @@ public sealed partial class ApiModelRowViewModel : ObservableObject
 	partial void OnEndpointUrlChanged(string value)
 	{
 		if (!TypeSetByUser)
-			Type = ApiModelInputRules.DetectType(value);
+			Type = ApiEndpointResolver.DetectType(value) == ApiModelType.Anthropic ? ApiModelTypeDto.Anthropic : ApiModelTypeDto.OpenAI;
 
 		RaiseEdited();
 	}

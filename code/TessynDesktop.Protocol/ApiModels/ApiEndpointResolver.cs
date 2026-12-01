@@ -28,10 +28,10 @@ public static class ApiEndpointResolver
 		{
 			result = row switch
 			{
-				Row.AnthropicMessages => Strip(url, Constants.ApiModels.AnthropicMessagesPath),
+				Row.AnthropicMessages => Strip(url, ApiModelRuleConstants.AnthropicMessagesPath),
 				Row.AnthropicBase => url,
 				// Forced: the URL without a trailing /chat/completions, /v1/messages or /v1.
-				_ => StripFirst(url, Constants.ApiModels.ChatCompletionsPath, Constants.ApiModels.AnthropicMessagesPath, Constants.ApiModels.VersionSuffix),
+				_ => StripFirst(url, ApiModelRuleConstants.ChatCompletionsPath, ApiModelRuleConstants.AnthropicMessagesPath, ApiModelRuleConstants.VersionSuffix),
 			};
 		}
 		else if (Detected(row) == ApiModelType.OpenAI)
@@ -39,19 +39,19 @@ public static class ApiEndpointResolver
 			result = row switch
 			{
 				Row.ChatCompletions => url,
-				Row.OllamaNative => Origin(url) + Constants.ApiModels.OriginChatCompletionsPath,
-				Row.BareHost => Origin(url) + Constants.ApiModels.OriginChatCompletionsPath,
-				_ => url + Constants.ApiModels.ChatCompletionsPath,
+				Row.OllamaNative => Origin(url) + ApiModelRuleConstants.OriginChatCompletionsPath,
+				Row.BareHost => Origin(url) + ApiModelRuleConstants.OriginChatCompletionsPath,
+				_ => url + ApiModelRuleConstants.ChatCompletionsPath,
 			};
 		}
 		else
 		{
 			// Forcing OpenAI on an Anthropic row uses the "anything else" row.
-			result = url + Constants.ApiModels.ChatCompletionsPath;
+			result = url + ApiModelRuleConstants.ChatCompletionsPath;
 		}
 
 		if (!Uri.TryCreate(result, UriKind.Absolute, out var uri))
-			throw new ArgumentException(Constants.ApiModels.UrlNotAbsoluteMessage, nameof(pastedUrl));
+			throw new ArgumentException(ApiModelRuleConstants.UrlNotAbsoluteMessage, nameof(pastedUrl));
 		return new ApiEndpoint(type, uri);
 	}
 
@@ -62,12 +62,12 @@ public static class ApiEndpointResolver
 		var text = (url ?? string.Empty).Trim();
 		if (text.Length == 0)
 		{
-			error = Constants.ApiModels.UrlRequiredMessage;
+			error = ApiModelRuleConstants.UrlRequiredMessage;
 			return false;
 		}
 		if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || string.IsNullOrEmpty(uri.Host))
 		{
-			error = Constants.ApiModels.UrlNotAbsoluteMessage;
+			error = ApiModelRuleConstants.UrlNotAbsoluteMessage;
 			return false;
 		}
 		if (uri.Scheme == Uri.UriSchemeHttps)
@@ -75,11 +75,11 @@ public static class ApiEndpointResolver
 		if (uri.Scheme == Uri.UriSchemeHttp)
 		{
 			var host = uri.Host.Trim('[', ']');
-			foreach (var allowed in Constants.ApiModels.LoopbackHosts)
+			foreach (var allowed in ApiModelRuleConstants.LoopbackHosts)
 				if (string.Equals(host, allowed, StringComparison.OrdinalIgnoreCase))
 					return true;
 		}
-		error = Constants.ApiModels.UrlSchemeMessage;
+		error = ApiModelRuleConstants.UrlSchemeMessage;
 		return false;
 	}
 
@@ -111,8 +111,8 @@ public static class ApiEndpointResolver
 		foreach (var c in candidate)
 			sb.Append(char.IsAsciiLetterOrDigit(c) || c == '.' || c == '_' || c == '-' ? c : '-');
 		var name = sb.ToString().Trim('-', ' ');
-		if (name.Length > Constants.ApiModels.MaxKeyNameLength)
-			name = name[..Constants.ApiModels.MaxKeyNameLength].TrimEnd('-', '.');
+		if (name.Length > ApiModelRuleConstants.MaxKeyNameLength)
+			name = name[..ApiModelRuleConstants.MaxKeyNameLength].TrimEnd('-', '.');
 		return ApiKeyRules.IsValidName(name) ? name : fallback;
 	}
 
@@ -123,11 +123,11 @@ public static class ApiEndpointResolver
 
 	private static Row Classify(string url)
 	{
-		if (EndsWith(url, Constants.ApiModels.ChatCompletionsPath)) return Row.ChatCompletions;
-		if (EndsWith(url, Constants.ApiModels.AnthropicMessagesPath)) return Row.AnthropicMessages;
-		if (EndsWith(url, Constants.ApiModels.AnthropicBaseSuffix)) return Row.AnthropicBase;
-		if (EndsWith(url, Constants.ApiModels.OllamaNativeChatSuffix)) return Row.OllamaNative;
-		if (EndsWith(url, Constants.ApiModels.VersionSuffix)) return Row.V1;
+		if (EndsWith(url, ApiModelRuleConstants.ChatCompletionsPath)) return Row.ChatCompletions;
+		if (EndsWith(url, ApiModelRuleConstants.AnthropicMessagesPath)) return Row.AnthropicMessages;
+		if (EndsWith(url, ApiModelRuleConstants.AnthropicBaseSuffix)) return Row.AnthropicBase;
+		if (EndsWith(url, ApiModelRuleConstants.OllamaNativeChatSuffix)) return Row.OllamaNative;
+		if (EndsWith(url, ApiModelRuleConstants.VersionSuffix)) return Row.V1;
 		if (IsBareHost(url)) return Row.BareHost;
 		return Row.Other;
 	}

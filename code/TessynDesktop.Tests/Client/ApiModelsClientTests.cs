@@ -8,8 +8,8 @@ using TessynDesktop.Tests.Contract;
 namespace TessynDesktop.Tests.Client;
 
 /// <summary>
-/// The <c>apiKeys.*</c> and <c>apiModels.*</c> methods of <see cref="TessynClient"/> against a real loopback daemon (FR.34.5), and the rules the WPF tab checks first
-/// (<see cref="ApiModelInputRules"/>) against the daemon's own (<see cref="ApiEndpointResolver"/>, <see cref="ApiKeyRules"/>).
+/// The <c>apiKeys.*</c> and <c>apiModels.*</c> methods of <see cref="TessynClient"/> against a real loopback daemon (FR.34.5), and the shared rules
+/// (<see cref="ApiEndpointResolver"/>, <see cref="ApiKeyRules"/>) that the WPF tab and the daemon both use.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class ApiModelsClientTests : IDisposable
@@ -112,92 +112,87 @@ public sealed class ApiModelsClientTests : IDisposable
 		Assert.Equal("keys", (await seen.Task.WaitAsync(TimeSpan.FromSeconds(10))).Reason);
 	}
 
-	// â”€â”€ The WPF tab's rules against the daemon's â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+	// ---- The rules the WPF tab and the daemon share: one implementation in TessynDesktop.Protocol (decision A5) ----
 
 	[Theory]
-	[InlineData("https://openrouter.ai/api/v1")]
-	[InlineData("https://openrouter.ai/api/v1/")]
-	[InlineData("https://openrouter.ai/api/v1/chat/completions")]
-	[InlineData("https://api.example.com/v1/messages")]
-	[InlineData("https://api.example.com/V1/Messages/")]
-	[InlineData("https://api.example.com/anthropic")]
-	[InlineData("https://api.example.com/anthropic/")]
-	[InlineData("http://localhost:11434/api/chat")]
-	[InlineData("http://localhost:11434")]
-	[InlineData("https://host.example.com")]
-	[InlineData("https://host.example.com/some/path")]
-	[InlineData("  https://api.example.com/anthropic  ")]
-	[InlineData("")]
-	[InlineData("not a url")]
-	public void TheRulesOfTheTab_AgreeWithTheDaemons_OnTypeUrlAndKeyName(string url)
+	[InlineData("https://openrouter.ai/api/v1", ApiModelType.OpenAI)]
+	[InlineData("https://openrouter.ai/api/v1/chat/completions", ApiModelType.OpenAI)]
+	[InlineData("https://api.example.com/v1/messages", ApiModelType.Anthropic)]
+	[InlineData("https://api.example.com/V1/Messages/", ApiModelType.Anthropic)]
+	[InlineData("https://api.example.com/anthropic/", ApiModelType.Anthropic)]
+	[InlineData("http://localhost:11434/api/chat", ApiModelType.OpenAI)]
+	[InlineData("https://host.example.com", ApiModelType.OpenAI)]
+	[InlineData("  https://api.example.com/anthropic  ", ApiModelType.Anthropic)]
+	[InlineData("", ApiModelType.OpenAI)]
+	public void TheTypeIsDetectedFromThePastedUrl(string url, ApiModelType expected)
+		=> Assert.Equal(expected, ApiEndpointResolver.DetectType(url));
+
+	[Theory]
+	[InlineData("https://api.example.com", true)]
+	[InlineData("http://localhost:11434", true)]
+	[InlineData("http://127.0.0.1:8080/v1", true)]
+	[InlineData("http://[::1]:8080/v1", true)]
+	[InlineData("ftp://x.example.com", false)]
+	[InlineData("http://example.com", false)]
+	[InlineData("https://", false)]
+	[InlineData("", false)]
+	[InlineData("not a url", false)]
+	public void TheUrlRuleAcceptsHttpsAndLoopbackHttpOnly(string url, bool valid)
 	{
-		Assert.Equal(ApiEndpointResolver.DetectType(url) == ApiModelType.Anthropic, ApiModelInputRules.DetectType(url) == ApiModelTypeDto.Anthropic);
-		Assert.Equal(ApiEndpointResolver.SuggestKeyName(url), ApiModelInputRules.SuggestKeyName(url));
-		var daemonOk = ApiEndpointResolver.TryValidateUrl(url, out var daemonError);
-		Assert.Equal(daemonOk ? null : daemonError, ApiModelInputRules.ValidateUrl(url));
+		Assert.Equal(valid, ApiEndpointResolver.TryValidateUrl(url, out var error));
+		Assert.Equal(valid, error == null);
 	}
 
 	[Theory]
-	[InlineData("ftp://x.example.com")]
-	[InlineData("http://example.com")]
-	[InlineData("http://127.0.0.1:8080/v1")]
-	[InlineData("http://[::1]:8080/v1")]
-	[InlineData("https://")]
-	public void TheUrlChecks_AgreeWithTheDaemons(string url)
+	[InlineData("openrouter.ai", "openrouter")]
+	[InlineData("https://api.example.com/v1", "example")]
+	[InlineData("", "api-key")]
+	public void ASuggestedKeyNameComesFromTheHostAndIsAlwaysValid(string url, string expected)
 	{
-		var daemonOk = ApiEndpointResolver.TryValidateUrl(url, out var daemonError);
-		Assert.Equal(daemonOk ? null : daemonError, ApiModelInputRules.ValidateUrl(url));
+		var name = ApiEndpointResolver.SuggestKeyName(url);
+		Assert.Equal(expected, name);
+		Assert.True(ApiKeyRules.IsValidName(name));
 	}
 
 	[Theory]
-	[InlineData("or-key")]
-	[InlineData("My key.1_x")]
-	[InlineData(" lead")]
-	[InlineData("trail ")]
-	[InlineData("bad/name")]
-	[InlineData("naÃ¯ve")]
-	[InlineData("Create newâ€¦")]
-	[InlineData("")]
-	public void TheKeyNameRule_AgreesWithTheDaemons(string name)
+	[InlineData("or-key", true)]
+	[InlineData("My key.1_x", true)]
+	[InlineData(" lead", false)]
+	[InlineData("trail ", false)]
+	[InlineData("bad/name", false)]
+	[InlineData("", false)]
+	public void TheKeyNameRule(string name, bool valid)
+		=> Assert.Equal(valid, ApiKeyRules.IsValidName(name));
+
+	[Fact]
+	public void TheKeyNameRuleLimitIs64()
 	{
-		Assert.Equal(ApiKeyRules.IsValidName(name), ApiModelInputRules.IsValidKeyName(name));
-		Assert.Equal(ApiKeyRules.IsValidName(new string('a', 64)), ApiModelInputRules.IsValidKeyName(new string('a', 64)));
-		Assert.Equal(ApiKeyRules.IsValidName(new string('a', 65)), ApiModelInputRules.IsValidKeyName(new string('a', 65)));
+		Assert.True(ApiKeyRules.IsValidName(new string('a', 64)));
+		Assert.False(ApiKeyRules.IsValidName(new string('a', 65)));
 	}
 
 	[Theory]
-	[InlineData("sk-test-1")]
-	[InlineData("  sk-test-1 \r\n")]
-	[InlineData("a\nb")]
-	[InlineData("")]
-	[InlineData("   ")]
-	public void TheKeyValueRule_AgreesWithTheDaemons(string value)
+	[InlineData("sk-test-1", true)]
+	[InlineData("  sk-test-1 \r\n", true)]
+	[InlineData("a\nb", false)]
+	[InlineData("", false)]
+	[InlineData("   ", false)]
+	public void TheKeyValueRuleIsAppliedToTheTrimmedValue(string value, bool valid)
+		=> Assert.Equal(valid, ApiKeyRules.IsValidValue(ApiKeyRules.NormalizeValue(value)));
+
+	[Fact]
+	public void TheKeyValueRuleLimitIs8192()
 	{
-		Assert.Equal(ApiKeyRules.NormalizeValue(value), ApiModelInputRules.NormalizeKeyValue(value));
-		Assert.Equal(ApiKeyRules.IsValidValue(ApiKeyRules.NormalizeValue(value)), ApiModelInputRules.IsValidKeyValue(ApiModelInputRules.NormalizeKeyValue(value)));
-		Assert.Equal(ApiKeyRules.IsValidValue(new string('x', 8192)), ApiModelInputRules.IsValidKeyValue(new string('x', 8192)));
-		Assert.Equal(ApiKeyRules.IsValidValue(new string('x', 8193)), ApiModelInputRules.IsValidKeyValue(new string('x', 8193)));
+		Assert.True(ApiKeyRules.IsValidValue(new string('x', 8192)));
+		Assert.False(ApiKeyRules.IsValidValue(new string('x', 8193)));
 	}
 
 	[Fact]
-	public void TheTabsMessagesAndLimits_AreTheDaemons()
+	public void ConstantsApiModelsAliasesTheSharedRuleConstants()
 	{
-		Assert.Equal(Constants.ApiModels.KeyNameInvalidMessage, ApiModelInputRules.KeyNameInvalidMessage);
-		Assert.Equal(Constants.ApiModels.KeyValueInvalidMessage, ApiModelInputRules.KeyValueInvalidMessage);
-		Assert.Equal(Constants.ApiModels.UrlRequiredMessage, ApiModelInputRules.UrlRequiredMessage);
-		Assert.Equal(Constants.ApiModels.UrlNotAbsoluteMessage, ApiModelInputRules.UrlNotAbsoluteMessage);
-		Assert.Equal(Constants.ApiModels.UrlSchemeMessage, ApiModelInputRules.UrlSchemeMessage);
-		Assert.Equal(Constants.ApiModels.DisplayNameRequiredMessage, ApiModelInputRules.DisplayNameRequiredMessage);
-		Assert.Equal(Constants.ApiModels.DisplayNameDuplicateMessage, ApiModelInputRules.DisplayNameDuplicateMessage);
-		Assert.Equal(Constants.ApiModels.ModelNameRequiredMessage, ApiModelInputRules.ModelNameRequiredMessage);
-		Assert.Equal(Constants.ApiModels.ApiKeyNameRequiredMessage, ApiModelInputRules.ApiKeyRequiredMessage);
-		Assert.Equal(Constants.ApiModels.TierRequiredMessage, ApiModelInputRules.TierRequiredMessage);
-		Assert.Equal(Constants.ApiModels.ContextWindowRangeMessage, ApiModelInputRules.ContextWindowRangeMessage);
-		Assert.Equal(Constants.ApiModels.MaxOutputTokensRangeMessage, ApiModelInputRules.MaxOutputTokensRangeMessage);
-		Assert.Equal(
-			(Constants.ApiModels.MaxKeyNameLength, Constants.ApiModels.MaxKeyValueLength, Constants.ApiModels.MaxDisplayNameLength, Constants.ApiModels.MinContextWindow, Constants.ApiModels.MaxContextWindow, Constants.ApiModels.MaxMaxOutputTokens),
-			(ApiModelInputRules.MaxKeyNameLength, ApiModelInputRules.MaxKeyValueLength, ApiModelInputRules.MaxDisplayNameLength, ApiModelInputRules.MinContextWindow, ApiModelInputRules.MaxContextWindow, ApiModelInputRules.MaxMaxOutputTokens));
+		Assert.Same(ApiModelRuleConstants.LoopbackHosts, Constants.ApiModels.LoopbackHosts);
+		Assert.Equal(ApiModelRuleConstants.UrlSchemeMessage, Constants.ApiModels.UrlSchemeMessage);
+		Assert.Equal(ApiModelRuleConstants.MaxKeyValueLength, Constants.ApiModels.MaxKeyValueLength);
+		Assert.Equal(ApiModelRuleConstants.TierRequiredMessage, Constants.ApiModels.TierRequiredMessage);
 	}
 }
-
-

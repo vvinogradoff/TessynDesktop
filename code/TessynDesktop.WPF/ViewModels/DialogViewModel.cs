@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TessynDesktop.Client;
+using TessynDesktop.Models;
+using TessynDesktop.Services.ApiModels;
 using TessynDesktop.WPF.Services;
 
 namespace TessynDesktop.WPF.ViewModels;
@@ -89,9 +91,9 @@ public sealed partial class DialogViewModel : ObservableObject
 		if (IsKey)
 		{
 			var name = InputText.Trim();
-			var value = ApiModelInputRules.NormalizeKeyValue(SecretText);
+			var value = ApiKeyRules.NormalizeValue(SecretText);
 			var error = (NameReadOnly ? null : Validate?.Invoke(name))
-				?? (ApiModelInputRules.IsValidKeyValue(value) ? null : ApiModelInputRules.KeyValueInvalidMessage);
+				?? (ApiKeyRules.IsValidValue(value) ? null : ApiModelRuleConstants.KeyValueInvalidMessage);
 			if (error != null)
 			{
 				Error = error;

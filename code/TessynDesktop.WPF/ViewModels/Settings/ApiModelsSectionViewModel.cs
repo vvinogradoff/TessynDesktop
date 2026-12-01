@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using TessynDesktop.Client;
+using TessynDesktop.Models;
+using TessynDesktop.Services.ApiModels;
 using TessynDesktop.Models.Remote;
 using TessynDesktop.WPF.Services;
 
@@ -244,7 +246,7 @@ public sealed partial class ApiModelsSectionViewModel : SettingsSectionViewModel
 				var answer = await _dialogs.KeyAsync(new KeyDialogRequest(
 					Constants.ApiModelsSettings.KeyDialogTitle,
 					string.Format(Constants.ApiModelsSettings.KeyDialogPromptFormat, row.DisplayName.Trim()),
-					ApiModelInputRules.SuggestKeyName(row.EndpointUrl),
+					ApiEndpointResolver.SuggestKeyName(row.EndpointUrl),
 					ValidateName: name => CheckNewKeyName(name, given)));
 				if (answer == null)
 				{
@@ -458,8 +460,8 @@ public sealed partial class ApiModelsSectionViewModel : SettingsSectionViewModel
 	/// <summary>The checks of the key dialog's name (FR.34.7): the rules, unique among the stored keys and among the names given earlier in this Save.</summary>
 	private string? CheckNewKeyName(string name, IReadOnlyList<string> given)
 	{
-		if (!ApiModelInputRules.IsValidKeyName(name))
-			return ApiModelInputRules.KeyNameInvalidMessage;
+		if (!ApiKeyRules.IsValidName(name))
+			return ApiModelRuleConstants.KeyNameInvalidMessage;
 		if (given.Any(g => string.Equals(g, name, StringComparison.OrdinalIgnoreCase)))
 			return string.Format(Constants.ApiModelsSettings.KeyNameGivenAboveFormat, name);
 		if (StoredKeys.Any(k => string.Equals(k.Name, name, StringComparison.OrdinalIgnoreCase)))

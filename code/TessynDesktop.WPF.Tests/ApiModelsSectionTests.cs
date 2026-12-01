@@ -4,6 +4,8 @@ using System.Windows.Media;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using TessynDesktop.Client;
+using TessynDesktop.Models;
+using TessynDesktop.Services.ApiModels;
 using TessynDesktop.Models.Remote;
 using TessynDesktop.WPF.Services;
 using TessynDesktop.WPF.Tests.Fakes;
@@ -330,7 +332,7 @@ public sealed class ApiModelsSectionTests
 
 		Assert.Empty(env.Presenter.Shown);
 		Assert.Equal(0, env.Writes());
-		Assert.Equal(ApiModelInputRules.UrlSchemeMessage, env.Section.Rows[1].ErrorFor("endpointUrl"));
+		Assert.Equal(ApiModelRuleConstants.UrlSchemeMessage, env.Section.Rows[1].ErrorFor("endpointUrl"));
 		Assert.Equal(Constants.ApiModelsSettings.FixRowsMessage, env.Section.ErrorText);
 	}
 
@@ -601,8 +603,8 @@ public sealed class ApiModelsSectionTests
 
 		Assert.False(await env.Section.SaveAsync());
 
-		Assert.Equal(ApiModelInputRules.TierRequiredMessage, env.Section.Rows[0].ErrorFor("tier"));
-		Assert.Contains(ApiModelInputRules.TierRequiredMessage, env.Section.Rows[0].ErrorText);
+		Assert.Equal(ApiModelRuleConstants.TierRequiredMessage, env.Section.Rows[0].ErrorFor("tier"));
+		Assert.Contains(ApiModelRuleConstants.TierRequiredMessage, env.Section.Rows[0].ErrorText);
 		Assert.True(env.Section.Rows[0].IsExpanded); // the Advanced expander opens so the message is not hidden
 		Assert.Equal(0, env.Writes());
 	}
@@ -638,7 +640,7 @@ public sealed class ApiModelsSectionTests
 
 		Assert.False(await env.Section.SaveAsync());
 
-		Assert.Equal(ApiModelInputRules.DisplayNameDuplicateMessage, other.ErrorFor("displayName"));
+		Assert.Equal(ApiModelRuleConstants.DisplayNameDuplicateMessage, other.ErrorFor("displayName"));
 	}
 
 	[Fact]

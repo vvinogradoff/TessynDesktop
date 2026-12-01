@@ -21,22 +21,22 @@ public static partial class Constants
 		public const string FallbackSlug = "model";
 
 		/// <summary>Anthropic Messages path appended to an Anthropic-type base URL (FR.34.3).</summary>
-		public const string AnthropicMessagesPath = "/v1/messages";
+		public const string AnthropicMessagesPath = ApiModelRuleConstants.AnthropicMessagesPath;
 
 		/// <summary>Chat Completions path (FR.34.3).</summary>
-		public const string ChatCompletionsPath = "/chat/completions";
+		public const string ChatCompletionsPath = ApiModelRuleConstants.ChatCompletionsPath;
 
 		/// <summary>Chat Completions path appended to a bare origin (FR.34.3).</summary>
-		public const string OriginChatCompletionsPath = "/v1/chat/completions";
+		public const string OriginChatCompletionsPath = ApiModelRuleConstants.OriginChatCompletionsPath;
 
 		/// <summary>Suffix of an Anthropic-compatible base URL (FR.34.3).</summary>
-		public const string AnthropicBaseSuffix = "/anthropic";
+		public const string AnthropicBaseSuffix = ApiModelRuleConstants.AnthropicBaseSuffix;
 
 		/// <summary>Suffix of Ollama's native chat API (FR.34.3).</summary>
-		public const string OllamaNativeChatSuffix = "/api/chat";
+		public const string OllamaNativeChatSuffix = ApiModelRuleConstants.OllamaNativeChatSuffix;
 
 		/// <summary>Version segment (FR.34.3).</summary>
-		public const string VersionSuffix = "/v1";
+		public const string VersionSuffix = ApiModelRuleConstants.VersionSuffix;
 
 		/// <summary>The gateway's connect timeout to the provider (FR.34.14).</summary>
 		public static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(30);
@@ -44,21 +44,21 @@ public static partial class Constants
 		/// <summary>No byte from the provider for this long ends the request with 504 (FR.34.14).</summary>
 		public static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(300);
 
-		public const int MaxKeyValueLength = 8192;
+		public const int MaxKeyValueLength = ApiModelRuleConstants.MaxKeyValueLength;
 
-		public const int MinKeyNameLength = 1;
-		public const int MaxKeyNameLength = 64;
+		public const int MinKeyNameLength = ApiModelRuleConstants.MinKeyNameLength;
+		public const int MaxKeyNameLength = ApiModelRuleConstants.MaxKeyNameLength;
 
-		public const int MinDisplayNameLength = 1;
-		public const int MaxDisplayNameLength = 60;
+		public const int MinDisplayNameLength = ApiModelRuleConstants.MinDisplayNameLength;
+		public const int MaxDisplayNameLength = ApiModelRuleConstants.MaxDisplayNameLength;
 		public const int MaxSlugLength = 40;
 
-		public const int MinContextWindow = 1_000;
-		public const int MaxContextWindow = 10_000_000;
-		public const int MinMaxOutputTokens = 1;
-		public const int MaxMaxOutputTokens = 1_000_000;
-		public const int MinTier = 0;
-		public const int MaxTier = 4;
+		public const int MinContextWindow = ApiModelRuleConstants.MinContextWindow;
+		public const int MaxContextWindow = ApiModelRuleConstants.MaxContextWindow;
+		public const int MinMaxOutputTokens = ApiModelRuleConstants.MinMaxOutputTokens;
+		public const int MaxMaxOutputTokens = ApiModelRuleConstants.MaxMaxOutputTokens;
+		public const int MinTier = ApiModelRuleConstants.MinTier;
+		public const int MaxTier = ApiModelRuleConstants.MaxTier;
 
 		/// <summary>Bytes of randomness in a gateway token (FR.34.14).</summary>
 		public const int GatewayTokenBytes = 32;
@@ -66,7 +66,7 @@ public static partial class Constants
 		/// <summary>How many API models an unknown-id error lists before "(+N more)" (FR.34.22).</summary>
 		public const int MaxListedModels = 12;
 
-		public static readonly string[] LoopbackHosts = ["localhost", "127.0.0.1", "::1"];
+		public static readonly string[] LoopbackHosts = ApiModelRuleConstants.LoopbackHosts;
 
 		// ---- User-facing messages (FR.34.14, FR.34.22, FR.34.23, FR.34.15, FR.34.4). {0}.. are format placeholders. ----
 
@@ -105,18 +105,18 @@ public static partial class Constants
 
 		// ---- Validation messages. The message of an ApiModelValidationException. ----
 
-		public const string KeyNameInvalidMessage = "A key name is 1-64 characters: letters, digits, space, '.', '_' or '-', with no leading or trailing space.";
-		public const string KeyValueInvalidMessage = "A key value is required, at most 8192 characters, with no line breaks.";
-		public const string UrlRequiredMessage = "The endpoint URL is required.";
-		public const string UrlNotAbsoluteMessage = "The endpoint URL must be an absolute URL.";
-		public const string UrlSchemeMessage = "The endpoint URL must use https (http is allowed only for localhost, 127.0.0.1 and ::1).";
-		public const string DisplayNameRequiredMessage = "The display name is required, 1-60 characters.";
-		public const string DisplayNameDuplicateMessage = "Another API model already has this display name.";
-		public const string ModelNameRequiredMessage = "The model name is required.";
-		public const string ApiKeyNameRequiredMessage = "An API key is required.";
-		public const string TierRequiredMessage = "The orchestration tier is required (0-4).";
-		public const string ContextWindowRangeMessage = "The context window must be between 1,000 and 10,000,000 tokens.";
-		public const string MaxOutputTokensRangeMessage = "The max output tokens must be between 1 and 1,000,000.";
+		public const string KeyNameInvalidMessage = ApiModelRuleConstants.KeyNameInvalidMessage;
+		public const string KeyValueInvalidMessage = ApiModelRuleConstants.KeyValueInvalidMessage;
+		public const string UrlRequiredMessage = ApiModelRuleConstants.UrlRequiredMessage;
+		public const string UrlNotAbsoluteMessage = ApiModelRuleConstants.UrlNotAbsoluteMessage;
+		public const string UrlSchemeMessage = ApiModelRuleConstants.UrlSchemeMessage;
+		public const string DisplayNameRequiredMessage = ApiModelRuleConstants.DisplayNameRequiredMessage;
+		public const string DisplayNameDuplicateMessage = ApiModelRuleConstants.DisplayNameDuplicateMessage;
+		public const string ModelNameRequiredMessage = ApiModelRuleConstants.ModelNameRequiredMessage;
+		public const string ApiKeyNameRequiredMessage = ApiModelRuleConstants.ApiKeyNameRequiredMessage;
+		public const string TierRequiredMessage = ApiModelRuleConstants.TierRequiredMessage;
+		public const string ContextWindowRangeMessage = ApiModelRuleConstants.ContextWindowRangeMessage;
+		public const string MaxOutputTokensRangeMessage = ApiModelRuleConstants.MaxOutputTokensRangeMessage;
 		public const string UnknownIdMessage = "No API model with this id exists.";
 	}
 }
