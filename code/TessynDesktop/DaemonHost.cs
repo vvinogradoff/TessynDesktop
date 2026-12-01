@@ -361,6 +361,11 @@ public sealed class DaemonHost
 		// External MCP Server Registry (FR.20).
 		services.AddSingleton<System.Net.Http.HttpClient>();
 		services.AddSingleton<IMcpTokenStore, McpTokenStore>();
+
+		// API models (FR.34): the key store, the definition registry and the gateway tokens. IApiModelTester is added by the gateway.
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiKeyStore, TessynDesktop.Services.ApiModels.ApiKeyStore>();
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelRegistry, TessynDesktop.Services.ApiModels.ApiModelRegistry>();
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiGatewayTokenRegistry, TessynDesktop.Services.ApiModels.ApiGatewayTokenRegistry>();
 		services.AddSingleton<IMcpOAuthService, McpOAuthService>();
 		services.AddSingleton<IMcpConfigMerger, McpConfigMerger>();
 
