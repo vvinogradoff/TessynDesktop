@@ -115,6 +115,9 @@ internal sealed class GatewayTestEnv : IDisposable
 		}
 	}
 
+	/// <summary>The temp data root (settings, key file, session files, MCP configs).</summary>
+	public string Root => _dir;
+
 	public AppSettingsService Settings { get; }
 
 	public ApiKeyStore Keys { get; }

@@ -26,7 +26,11 @@ internal sealed class FakeClaudeCli : IDisposable
 		$rec = @{ args = ($args -join ' '); env = @{} }
 		Get-ChildItem env: | ForEach-Object { $rec.env[$_.Name] = [string]$_.Value }
 		$id = $null
-		for ($i = 0; $i -lt $args.Count; $i++) { if ($args[$i] -eq '--resume') { $id = $args[$i + 1] } }
+		$model = ''
+		for ($i = 0; $i -lt $args.Count; $i++) { if ($args[$i] -eq '--resume') { $id = $args[$i + 1] }; if ($args[$i] -eq '--model') { $model = $args[$i + 1] } }
+		$mode = $null
+		$modeFile = Join-Path $PSScriptRoot 'gateway-mode'
+		if (Test-Path $modeFile) { $mode = (Get-Content $modeFile -Raw).Trim() }
 		$cfg = $env:CLAUDE_CONFIG_DIR
 		if (-not $cfg) { $cfg = Join-Path $PSScriptRoot 'default-home' }
 		New-Item -ItemType Directory -Force $cfg | Out-Null
@@ -44,6 +48,25 @@ internal sealed class FakeClaudeCli : IDisposable
 			}
 			$sid = if ($id) { $id } else { [guid]::NewGuid().ToString() }
 			Set-Content (Join-Path $cfg "$sid.jsonl") 'x'
+			if ($mode) {
+				# Gateway mode (FakeClaudeCli.GatewayMode): like the real CLI, call the gateway with the token, then answer with the numbers the provider reported.
+				[System.Net.WebRequest]::DefaultWebProxy = $null
+				$stream = if ($mode -eq 'hang') { 'true' } else { 'false' }
+				$body = '{"model":"' + $model + '","max_tokens":64,"stream":' + $stream + ',"messages":[{"role":"user","content":"hi"}]}'
+				$text = ''; $in = 0; $out = 0
+				try {
+					$resp = Invoke-RestMethod -Method Post -Uri ($env:ANTHROPIC_BASE_URL + '/v1/messages?beta=true') -Headers @{ Authorization = ('Bearer ' + $env:ANTHROPIC_AUTH_TOKEN) } -ContentType 'application/json' -Body $body -TimeoutSec 600
+					$text = [string]$resp.content[0].text; $in = [int]$resp.usage.input_tokens; $out = [int]$resp.usage.output_tokens
+				} catch { $text = 'gateway error: ' + $_.Exception.Message }
+				if ($mode -eq 'env') { $text = $text + "`n" + ((Get-ChildItem env: | Where-Object { $_.Name -like 'ANTHROPIC_*' -or $_.Name -like 'CLAUDE_*' } | ForEach-Object { $_.Name + '=' + $_.Value }) -join "`n") }
+				# JSON by hand: ConvertTo-Json takes minutes on a text of the size of an environment dump (Windows PowerShell 5.1).
+				$bs = [string][char]92
+				$esc = $text.Replace($bs, $bs + $bs).Replace('"', '\"').Replace("`r", '').Replace("`n", '\n')
+				$esc = [regex]::Replace($esc, '[\x00-\x1f]', ' ')
+				Write-Output ('{"type":"assistant","message":{"content":[{"type":"text","text":"' + $esc + '"}]}}')
+				Write-Output (@{ type = 'result'; subtype = 'success'; session_id = $sid; usage = @{ input_tokens = $in; output_tokens = $out }; total_cost_usd = 0.11 } | ConvertTo-Json -Depth 4 -Compress)
+				return
+			}
 			Write-Output '{"type":"assistant","message":{"content":[{"type":"text","text":"ok"}]}}'
 			Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":11,"output_tokens":22},"total_cost_usd":0.11}')
 		}
@@ -65,6 +88,15 @@ internal sealed class FakeClaudeCli : IDisposable
 		Directory.CreateDirectory(Dir);
 		File.WriteAllText(Path.Combine(Dir, "fake.ps1"), Script);
 		File.WriteAllText(ClaudePath, "@powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0fake.ps1\" %*\r\n");
+	}
+
+	/// <summary>
+	/// Makes the fake call the gateway like the real CLI: a POST to <c>ANTHROPIC_BASE_URL/v1/messages?beta=true</c> with <c>ANTHROPIC_AUTH_TOKEN</c> as the bearer token, then
+	/// an answer with the provider's text and token numbers. <c>"env"</c> appends the ANTHROPIC_ and CLAUDE_ variables of the process (the whole environment makes Windows PowerShell stall for minutes) to the answer text; <c>"hang"</c> asks for a stream.
+	/// </summary>
+	public string GatewayMode
+	{
+		set => File.WriteAllText(Path.Combine(Dir, "gateway-mode"), value);
 	}
 
 	/// <summary>The default (no <c>CLAUDE_CONFIG_DIR</c>) conversation folder.</summary>
