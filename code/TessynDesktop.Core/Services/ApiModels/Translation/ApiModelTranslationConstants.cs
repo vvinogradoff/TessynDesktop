@@ -99,6 +99,7 @@ public static class ApiModelTranslationConstants
 	public static class Text
 	{
 		public const string NoOutput = "(no output)";
+		public const string ImageOmitted = "[image omitted: this model has no image input]";
 		public const string ErrorPrefix = "Error: ";
 		public const string SignaturePrefix = "tg1:";
 		public const string MessageIdPrefix = "msg_";

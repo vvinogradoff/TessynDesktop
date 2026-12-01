@@ -4,6 +4,11 @@ using TessynDesktop.Services.ApiModels.Translation;
 namespace TessynDesktop.Tests.ApiModels.Translation;
 
 /// <summary>Anthropic request to OpenAI request (spec 1), checked against the recorded OpenAI requests.</summary>
+[Trait("TC", "AM.52")]
+[Trait("TC", "AM.53")]
+[Trait("TC", "AM.58")]
+[Trait("TC", "AM.59")]
+[Trait("TC", "AM.60")]
 public class RequestTranslatorTests
 {
 	private const string Model = "deepseek/deepseek-v4.1-flash-1017";

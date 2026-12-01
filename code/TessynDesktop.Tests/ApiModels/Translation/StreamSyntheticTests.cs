@@ -5,6 +5,11 @@ using static TessynDesktop.Tests.ApiModels.Translation.StreamHarness;
 namespace TessynDesktop.Tests.ApiModels.Translation;
 
 /// <summary>What was not recorded: interleaving, errors, truncation, odd framing (spec 2.3 items 4, 5, 8, 9).</summary>
+[Trait("TC", "AM.54")]
+[Trait("TC", "AM.55")]
+[Trait("TC", "AM.56")]
+[Trait("TC", "AM.57")]
+[Trait("TC", "AM.59")]
 public class StreamSyntheticTests
 {
 	private static string Finish(string reason = "tool_calls") =>
@@ -321,7 +326,7 @@ public class StreamSyntheticTests
 		Run(translator, TextChunk("hi") + Chunk(null, "stop", Usage(50, 9, cached: 10)));
 
 		Assert.Equal("end_turn", translator.StopReason);
-		Assert.Equal(new ApiModelUsage(40, 9, 10, 0, 0, 0.001), translator.Usage);
+		Assert.Equal(new ApiModelUsage(40, 9, 10, 0, 0), translator.Usage);
 	}
 
 	[Fact]

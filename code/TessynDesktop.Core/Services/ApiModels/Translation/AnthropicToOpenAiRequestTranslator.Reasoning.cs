@@ -13,6 +13,9 @@ public sealed partial class AnthropicToOpenAiRequestTranslator
 	/// </summary>
 	private JsonObject BuildReasoning(JsonObject? thinking, JsonObject? outputConfig, ApiModelTranslationOptions options)
 	{
+		if (!options.SupportsReasoning)
+			return new JsonObject { ["enabled"] = false };
+
 		var type = thinking?["type"].AsString();
 		var effort = outputConfig?["effort"].AsString()?.ToLowerInvariant();
 		var knownEffort = effort != null && _effortWords.Contains(effort) ? effort : null;

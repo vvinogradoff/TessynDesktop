@@ -5,6 +5,10 @@ using static TessynDesktop.Tests.ApiModels.Translation.StreamHarness;
 namespace TessynDesktop.Tests.ApiModels.Translation;
 
 /// <summary>Every recorded OpenAI stream (spec 2.3, 2.4, 2.5) goes through the translator; the result is checked against the source.</summary>
+[Trait("TC", "AM.54")]
+[Trait("TC", "AM.55")]
+[Trait("TC", "AM.56")]
+[Trait("TC", "AM.58")]
 public class StreamFixtureTests
 {
 	public static IEnumerable<object[]> Streams() => TranslationFixtures.StreamCases().Where(c => TranslationFixtures.Status((string)c[0] + ".stream") == 200);

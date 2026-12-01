@@ -4,6 +4,7 @@ using TessynDesktop.Services.ApiModels.Translation;
 namespace TessynDesktop.Tests.ApiModels.Translation;
 
 /// <summary>Upstream HTTP errors to Anthropic errors (spec 3), driven by the recorded error bodies.</summary>
+[Trait("TC", "AM.57")]
 public class ErrorTranslatorTests
 {
 	private readonly UpstreamErrorTranslator _translator = new();
