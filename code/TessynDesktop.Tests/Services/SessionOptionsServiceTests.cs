@@ -192,7 +192,7 @@ public sealed class SessionOptionsServiceTests : IDisposable
 	[Fact]
 	public void ResetConversation_StopsALiveStreamingProcess_SoTheDetachTakesEffect()
 	{
-		_streaming.EnsureStarted(_session.NodeId, new StreamingSpawnParams("wd", "claude", null, null, null, null, null, null, false, false), _ => { });
+		_streaming.EnsureStarted(_session.NodeId, new StreamingSpawnParams("wd", "claude", null, null, null, null, null, ModelRoute.Anthropic, false, false), _ => { });
 
 		_service.ResetConversation(_session.NodeId);
 
@@ -202,7 +202,7 @@ public sealed class SessionOptionsServiceTests : IDisposable
 	[Fact]
 	public void ResetConversation_WhileTheNodesTurnLockIsHeld_IsRefused_AndChangesNothing()
 	{
-		_streaming.EnsureStarted(_session.NodeId, new StreamingSpawnParams("wd", "claude", null, null, null, null, null, null, false, false), _ => { });
+		_streaming.EnsureStarted(_session.NodeId, new StreamingSpawnParams("wd", "claude", null, null, null, null, null, ModelRoute.Anthropic, false, false), _ => { });
 		var gate = _turns.GetTurnLock(_session.NodeId);
 		gate.Wait();
 		try
@@ -223,7 +223,7 @@ public sealed class SessionOptionsServiceTests : IDisposable
 	public void ResetConversation_ATurnThatStartsAfterTheFirstCheck_DoesNotGetItsStreamingProcessStopped()
 	{
 		// The engine reports idle on the entry check and busy on the next one, as when a turn begins between the two.
-		_streaming.EnsureStarted(_session.NodeId, new StreamingSpawnParams("wd", "claude", null, null, null, null, null, null, false, false), _ => { });
+		_streaming.EnsureStarted(_session.NodeId, new StreamingSpawnParams("wd", "claude", null, null, null, null, null, ModelRoute.Anthropic, false, false), _ => { });
 		_engine.BusyFromCall = 2;
 
 		_service.ResetConversation(_session.NodeId);
@@ -265,6 +265,6 @@ public sealed class SessionOptionsServiceTests : IDisposable
 	private sealed class FixedSettingsResolver : ITurnSettingsResolver
 	{
 		public Task<TurnSettings> ResolveAsync(SessionNodeModel node, TurnOptionsModel? options) =>
-			Task.FromResult(new TurnSettings(null, null, null, null, null, false, false, null, null));
+			Task.FromResult(new TurnSettings(null, null, null, null, ModelRoute.Anthropic, false, false, null, null));
 	}
 }

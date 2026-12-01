@@ -141,7 +141,8 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 	public async Task RunTurnInLiveProcessAsync(SessionNodeModel node, string prompt, IEngineEventSink sink, CancellationToken cancellationToken)
 	{
 		var state = new ClaudeTurnState();
-		var translator = new ClaudeEventTranslator(node, _appSettings, sink, EngineTurnMode.Headless, ownsConversation: false, state);
+		var translator = new ClaudeEventTranslator(node, _appSettings, sink, EngineTurnMode.Headless, ownsConversation: false, state,
+			reportsCost: _streamingManager.GetRoute(node.NodeId)?.IsApi != true);
 
 		await _streamingManager.SendTurnAsync(node.NodeId, prompt, cancellationToken, translator.Handle);
 
@@ -172,7 +173,8 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 			model:            settings.ModelId,
 			profileConfigDir: settings.ProfileConfigDir,
 			effort:           settings.Effort,
-			ollamaBaseUrl:    settings.OllamaBaseUrl,
+			route:            settings.Route,
+			nodeId:           node.NodeId,
 			disableTools:     settings.DisableTools,
 			disallowNativeScheduling: _appSettings.Settings.AgentToolsEnabled,
 			localToolSpec:    correctionLocalProfile?.ToolSpec,
@@ -202,6 +204,10 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 	public bool IsAlive(string nodeId) => _streamingManager.IsAlive(nodeId);
 
 	/// <inheritdoc />
+	public bool IsAliveOn(string nodeId, ModelRoute route) =>
+		_streamingManager.IsAlive(nodeId) && (_streamingManager.GetRoute(nodeId)?.Equals(route) ?? true);
+
+	/// <inheritdoc />
 	public void Stop(string nodeId) => _streamingManager.Stop(nodeId);
 
 	/// <inheritdoc />
@@ -217,7 +223,8 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 		var node       = request.Node;
 		var state      = new ClaudeTurnState();
 		sink.EngineTurnState = state;
-		var translator = new ClaudeEventTranslator(node, _appSettings, sink, EngineTurnMode.Interactive, ownsConversation: true, state);
+		var translator = new ClaudeEventTranslator(node, _appSettings, sink, EngineTurnMode.Interactive, ownsConversation: true, state,
+			reportsCost: !request.Settings.Route.IsApi);
 
 		await LaunchOneShotAsync(translator, node, request.Settings, request.ConversationId, request.Prompt, preparation, chrome: request.Settings.Chrome, ct);
 
@@ -249,7 +256,8 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 	{
 		var node       = request.Node;
 		var state      = new ClaudeTurnState();
-		var translator = new ClaudeEventTranslator(node, _appSettings, sink, EngineTurnMode.Headless, ownsConversation: true, state);
+		var translator = new ClaudeEventTranslator(node, _appSettings, sink, EngineTurnMode.Headless, ownsConversation: true, state,
+			reportsCost: !request.Settings.Route.IsApi);
 
 		await LaunchOneShotAsync(translator, node, request.Settings, request.ConversationId, request.Prompt, preparation, chrome: false, ct);
 
@@ -279,7 +287,8 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 			profileConfigDir: settings.ProfileConfigDir,
 			effort:           settings.Effort,
 			mcpConfigPath:    preparation.McpConfigPath,
-			ollamaBaseUrl:    settings.OllamaBaseUrl,
+			route:            settings.Route,
+			nodeId:           node.NodeId,
 			disableTools:     settings.DisableTools,
 			chrome:           chrome,
 			disallowNativeScheduling: _appSettings.Settings.AgentToolsEnabled,
@@ -307,7 +316,7 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 			Model:            settings.ModelId,
 			Effort:           settings.Effort,
 			McpConfigPath:    preparation.McpConfigPath,
-			OllamaBaseUrl:    settings.OllamaBaseUrl,
+			Route:            settings.Route,
 			DisableTools:     settings.DisableTools,
 			Chrome:           settings.Chrome,
 			LocalToolSpec:    preparation.LocalToolSpec,
@@ -318,7 +327,7 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 		var state = new ClaudeTurnState();
 		sink.EngineTurnState = state;
 
-		var justStarted = _streamingManager.EnsureStarted(nodeId, spawnParams, PersistentHandlerFor(node, processSink));
+		var justStarted = _streamingManager.EnsureStarted(nodeId, spawnParams, PersistentHandlerFor(node, processSink, settings.Route));
 		if (justStarted)
 			sink.PersistentProcessStarted();
 
@@ -342,10 +351,11 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 	/// sink hands out: that of the turn now holding the lock, or fresh state outside one (background-task output, native schedules, FR.19.4),
 	/// as the former per-event background TurnRun had.
 	/// </summary>
-	private Action<ClaudeStreamEvent> PersistentHandlerFor(SessionNodeModel node, IEngineEventSink processSink) =>
+	private Action<ClaudeStreamEvent> PersistentHandlerFor(SessionNodeModel node, IEngineEventSink processSink, ModelRoute route) =>
 		evt =>
 		{
 			var state = processSink.EngineTurnState as ClaudeTurnState ?? new ClaudeTurnState();
-			new ClaudeEventTranslator(node, _appSettings, processSink, EngineTurnMode.Interactive, ownsConversation: true, state).Handle(evt);
+			new ClaudeEventTranslator(node, _appSettings, processSink, EngineTurnMode.Interactive, ownsConversation: true, state,
+				reportsCost: !route.IsApi).Handle(evt);
 		};
 }

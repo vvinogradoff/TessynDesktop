@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Threading;
@@ -18,6 +19,10 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 	{
 		public required Process Process;
 		public required Action<ClaudeStreamEvent> OnEvent;
+		/// <summary>The route the process was started with (FR.34.13).</summary>
+		public required ModelRoute Route;
+		/// <summary>True once a route change replaced this process: its exit is then not reported as the session's (the new one is running).</summary>
+		public bool Replaced;
 		public readonly object Lock = new();
 		public TaskCompletionSource<bool>? PendingTurn;
 		/// <summary>Additive, per-turn observer — see <see cref="IClaudeStreamingSessionManager.SendTurnAsync"/>.</summary>
@@ -38,15 +43,27 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 	{
 		if (_handles.TryGetValue(nodeId, out var existing))
 		{
-			existing.OnEvent = onEvent;
-			return false;
+			if (existing.Route.Equals(spawnParams.Route))
+			{
+				existing.OnEvent = onEvent;
+				return false;
+			}
+
+			// FR.34.13: the session's route changed, so the process is stopped and started again with the new one (a new gateway
+			// token; the old one is revoked when the old process exits). The old handle leaves the table now, so its late exit
+			// cannot remove the new one.
+			_log.Information("Route of streaming process for node {NodeId} changed ({Old} -> {New}); restarting it", nodeId, existing.Route.Kind, spawnParams.Route.Kind);
+			existing.Replaced = true;
+			_handles.TryRemove(new KeyValuePair<string, Handle>(nodeId, existing));
+			try { existing.Process.Kill(entireProcessTree: true); }
+			catch (Exception ex) { _log.Warning(ex, "Failed to kill streaming process for node {NodeId} on a route change", nodeId); }
 		}
 
 		var args = BuildStreamingArguments(spawnParams);
 		_log.Debug("Spawning streaming claude process for node {NodeId}. Args={Args}", nodeId, args);
 
 		var process = _launcher.Start(spawnParams.ClaudePath, args, spawnParams.WorkingDirectory,
-			spawnParams.ProfileConfigDir, spawnParams.OllamaBaseUrl);
+			spawnParams.ProfileConfigDir, spawnParams.Route, nodeId);
 		if (process == null)
 		{
 			_log.Error("Failed to start streaming claude process for node {NodeId}. Path={ClaudePath}",
@@ -61,7 +78,7 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 			throw new InvalidOperationException("Failed to start streaming claude process");
 		}
 
-		var handle = new Handle { Process = process, OnEvent = onEvent };
+		var handle = new Handle { Process = process, OnEvent = onEvent, Route = spawnParams.Route };
 		_handles[nodeId] = handle;
 
 		_ = ReadLoopAsync(nodeId, handle);
@@ -86,6 +103,9 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		using var reg = cancellationToken.Register(() => tcs.TrySetCanceled());
 		await tcs.Task;
 	}
+
+	public ModelRoute? GetRoute(string nodeId) =>
+		_handles.TryGetValue(nodeId, out var handle) && IsAlive(nodeId) ? handle.Route : null;
 
 	public bool IsAlive(string nodeId)
 	{
@@ -149,7 +169,7 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		}
 		finally
 		{
-			_handles.TryRemove(nodeId, out _);
+			_handles.TryRemove(new KeyValuePair<string, Handle>(nodeId, handle));
 
 			TaskCompletionSource<bool>? pending;
 			lock (handle.Lock) pending = handle.PendingTurn;
@@ -158,7 +178,8 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 			try { if (!handle.Process.HasExited) handle.Process.Kill(entireProcessTree: true); }
 			catch { /* already gone */ }
 
-			ProcessExited?.Invoke(nodeId);
+			if (!handle.Replaced)
+				ProcessExited?.Invoke(nodeId);
 		}
 	}
 
