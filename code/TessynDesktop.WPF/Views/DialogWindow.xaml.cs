@@ -20,6 +20,22 @@ public partial class DialogWindow : Window
 		CancelButton.IsDefault = dialog.IsDestructive;
 		Loaded += (_, _) =>
 		{
+			if (dialog.IsKey)
+			{
+				// Replace value…: the name is fixed, so the value takes the focus.
+				if (dialog.NameReadOnly)
+				{
+					KeyValueBox.Focus();
+				}
+				else
+				{
+					KeyNameBox.Focus();
+					KeyNameBox.SelectAll();
+				}
+
+				return;
+			}
+
 			if (!dialog.IsInput)
 				return;
 

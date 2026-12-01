@@ -13,6 +13,7 @@ public sealed class StartupOptions
 	public const string DataRootArgument = "--data-root";
 	public const string TestWindowArgument = "--test-window";
 	public const string TestDropArgument = "--test-drop";
+	/// <summary>Repeatable; one scripted answer per dialog: <c>accept</c>, <c>cancel</c>, <c>text:&lt;value&gt;</c>, <c>choice:&lt;id&gt;</c>, <c>key:&lt;name&gt;=&lt;value&gt;</c> (a key dialog, FR.34.7; test keys are fake).</summary>
 	public const string TestDialogArgument = "--test-dialog";
 	public const string TestFolderArgument = "--test-folder";
 	public const string TestMonitorsArgument = "--test-monitors";
