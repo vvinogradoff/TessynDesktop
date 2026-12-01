@@ -77,4 +77,38 @@ public sealed class StackApiModelsTests
 		var call = await WebStack.PollAsync(async () => await Task.FromResult(stack.Daemon.Process.Snapshot().FirstOrDefault()));
 		Assert.Equal(ApiId, call.Model);
 	}
+
+	[Fact]
+	public async Task TC_AM_76_a_per_turn_api_model_that_was_deleted_is_refused_at_the_rpc_and_never_reaches_the_cli()
+	{
+		await using var stack = await WebStack.StartAsync();
+		DefineApiModel(stack);
+		Assert.True(stack.Daemon.Get<IApiModelRegistry>().Delete(ApiId));
+		var browser = await stack.LoginAsync();
+
+		// The web's per-turn pick is validated against the catalog first (TurnOptionsResolver): the deleted model is no longer in it.
+		var response = await stack.RpcRawAsync(browser, "session.send", P($$"""{"nodeId":"{{stack.Seed.BetaId}}","text":"Hello via API","modelId":"{{ApiId}}","effort":"high"}"""));
+
+		Assert.Equal(-32602, WebStack.ErrorCode(response));
+		Assert.Empty(stack.Daemon.Process.Snapshot());
+	}
+
+	[Fact]
+	public async Task TC_AM_76_a_per_turn_api_model_whose_key_is_missing_is_refused_with_the_FR_34_23_message_and_never_reaches_the_cli()
+	{
+		await using var stack = await WebStack.StartAsync();
+		DefineApiModel(stack);
+		Assert.True(stack.Daemon.Get<IApiKeyStore>().Delete("or-test"));
+		var browser = await stack.LoginAsync();
+		var id = stack.Seed.BetaId;
+		await using var events = await SseClient.OpenAsync(browser, "/api/events");
+		await events.WaitForMethodAsync("link.status");
+
+		var send = await stack.RpcAsync(browser, "session.send", P($$"""{"nodeId":"{{id}}","text":"Hello via API","modelId":"{{ApiId}}","effort":"high"}"""));
+
+		Assert.True(send["accepted"]!.GetValue<bool>());
+		var completed = await events.WaitForMethodAsync("turn.completed");
+		Assert.Equal(string.Format(TessynDesktop.Constants.ApiModels.MissingKeyMessageFormat, "DeepSeek V4 Flash", "or-test"), completed.Params["error"]!.GetValue<string>());
+		Assert.Empty(stack.Daemon.Process.Snapshot());
+	}
 }
