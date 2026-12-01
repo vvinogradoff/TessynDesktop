@@ -51,12 +51,29 @@ internal sealed class FakeClaudeCli : IDisposable
 			if ($mode) {
 				# Gateway mode (FakeClaudeCli.GatewayMode): like the real CLI, call the gateway with the token, then answer with the numbers the provider reported.
 				[System.Net.WebRequest]::DefaultWebProxy = $null
-				$stream = if ($mode -eq 'hang') { 'true' } else { 'false' }
-				$body = '{"model":"' + $model + '","max_tokens":64,"stream":' + $stream + ',"messages":[{"role":"user","content":"hi"}]}'
+				$stream = if ($mode -eq 'hang' -or $mode -eq 'sse') { 'true' } else { 'false' }
+				$extra = if ($mode -eq 'sse') { ',"thinking":{"type":"adaptive"},"output_config":{"effort":"high"},"tools":[{"name":"get_weather","description":"Weather of a city","input_schema":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}]' } else { '' }
+				$body = '{"model":"' + $model + '","max_tokens":64,"stream":' + $stream + ',"messages":[{"role":"user","content":"hi"}]' + $extra + '}'
 				$text = ''; $in = 0; $out = 0
 				try {
+					if ($mode -eq 'sse') {
+						# A streamed, tool-carrying request: read the Anthropic events the gateway sends back (the translator's output for an OpenAI-type model).
+						$resp = Invoke-WebRequest -UseBasicParsing -Method Post -Uri ($env:ANTHROPIC_BASE_URL + '/v1/messages?beta=true') -Headers @{ Authorization = ('Bearer ' + $env:ANTHROPIC_AUTH_TOKEN) } -ContentType 'application/json' -Body $body -TimeoutSec 600
+						$think = ''; $answer = ''; $tools = ''
+						foreach ($line in (([string]$resp.Content) -split "`n")) {
+							if (-not $line.StartsWith('data: ')) { continue }
+							$e = $line.Substring(6) | ConvertFrom-Json
+							if ($e.type -eq 'message_start') { $in = [int]$e.message.usage.input_tokens }
+							elseif ($e.type -eq 'message_delta') { $out = [int]$e.usage.output_tokens }
+							elseif ($e.type -eq 'content_block_start' -and $e.content_block.type -eq 'tool_use') { $tools += ' [tool_use ' + $e.content_block.name + ']' }
+							elseif ($e.type -eq 'content_block_delta' -and $e.delta.type -eq 'thinking_delta') { $think += $e.delta.thinking }
+							elseif ($e.type -eq 'content_block_delta' -and $e.delta.type -eq 'text_delta') { $answer += $e.delta.text }
+						}
+						$text = 'thinking: ' + $think + ' | answer: ' + $answer + $tools
+					} else {
 					$resp = Invoke-RestMethod -Method Post -Uri ($env:ANTHROPIC_BASE_URL + '/v1/messages?beta=true') -Headers @{ Authorization = ('Bearer ' + $env:ANTHROPIC_AUTH_TOKEN) } -ContentType 'application/json' -Body $body -TimeoutSec 600
 					$text = [string]$resp.content[0].text; $in = [int]$resp.usage.input_tokens; $out = [int]$resp.usage.output_tokens
+					}
 				} catch { $text = 'gateway error: ' + $_.Exception.Message }
 				if ($mode -eq 'env') { $text = $text + "`n" + ((Get-ChildItem env: | Where-Object { $_.Name -like 'ANTHROPIC_*' -or $_.Name -like 'CLAUDE_*' } | ForEach-Object { $_.Name + '=' + $_.Value }) -join "`n") }
 				# JSON by hand: ConvertTo-Json takes minutes on a text of the size of an environment dump (Windows PowerShell 5.1).
@@ -92,7 +109,7 @@ internal sealed class FakeClaudeCli : IDisposable
 
 	/// <summary>
 	/// Makes the fake call the gateway like the real CLI: a POST to <c>ANTHROPIC_BASE_URL/v1/messages?beta=true</c> with <c>ANTHROPIC_AUTH_TOKEN</c> as the bearer token, then
-	/// an answer with the provider's text and token numbers. <c>"env"</c> appends the ANTHROPIC_ and CLAUDE_ variables of the process (the whole environment makes Windows PowerShell stall for minutes) to the answer text; <c>"hang"</c> asks for a stream.
+	/// an answer with the provider's text and token numbers. <c>"env"</c> appends the ANTHROPIC_ and CLAUDE_ variables of the process (the whole environment makes Windows PowerShell stall for minutes) to the answer text; <c>"hang"</c> asks for a stream; <c>"sse"</c> sends a streamed request with a tool and a thinking setting, and answers with the thinking text, the answer text and the tool names it read from the events.
 	/// </summary>
 	public string GatewayMode
 	{

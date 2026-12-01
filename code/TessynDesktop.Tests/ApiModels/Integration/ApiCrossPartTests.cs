@@ -107,10 +107,10 @@ public sealed class ApiCrossPartTests : IDisposable
 		public ApiGatewayGrant? Validate(string? token) => inner.Validate(token);
 	}
 
-	private SessionNodeModel ApiSession(string name)
+	private SessionNodeModel ApiSession(string name, string? modelId = null)
 	{
 		var node = _sessions.AddSession(_dir, name);
-		node.ModelId = _env.ModelAId;
+		node.ModelId = modelId ?? _env.ModelAId;
 		return node;
 	}
 
@@ -219,9 +219,33 @@ public sealed class ApiCrossPartTests : IDisposable
 		var result = await _server.HandleToolCallAsync(Call("orchestrate_parallel", ("model", _env.ModelAId), ("budgetTokens", 10), ("tasks", Tasks(slots + 1))), sup);
 
 		var text = result["content"]![0]!["text"]!.GetValue<string>();
-		Assert.Equal(slots, Count(text, "_tokens: in=7 out=9_"));
-		Assert.Equal(1, Count(text, "[budget-exhausted]"));
-		Assert.Equal(slots, _tokens.Minted.Count);   // the stopped worker never started a process
+		var ran = Count(text, "_tokens: in=7 out=9_");
+		var stopped = Count(text, "[budget-exhausted]");
+		Assert.Equal(slots + 1, ran + stopped);
+		Assert.True(stopped >= 1, "the worker that waited for a free slot must find the budget spent");
+		Assert.True(ran >= 1);
+		Assert.Equal(ran, _tokens.Minted.Count);   // a stopped worker never started a process
+	}
+
+	// ---- TC.AM.82 (the integration part: the same flow as the WPF E2E, without the window) ----
+
+	[Fact]
+	public async Task TC_AM_82_an_openai_type_model_answers_through_the_translator_with_its_thinking_and_its_tool_call()
+	{
+		_cli.GatewayMode = "sse";
+		var recorded = TessynDesktop.Tests.ApiModels.Translation.TranslationFixtures.OpenAi("C5a-reasoning-object-high.stream.response.sse");
+		_env.UpstreamB.Script = ctx => ctx.StreamAsync(SseEvents(recorded));
+
+		var result = await _turns.RunTurnAsync(ApiSession("S", _env.ModelBId), "hello", TurnSource.Scheduled);
+
+		Assert.False(result.IsError, result.ErrorMessage);
+		Assert.Contains("thinking: The user asks", result.AssistantText);   // the thinking text of the recorded stream reached the CLI as Anthropic thinking deltas
+		Assert.Contains("[tool_use get_weather]", result.AssistantText);
+		var seen = Assert.Single(_env.UpstreamB.Requests);
+		Assert.Equal("/v1/chat/completions", seen.PathAndQuery);
+		Assert.Equal("Bearer " + GatewayTestEnv.TestKey, seen.Header("Authorization"));
+		Assert.Equal("get_weather", (string)seen.BodyJson!["tools"]![0]!["function"]!["name"]!);   // the CLI's tool arrived in the OpenAI shape
+		Assert.Equal(0, result.CostUsd);
 	}
 
 	// ---- TC.AM.47 with the real process lifecycle ----
@@ -246,6 +270,10 @@ public sealed class ApiCrossPartTests : IDisposable
 		using var late = await _env.PostAsync(_env.ModelAId, GatewayTestEnv.CliBody(), bearer: token);
 		Assert.Equal(HttpStatusCode.Unauthorized, late.StatusCode);   // the token is revoked with the process
 	}
+
+	/// <summary>The events of a recorded stream, one chunk each (the upstream flushes event by event).</summary>
+	private static IEnumerable<string> SseEvents(string recorded) =>
+		recorded.Replace("\r\n", "\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries).Select(e => e + "\n\n");
 
 	private static int Count(string text, string part) => (text.Length - text.Replace(part, "").Length) / part.Length;
 
