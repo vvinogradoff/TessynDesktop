@@ -4,6 +4,9 @@ using TessynDesktop.Services.ApiModels.Translation;
 namespace TessynDesktop.Tests.ApiModels.Translation;
 
 /// <summary>The small pure helpers: stop reasons, usage, the reasoning signature, and the test-side SSE validator itself.</summary>
+[Trait("TC", "AM.55")]
+[Trait("TC", "AM.56")]
+[Trait("TC", "AM.58")]
 public class MappersAndCodecTests
 {
 	[Theory]
@@ -32,7 +35,7 @@ public class MappersAndCodecTests
 			 "completion_tokens_details":{"reasoning_tokens":25}}
 			"""));
 
-		Assert.Equal(new ApiModelUsage(30, 30, 60, 10, 25, 0.5), usage);
+		Assert.Equal(new ApiModelUsage(30, 30, 60, 10, 25), usage);
 	}
 
 	[Fact]
@@ -40,8 +43,8 @@ public class MappersAndCodecTests
 	{
 		var mapper = new OpenAiUsageMapper();
 
-		Assert.Equal(new ApiModelUsage(0, 0, 0, 0, 0, null), mapper.Map(null));
-		Assert.Equal(new ApiModelUsage(5, 1, 0, 0, 0, null), mapper.Map(JsonNode.Parse("""{"prompt_tokens":5,"completion_tokens":1,"prompt_tokens_details":null}""")));
+		Assert.Equal(new ApiModelUsage(0, 0, 0, 0, 0), mapper.Map(null));
+		Assert.Equal(new ApiModelUsage(5, 1, 0, 0, 0),mapper.Map(JsonNode.Parse("""{"prompt_tokens":5,"completion_tokens":1,"prompt_tokens_details":null}""")));
 	}
 
 	[Fact]

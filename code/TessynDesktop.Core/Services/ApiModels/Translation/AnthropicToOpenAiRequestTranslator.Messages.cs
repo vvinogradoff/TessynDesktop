@@ -32,13 +32,13 @@ public sealed partial class AnthropicToOpenAiRequestTranslator
 			else if (role == Roles.System)
 				AddSystem(message["content"], output);
 			else
-				AddUser(message["content"], output, warnings);
+				AddUser(message["content"], output, options, warnings);
 		}
 	}
 
 	// ---- user ----
 
-	private void AddUser(JsonNode? content, JsonArray output, List<string> warnings)
+	private void AddUser(JsonNode? content, JsonArray output, ApiModelTranslationOptions options, List<string> warnings)
 	{
 		if (content is not JsonArray blocks)
 		{
@@ -55,14 +55,14 @@ public sealed partial class AnthropicToOpenAiRequestTranslator
 			switch (block["type"].AsString())
 			{
 				case BlockTypes.ToolResult:
-					toolMessages.Add(ToolMessage(block, toolImageParts, warnings));
+					toolMessages.Add(ToolMessage(block, toolImageParts, options, warnings));
 					break;
 				case BlockTypes.Text:
 					if (block["text"].AsString() is { Length: > 0 } text)
 						parts.Add(TextPart(text));
 					break;
 				case BlockTypes.Image:
-					AddIfNotNull(parts, ImagePart(block, warnings));
+					AddIfNotNull(parts, options.SupportsVision ? ImagePart(block, warnings) : TextPart(Text.ImageOmitted));
 					break;
 				case BlockTypes.Document:
 					AddIfNotNull(parts, DocumentPart(block));
@@ -163,7 +163,7 @@ public sealed partial class AnthropicToOpenAiRequestTranslator
 	/// tool_result to a tool message (spec 1.2). Images inside a result cannot live in a tool message: they are added
 	/// to <paramref name="imageParts"/> for the user message that follows.
 	/// </summary>
-	private JsonObject ToolMessage(JsonObject block, List<JsonObject> imageParts, List<string> warnings)
+	private JsonObject ToolMessage(JsonObject block, List<JsonObject> imageParts, ApiModelTranslationOptions options, List<string> warnings)
 	{
 		var id = block["tool_use_id"].AsString() ?? string.Empty;
 		var texts = new List<string>();
@@ -171,7 +171,7 @@ public sealed partial class AnthropicToOpenAiRequestTranslator
 		{
 			case JsonArray items:
 				foreach (var item in items.OfType<JsonObject>())
-					CollectToolResultItem(item, id, texts, imageParts, warnings);
+					CollectToolResultItem(item, id, texts, imageParts, options, warnings);
 				break;
 			default:
 				if (block["content"].AsString() is { } plain)
@@ -188,13 +188,16 @@ public sealed partial class AnthropicToOpenAiRequestTranslator
 		return new JsonObject { ["role"] = Roles.Tool, ["tool_call_id"] = id, ["content"] = text };
 	}
 
-	private void CollectToolResultItem(JsonObject item, string toolUseId, List<string> texts, List<JsonObject> imageParts, List<string> warnings)
+	private void CollectToolResultItem(JsonObject item, string toolUseId, List<string> texts, List<JsonObject> imageParts, ApiModelTranslationOptions options, List<string> warnings)
 	{
 		switch (item["type"].AsString())
 		{
 			case BlockTypes.Text:
 				if (item["text"].AsString() is { } text)
 					texts.Add(text);
+				break;
+			case BlockTypes.Image when !options.SupportsVision:
+				texts.Add(Text.ImageOmitted);
 				break;
 			case BlockTypes.Image:
 				var image = ImagePart(item, warnings);

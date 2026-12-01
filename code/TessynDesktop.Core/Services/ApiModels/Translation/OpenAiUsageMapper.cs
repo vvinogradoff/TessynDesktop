@@ -11,7 +11,7 @@ public sealed class OpenAiUsageMapper
 	{
 		var usage = usageNode.AsObj();
 		if (usage == null)
-			return new ApiModelUsage(0, 0, 0, 0, 0, null);
+			return new ApiModelUsage(0, 0, 0, 0, 0);
 
 		var prompt = usage["prompt_tokens"].AsInt() ?? 0;
 		var completion = usage["completion_tokens"].AsInt() ?? 0;
@@ -25,8 +25,7 @@ public sealed class OpenAiUsageMapper
 			completion,
 			cached,
 			written,
-			reasoning,
-			usage["cost"].AsDouble());
+			reasoning);
 	}
 
 	/// <summary>The Anthropic usage JSON object.</summary>

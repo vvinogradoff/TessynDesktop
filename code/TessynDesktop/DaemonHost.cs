@@ -366,6 +366,14 @@ public sealed class DaemonHost
 		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiKeyStore, TessynDesktop.Services.ApiModels.ApiKeyStore>();
 		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelRegistry, TessynDesktop.Services.ApiModels.ApiModelRegistry>();
 		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiGatewayTokenRegistry, TessynDesktop.Services.ApiModels.ApiGatewayTokenRegistry>();
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelUpstreamClientFactory, TessynDesktop.Services.ApiModels.ApiModelUpstreamClientFactory>();
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelGateway>(sp => new TessynDesktop.Services.ApiModels.ApiModelGateway(
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiModelRegistry>(),
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiKeyStore>(),
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiGatewayTokenRegistry>(),
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiModelUpstreamClientFactory>(),
+			sp.GetRequiredService<IAppSettingsService>()));
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelTester, TessynDesktop.Services.ApiModels.ApiModelTester>();
 		services.AddSingleton<IMcpOAuthService, McpOAuthService>();
 		services.AddSingleton<IMcpConfigMerger, McpConfigMerger>();
 

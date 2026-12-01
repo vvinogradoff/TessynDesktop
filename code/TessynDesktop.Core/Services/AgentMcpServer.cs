@@ -51,6 +51,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	private readonly IModelTierResolver?       _tiers;
 	private readonly TessynDesktop.Codex.CodexProfileNaming _codexNaming = new();
 	private readonly IElevatedRunService?      _elevatedRuns;
+	private readonly TessynDesktop.Services.ApiModels.IApiModelGateway? _apiGateway;
 	private readonly IUserMessageChannels      _userChannels;
 	private readonly SessionListFormatter      _listFormatter = new();
 	private readonly SessionListText           _text          = new();
@@ -94,8 +95,10 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		ISessionModelCatalog? sessionModels = null,
 		TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null,
 		IModelTierResolver? tiers = null,
-		IElevatedRunService? elevatedRuns = null)
+		IElevatedRunService? elevatedRuns = null,
+		TessynDesktop.Services.ApiModels.IApiModelGateway? apiGateway = null)
 	{
+		_apiGateway    = apiGateway;
 		_sessionModels = sessionModels;
 		_codexProfiles = codexProfiles;
 		_tiers         = tiers;
@@ -164,6 +167,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	public void Stop()
 	{
 		_tdcpServer.Stop();
+		_apiGateway?.CancelAll();
 		_cts?.Cancel();
 		try { _listener?.Stop(); } catch { /* best effort */ }
 		_listener = null;
@@ -337,6 +341,14 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			if (ctx.Request.Url?.AbsolutePath == Constants.Agent.TdcpEndpointPath)
 			{
 				await _tdcpServer.HandleAsync(ctx);
+				return;
+			}
+
+			// FR.34.14: the API model gateway; tested before the /mcp prefix test.
+			if (_apiGateway != null
+			    && ctx.Request.RawUrl?.StartsWith(Constants.ApiModels.GatewayPathPrefix, StringComparison.OrdinalIgnoreCase) == true)
+			{
+				await _apiGateway.HandleAsync(ctx);
 				return;
 			}
 
