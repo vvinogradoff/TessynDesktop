@@ -48,4 +48,10 @@ public partial interface ITessynClient
 
 	/// <summary><c>localTools.set</c>: stores the Local Tool Profile of a directory and answers it as get does.</summary>
 	Task<LocalToolsDto> LocalToolsSetAsync(string directoryId, bool enabled, IReadOnlyList<string> nativeTools, bool includeCmxMcp, IReadOnlyList<string> includedMcpServerIds, CancellationToken cancellationToken = default);
+
+	/// <summary><c>localTools.get</c> for one of the folder's two selections (FR.34.21): <paramref name="kind"/> is <c>local</c> or <c>api</c> (<see cref="RemoteProtocol.LocalTools.KindLocal"/>).</summary>
+	Task<LocalToolsDto> LocalToolsGetAsync(string directoryId, string kind, CancellationToken cancellationToken = default);
+
+	/// <summary><c>localTools.set</c> for one of the folder's two selections (FR.34.21).</summary>
+	Task<LocalToolsDto> LocalToolsSetAsync(string directoryId, string kind, bool enabled, IReadOnlyList<string> nativeTools, bool includeCmxMcp, IReadOnlyList<string> includedMcpServerIds, CancellationToken cancellationToken = default);
 }

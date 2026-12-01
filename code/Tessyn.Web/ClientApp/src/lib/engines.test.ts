@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CatalogResult, HelloResult, UsageResult } from '../api/types';
 import { initialState, reduce } from '../state/appState';
 import {
-	codexStatusLines, effectiveChoice, effortOptions, GROUP_CLAUDE, GROUP_GPT, GROUP_LOCAL, hasStreaming, modelEngine, modelGroups, modelTitle, profilesFor, usageBars,
+	codexStatusLines, effectiveChoice, effortOptions, GROUP_API, GROUP_CLAUDE, GROUP_GPT, GROUP_LOCAL, hasStreaming, modelEngine, modelGroups, modelTitle, profilesFor, usageBars,
 } from './engines';
 
 const CLAUDE_EFFORTS = [{ id: 'max' }, { id: 'high' }, { id: 'medium' }, { id: 'low' }];
@@ -58,6 +58,42 @@ describe('model picker (FR.33.2)', () => {
 	it('gives a GPT model Codex\'s upgrade hint as its tooltip', () => {
 		expect(modelTitle(catalog.models[3])).toBe('Codex suggests gpt-x-sol-2');
 		expect(modelTitle(catalog.models[1])).toBeUndefined();
+	});
+});
+
+describe('API models in the model picker (FR.34.9, FR.34.25; TC.AM.75)', () => {
+	const apiModel = { id: 'api:deepseek-v4-flash', displayName: 'DeepSeek V4 Flash', provider: 'api', engine: 'claude' as const, efforts: CLAUDE_EFFORTS };
+	const withApi: CatalogResult = { ...catalog, models: [...catalog.models, apiModel] };
+
+	it('lists API models in an API group after Local, and never under Claude', () => {
+		const { groups } = modelGroups(withApi);
+		expect(groups.map((g) => g.label)).toEqual([GROUP_CLAUDE, GROUP_GPT, GROUP_LOCAL, GROUP_API]);
+		expect(groups[3].models.map((m) => m.id)).toEqual(['api:deepseek-v4-flash']);
+		expect(groups[0].models.map((m) => m.id)).toEqual(['claude-opus-5-5']);
+		expect(GROUP_API).toBe('API');
+	});
+
+	it('treats a provider it does not know as an API model, not as Claude', () => {
+		const future = { id: 'x:future', displayName: 'Future', provider: 'somethingNew', engine: 'claude' as const };
+		const groups = modelGroups({ ...catalog, models: [...catalog.models, future] }).groups;
+		expect(groups[groups.length - 1].label).toBe(GROUP_API);
+		expect(groups[0].models.map((m) => m.id)).not.toContain('x:future');
+	});
+
+	it('keeps the Default entry and a model without a provider (an older daemon) in the Claude picker', () => {
+		expect(modelGroups(oldCatalog).groups.map((g) => g.label)).toEqual([GROUP_CLAUDE]);
+		expect(modelGroups(oldCatalog).defaults.map((m) => m.id)).toEqual(['default']);
+	});
+
+	it('offers the model\'s own efforts: the Claude list, or only Default when it has none', () => {
+		expect(effortOptions(withApi, 'api:deepseek-v4-flash').map((e) => e.id)).toEqual(['default', 'max', 'high', 'medium', 'low']);
+		const noReasoning: CatalogResult = { ...catalog, models: [...catalog.models, { ...apiModel, id: 'api:glm', efforts: [] }] };
+		expect(effortOptions(noReasoning, 'api:glm').map((e) => e.id)).toEqual(['default']);
+	});
+
+	it('keeps an API model on the claude engine, so it shows the Claude profiles', () => {
+		expect(modelEngine(withApi, 'api:deepseek-v4-flash')).toBe('claude');
+		expect(profilesFor(withApi, modelEngine(withApi, 'api:deepseek-v4-flash')).map((p) => p.id)).toEqual(['default', 'profile_1']);
 	});
 });
 

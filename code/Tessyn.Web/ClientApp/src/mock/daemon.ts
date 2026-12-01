@@ -597,6 +597,7 @@ ${'const veryLongLine = 1; '.repeat(12)}
 					{ id: 'gpt-6.2-sol', displayName: 'GPT-6.2-Sol', provider: 'openAI', engine: 'codex', isDefault: true, upgrade: 'gpt-6.3-sol',
 						efforts: [{ id: 'low', description: 'Fast responses' }, { id: 'medium', description: 'Balanced' }, { id: 'high', description: 'Deeper reasoning' }, { id: 'xhigh', description: 'Extra high reasoning' }] },
 					{ id: 'qwen3:8b', displayName: 'qwen3:8b', provider: 'ollama', engine: 'claude', efforts: CLAUDE_EFFORTS },
+					{ id: 'api:deepseek-v4-flash', displayName: 'DeepSeek V4 Flash', provider: 'api', engine: 'claude', efforts: CLAUDE_EFFORTS },
 				],
 				efforts: ['default', 'max', 'high', 'medium', 'low'],
 				mediaPreviewHosts: ['annielartens.online', '*.githubusercontent.com'],

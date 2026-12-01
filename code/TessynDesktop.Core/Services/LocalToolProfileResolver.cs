@@ -25,6 +25,17 @@ public static class LocalToolProfileResolver
 	/// </summary>
 	public static LocalToolProfileResolution? Resolve(ClaudeModelInfo? modelInfo, DirectoryNodeModel? directoryModel)
 	{
+		// FR.34.21: an API model has its own selection (ApiToolProfile) and its own default, all tools: no saved selection, or the master switch off,
+		// is the unrestricted run (no --tools, no --strict-mcp-config, the full --mcp-config), as for Claude.
+		if (modelInfo is { Provider: ModelProvider.Api, SupportsTools: true })
+		{
+			var apiProfile = directoryModel?.ApiToolProfile;
+			if (apiProfile is null || !apiProfile.Enabled)
+				return null;
+
+			return new LocalToolProfileResolution(new LocalToolSpec(apiProfile.NativeTools), apiProfile.IncludeCmxMcp, apiProfile.IncludedExternalMcpServerIds);
+		}
+
 		if (modelInfo is not { Provider: ModelProvider.Ollama, SupportsTools: true })
 			return null;
 

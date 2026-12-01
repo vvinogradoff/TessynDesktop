@@ -127,6 +127,9 @@ public sealed class DaemonHarness : IDisposable
 		s.AddSingleton<ISessionSearchService, SessionSearchService>();
 		s.AddSingleton<IClaudeProfileService>(_ => new FakeProfileService(root));
 		s.AddSingleton<IClaudeModelService, FakeModelService>();
+		// FR.34: the API models of the catalog, over a key file of the temp data root.
+		s.AddSingleton<TessynDesktop.Services.ApiModels.IApiKeyStore>(_ => new TessynDesktop.Services.ApiModels.ApiKeyStore(Path.Combine(root, "api-keys.dat")));
+		s.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelRegistry, TessynDesktop.Services.ApiModels.ApiModelRegistry>();
 		s.AddSingleton<IClaudeUsageService, FakeDesktopUsageService>();
 		s.AddSingleton<IClaudeUsageFetcher, FakeUsageFetcher>();
 		s.AddSingleton<IClaudeSessionImportService>(_ => new ClaudeSessionImportService([projectsDir]));

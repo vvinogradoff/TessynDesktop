@@ -10,6 +10,7 @@ public static partial class Constants
 		public const string ClaudeGroup = "Claude";
 		public const string GptGroup = "GPT (ChatGPT plan)";
 		public const string LocalGroup = "Local";
+		public const string ApiGroup = "API";
 
 		/// <summary>Ids of the picker's non-selectable lines (never sent: they are not options).</summary>
 		public const string HeaderIdPrefix = "header:";
