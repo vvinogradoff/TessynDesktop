@@ -40,7 +40,7 @@ public sealed class ClaudeSessionEngineEventMappingTests : IDisposable
 
 	public void Dispose() => _h.Dispose();
 
-	private static readonly TurnSettings Settings = new("opus", "high", null, "Default", null, false, false, null, null);
+	private static readonly TurnSettings Settings = new("opus", "high", null, "Default", ModelRoute.Anthropic, false, false, null, null);
 
 	private static ClaudeStreamEvent SystemError(string text) =>
 		new() { Type = Constants.Turns.EventTypes.System, Subtype = "error", IsError = true, Content = text };

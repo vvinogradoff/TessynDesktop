@@ -46,20 +46,21 @@ public sealed class ClaudeProcessManager : IClaudeProcessManager
 		string? profileConfigDir = null,
 		string? effort = null,
 		string? mcpConfigPath = null,
-		string? ollamaBaseUrl = null,
+		ModelRoute? route = null,
 		bool disableTools = false,
 		bool chrome = false,
 		bool disallowNativeScheduling = false,
 		LocalToolSpec? localToolSpec = null,
 		bool strictMcpConfig = false,
+		string? nodeId = null,
 		CancellationToken cancellationToken = default)
 	{
 		var args = BuildArguments(sessionId, model, effort, mcpConfigPath, disableTools, chrome, disallowNativeScheduling,
 			localToolSpec, strictMcpConfig);
-		_log.Debug("Attempting to spawn claude. Path={ClaudePath} Args={Args} WorkDir={WorkDir} ConfigDir={ConfigDir} OllamaBaseUrl={OllamaBaseUrl}",
-			claudePath, args, workingDirectory, profileConfigDir, ollamaBaseUrl);
+		_log.Debug("Attempting to spawn claude. Path={ClaudePath} Args={Args} WorkDir={WorkDir} ConfigDir={ConfigDir} Route={Route}",
+			claudePath, args, workingDirectory, profileConfigDir, route?.Kind);
 
-		Process? process = _launcher.Start(claudePath, args, workingDirectory, profileConfigDir, ollamaBaseUrl);
+		Process? process = _launcher.Start(claudePath, args, workingDirectory, profileConfigDir, route, nodeId);
 
 		if (process == null)
 		{

@@ -64,8 +64,8 @@ internal sealed class TurnEngineHarness : IDisposable
 
 	public static TurnSettings Chosen(string? model = "opus", string? effort = "high", string? profileDir = @"C:\profiles\p1",
 		string? profileName = "Work", bool disableTools = false, bool chrome = false, ClaudeModelInfo? modelInfo = null,
-		string? ollamaUrl = null) =>
-		new(model, effort, profileDir, profileName, ollamaUrl, disableTools, chrome, modelInfo, null);
+		string? ollamaUrl = null, ModelRoute? route = null) =>
+		new(model, effort, profileDir, profileName, route ?? (ollamaUrl == null ? ModelRoute.Anthropic : ModelRoute.ForOllama(ollamaUrl)), disableTools, chrome, modelInfo, null);
 
 	public Task<TurnOutcome> Run(SessionNodeModel node, string message = "Hi", ITurnObserver? observer = null, TurnSettings? settings = null,
 		bool isNewBranch = false, CancellationToken ct = default, bool autoCompact = false) =>

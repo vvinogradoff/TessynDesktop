@@ -10,7 +10,7 @@ namespace TessynDesktop.Models.Turns;
 /// <param name="Effort">The <c>--effort</c> value; null = no flag.</param>
 /// <param name="ProfileConfigDir">The credential store of the profile the turn runs under; null = Default.</param>
 /// <param name="ProfileDisplayName">Stamped on the turn's USER entry so "last used profile" restores later.</param>
-/// <param name="OllamaBaseUrl">Set when the model is served by a local Ollama; routes the process there.</param>
+/// <param name="Route">Where the CLI sends its requests for the model (FR.34.10): Anthropic, local Ollama or an API model through the gateway.</param>
 /// <param name="DisableTools">True for a local model without tool support (<c>--tools ""</c>, no MCP config).</param>
 /// <param name="Chrome">The experimental <c>--chrome</c> toggle.</param>
 /// <param name="ModelInfo">The selected model's catalog entry (input of the Local Tool Profile, FR.12.21).</param>
@@ -22,7 +22,7 @@ public sealed record TurnSettings(
 	string? Effort,
 	string? ProfileConfigDir,
 	string? ProfileDisplayName,
-	string? OllamaBaseUrl,
+	ModelRoute Route,
 	bool DisableTools,
 	bool Chrome,
 	ClaudeModelInfo? ModelInfo,

@@ -366,6 +366,8 @@ public sealed class DaemonHost
 		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiKeyStore, TessynDesktop.Services.ApiModels.ApiKeyStore>();
 		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelRegistry, TessynDesktop.Services.ApiModels.ApiModelRegistry>();
 		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiGatewayTokenRegistry, TessynDesktop.Services.ApiModels.ApiGatewayTokenRegistry>();
+		// FR.34.10: the one route resolver (replaces the three Ollama-only copies).
+		services.AddSingleton<IModelRouteResolver, ModelRouteResolver>();
 		services.AddSingleton<IMcpOAuthService, McpOAuthService>();
 		services.AddSingleton<IMcpConfigMerger, McpConfigMerger>();
 

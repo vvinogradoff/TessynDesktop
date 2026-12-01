@@ -169,7 +169,7 @@ public sealed class ClaudeAssistService : IClaudeAssistService
 
 	/// <summary>
 	/// Returns ordered model candidates for assist calls.
-	/// Ollama models are excluded — assist calls always use Anthropic (FR.12.14).
+	/// Ollama and API models are excluded — assist calls always use Anthropic (FR.12.14, FR.34.24).
 	/// </summary>
 	public static List<string?> GetModelFallbackOrderFromId(
 		string? selectedModelId,
@@ -180,12 +180,12 @@ public sealed class ClaudeAssistService : IClaudeAssistService
 		// 1. Always try haiku first (preferred for speed/cost)
 		models.Add(Constants.ClaudeAssist.PreferredModel);
 
-		// 2. User's selected model, if non-empty and not an Ollama model
-		if (!string.IsNullOrEmpty(selectedModelId))
+		// 2. User's selected model, if non-empty and not an Ollama or API model
+		if (!string.IsNullOrEmpty(selectedModelId) && !TessynDesktop.Services.ApiModels.ApiModelIds.IsApiModelId(selectedModelId))
 		{
 			var info = availableModels?.FirstOrDefault(m => m.Id == selectedModelId);
-			// Skip Ollama models — assist calls route through Anthropic only
-			if (info == null || info.Provider != TessynDesktop.Models.ModelProvider.Ollama)
+			// Skip Ollama and API models — assist calls route through Anthropic only
+			if (info == null || info.Provider is not (TessynDesktop.Models.ModelProvider.Ollama or TessynDesktop.Models.ModelProvider.Api))
 			{
 				// Use alias for Anthropic models when available (resolves to latest)
 				var userModel = (info != null && !string.IsNullOrEmpty(info.Alias))

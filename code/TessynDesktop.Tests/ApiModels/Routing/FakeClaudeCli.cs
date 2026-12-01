@@ -1,0 +1,172 @@
+using System.Text.Json;
+using TessynDesktop.Services.ApiModels;
+
+namespace TessynDesktop.Tests.ApiModels.Routing;
+
+/// <summary>What one run of the fake <c>claude</c> saw.</summary>
+/// <param name="Args">The command line arguments.</param>
+/// <param name="Env">Every environment variable of the process.</param>
+/// <param name="Found">False when it was started with <c>--resume</c> and the conversation is not in its config folder.</param>
+/// <remarks>Created by Claude</remarks>
+internal sealed record FakeCliRecord(string Args, IReadOnlyDictionary<string, string> Env, bool Found)
+{
+	public string? EnvOrNull(string name) => Env.TryGetValue(name, out var value) ? value : null;
+}
+
+/// <summary>
+/// A stand-in for the <c>claude</c> executable (a .cmd around a PowerShell script, Windows only, as in the other process tests). It records
+/// its arguments and environment, keeps a conversation as <c>&lt;CLAUDE_CONFIG_DIR&gt;\&lt;id&gt;.jsonl</c> (default folder when the variable is unset)
+/// and answers with one result that claims a cost, so <c>--resume</c> across routes can be checked. In <c>persistent</c> mode it answers every
+/// line of stdin until it is killed (Streaming Session Mode).
+/// </summary>
+/// <remarks>Created by Claude</remarks>
+internal sealed class FakeClaudeCli : IDisposable
+{
+	private const string Script = """
+		$rec = @{ args = ($args -join ' '); env = @{} }
+		Get-ChildItem env: | ForEach-Object { $rec.env[$_.Name] = [string]$_.Value }
+		$id = $null
+		for ($i = 0; $i -lt $args.Count; $i++) { if ($args[$i] -eq '--resume') { $id = $args[$i + 1] } }
+		$cfg = $env:CLAUDE_CONFIG_DIR
+		if (-not $cfg) { $cfg = Join-Path $PSScriptRoot 'default-home' }
+		New-Item -ItemType Directory -Force $cfg | Out-Null
+		$found = $true
+		if ($id) { $found = Test-Path (Join-Path $cfg "$id.jsonl") }
+		$rec.found = $found
+		$n = @(Get-ChildItem $PSScriptRoot -Filter 'record-*.json').Count
+		$tmp = Join-Path $PSScriptRoot "tmp-$n.json"
+		($rec | ConvertTo-Json -Depth 4) | Set-Content -Encoding UTF8 $tmp
+		Move-Item $tmp (Join-Path $PSScriptRoot "record-$n.json")
+		function Answer {
+			if (-not $found) {
+				Write-Output ('{"type":"result","subtype":"error_during_execution","is_error":true,"errors":["No conversation found with session ID: ' + $id + '"]}')
+				return
+			}
+			$sid = if ($id) { $id } else { [guid]::NewGuid().ToString() }
+			Set-Content (Join-Path $cfg "$sid.jsonl") 'x'
+			Write-Output '{"type":"assistant","message":{"content":[{"type":"text","text":"ok"}]}}'
+			Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":11,"output_tokens":22},"total_cost_usd":0.11}')
+		}
+		if ($env:FAKE_CLAUDE_PERSISTENT -or ($args -contains 'stream-json' -and $args -contains '--input-format')) {
+			while ($null -ne ($line = [Console]::In.ReadLine())) { Answer }
+		} else {
+			[void][Console]::In.ReadLine()
+			Answer
+		}
+		""";
+
+	public string Dir { get; } = Path.Combine(Path.GetTempPath(), "fakeclaude-" + Guid.NewGuid().ToString("N"));
+
+	/// <summary>The path to hand to the process manager as the <c>claude</c> path.</summary>
+	public string ClaudePath => Path.Combine(Dir, "fake-claude.cmd");
+
+	public FakeClaudeCli()
+	{
+		Directory.CreateDirectory(Dir);
+		File.WriteAllText(Path.Combine(Dir, "fake.ps1"), Script);
+		File.WriteAllText(ClaudePath, "@powershell -NoProfile -ExecutionPolicy Bypass -File \"%~dp0fake.ps1\" %*\r\n");
+	}
+
+	/// <summary>The default (no <c>CLAUDE_CONFIG_DIR</c>) conversation folder.</summary>
+	public string DefaultHome => Path.Combine(Dir, "default-home");
+
+	public IReadOnlyList<FakeClaudeRun> Runs()
+	{
+		var runs = new List<FakeClaudeRun>();
+		foreach (var file in Directory.GetFiles(Dir, "record-*.json").OrderBy(f => int.Parse(Path.GetFileNameWithoutExtension(f)["record-".Length..])))
+			runs.Add(new FakeClaudeRun(Read(file)));
+		return runs;
+	}
+
+	public FakeCliRecord Single() => Assert.Single(Runs()).Record;
+
+	/// <summary>Waits until the fake has started <paramref name="count"/> times.</summary>
+	public async Task<IReadOnlyList<FakeClaudeRun>> WaitForRunsAsync(int count, int seconds = 30)
+	{
+		var until = DateTime.UtcNow.AddSeconds(seconds);
+		while (DateTime.UtcNow < until)
+		{
+			var runs = Runs();
+			if (runs.Count >= count)
+				return runs;
+			await Task.Delay(100);
+		}
+		throw new TimeoutException($"The fake claude did not start {count} time(s).");
+	}
+
+	/// <summary>Everything the fake recorded as one text, for scans.</summary>
+	public string AllRecordsText() => string.Concat(Directory.GetFiles(Dir, "record-*.json").Select(File.ReadAllText));
+
+	private static FakeCliRecord Read(string file)
+	{
+		using var doc = JsonDocument.Parse(File.ReadAllText(file));
+		var root = doc.RootElement;
+		var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		foreach (var property in root.GetProperty("env").EnumerateObject())
+			env[property.Name] = property.Value.GetString() ?? "";
+		return new FakeCliRecord(root.GetProperty("args").GetString() ?? "", env, root.GetProperty("found").GetBoolean());
+	}
+
+	public void Dispose()
+	{
+		try { Directory.Delete(Dir, recursive: true); }
+		catch (IOException) { }
+		catch (UnauthorizedAccessException) { }
+	}
+}
+
+/// <summary>One recorded start of the fake <c>claude</c>.</summary>
+internal sealed record FakeClaudeRun(FakeCliRecord Record);
+
+/// <summary>A token registry that remembers every mint (and passes everything on).</summary>
+/// <remarks>Created by Claude</remarks>
+internal sealed class RecordingTokenRegistry : IApiGatewayTokenRegistry
+{
+	private readonly ApiGatewayTokenRegistry _inner = new();
+
+	public List<(string NodeId, string ModelId, string Token)> Minted { get; } = [];
+
+	public string Mint(string nodeId, string modelId)
+	{
+		var token = _inner.Mint(nodeId, modelId);
+		lock (Minted)
+			Minted.Add((nodeId, modelId, token));
+		return token;
+	}
+
+	public void Revoke(string token) => _inner.Revoke(token);
+
+	public ApiGatewayGrant? Validate(string? token) => _inner.Validate(token);
+
+	/// <summary>Waits for a token to be revoked (the process's exit event arrives a moment after its output ends).</summary>
+	public async Task<bool> WaitRevokedAsync(string token, int seconds = 10)
+	{
+		var until = DateTime.UtcNow.AddSeconds(seconds);
+		while (DateTime.UtcNow < until)
+		{
+			if (_inner.Validate(token) == null)
+				return true;
+			await Task.Delay(50);
+		}
+		return false;
+	}
+}
+
+/// <summary>A key store that fails the test when a key value is read: the launch path must only ask whether a key exists.</summary>
+/// <remarks>Created by Claude</remarks>
+internal sealed class ReadTrapKeyStore(IApiKeyStore inner) : IApiKeyStore
+{
+	public int Loads { get; private set; }
+
+	public IReadOnlyList<string> ListNames() => inner.ListNames();
+	public bool Exists(string name) => inner.Exists(name);
+
+	public string? Load(string name)
+	{
+		Loads++;
+		return inner.Load(name);
+	}
+
+	public void Save(string name, string value) => inner.Save(name, value);
+	public bool Delete(string name) => inner.Delete(name);
+}

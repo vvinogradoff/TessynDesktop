@@ -87,7 +87,7 @@ internal sealed class CodexEngineFixture : IAsyncDisposable
 	}
 
 	public static TurnSettings Chosen(string? model = "gpt-6.2-sol", string? effort = "low") =>
-		new(model, effort, null, null, null, false, false, null, null);
+		new(model, effort, null, null, ModelRoute.Anthropic, false, false, null, null);
 
 	/// <summary>Runs one turn the way a pipeline does: the preparation first, then the turn.</summary>
 	public async Task<RecordingEngineSink> RunAsync(SessionNodeModel node, string prompt = "Hi", TurnSettings? settings = null, string? augmented = null,

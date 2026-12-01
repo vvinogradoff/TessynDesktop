@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using Serilog;
+using TessynDesktop.Models;
+using TessynDesktop.Services.ApiModels;
 
 namespace TessynDesktop.Services;
 
@@ -35,9 +37,20 @@ public sealed class ClaudeProcessLauncher
 	private const string DefaultProfileLockKey = "(default-profile)";
 	private readonly ConcurrentDictionary<string, object> _spawnLocks = new(StringComparer.OrdinalIgnoreCase);
 
-	public ClaudeProcessLauncher(IAppSettingsService appSettings)
+	private readonly IApiGatewayTokenRegistry? _tokens;
+	private readonly Lazy<IAgentMcpServer>? _listener;
+
+	/// <param name="appSettings">The proxy setting.</param>
+	/// <param name="tokens">Mints the gateway token of an API turn (FR.34.14). Without it an API route cannot start.</param>
+	/// <param name="listener">The loopback listener whose live port the API route's base URL names (read lazily: it depends on the turn service).</param>
+	public ClaudeProcessLauncher(
+		IAppSettingsService appSettings,
+		IApiGatewayTokenRegistry? tokens = null,
+		Lazy<IAgentMcpServer>? listener = null)
 	{
 		_appSettings = appSettings;
+		_tokens      = tokens;
+		_listener    = listener;
 	}
 
 	/// <summary>
@@ -58,33 +71,42 @@ public sealed class ClaudeProcessLauncher
 		string arguments,
 		string workingDirectory,
 		string? profileConfigDir = null,
-		string? ollamaBaseUrl = null)
+		ModelRoute? route = null,
+		string? nodeId = null)
 	{
+		route ??= ModelRoute.Anthropic;
 		var spawnLock = _spawnLocks.GetOrAdd(
 			string.IsNullOrEmpty(profileConfigDir) ? DefaultProfileLockKey : profileConfigDir,
 			_ => new object());
 
 		lock (spawnLock)
 		{
-			var process = TryStartProcess(claudePath, arguments, workingDirectory, profileConfigDir, ollamaBaseUrl);
+			var process = TryStartProcess(claudePath, arguments, workingDirectory, profileConfigDir, route, nodeId);
 
 			if (process == null && OperatingSystem.IsWindows())
 			{
 				var cmdArgs = $"/c \"{claudePath}\" {arguments}";
 				_log.Debug("Direct spawn failed — retrying via cmd.exe /c. Args={CmdArgs}", cmdArgs);
-				process = TryStartProcess("cmd.exe", cmdArgs, workingDirectory, profileConfigDir, ollamaBaseUrl);
+				process = TryStartProcess("cmd.exe", cmdArgs, workingDirectory, profileConfigDir, route, nodeId);
 			}
 
 			return process;
 		}
 	}
 
+	private void Revoke(string? gatewayToken)
+	{
+		if (gatewayToken != null)
+			_tokens?.Revoke(gatewayToken);
+	}
+
 	private Process? TryStartProcess(
 		string fileName,
 		string arguments,
 		string workingDirectory,
-		string? profileConfigDir = null,
-		string? ollamaBaseUrl = null)
+		string? profileConfigDir,
+		ModelRoute route,
+		string? nodeId)
 	{
 		var psi = new ProcessStartInfo(fileName, arguments)
 		{
@@ -99,51 +121,52 @@ public sealed class ClaudeProcessLauncher
 			StandardErrorEncoding  = Utf8NoBom,
 		};
 
-		// Remove CLAUDECODE so claude doesn't refuse to run inside another claude session.
-		psi.Environment.Remove("CLAUDECODE");
-
-		if (!string.IsNullOrEmpty(ollamaBaseUrl))
+		// Route-specific environment (FR.34.11, FR.34.12, FR.12.14); a provider key is never part of it.
+		var httpsProxy = route.IsApi || route.Kind == ModelRouteKind.Anthropic ? _appSettings.Settings.HttpsProxy : null;
+		string? gatewayToken = null;
+		var gatewayPort = 0;
+		if (route.IsApi)
 		{
-			// Local model routing (FR.12.14): redirect Claude SDK to the Ollama endpoint.
-			// Profile auth and proxy are not used — billing is local hardware.
-			// ANTHROPIC_BASE_URL must be the bare host without /v1 — the Anthropic SDK
-			// appends /v1/messages internally, so including /v1 creates a double path.
-			// ANTHROPIC_API_KEY must be non-empty; the SDK rejects an empty string before
-			// sending the request, so we use the "ollama" placeholder for both.
-			psi.Environment["ANTHROPIC_BASE_URL"]   = ollamaBaseUrl.TrimEnd('/');
-			psi.Environment["ANTHROPIC_AUTH_TOKEN"] = Constants.Ollama.AuthToken;
-			psi.Environment["ANTHROPIC_API_KEY"]    = Constants.Ollama.AuthToken;
+			// The port is read now: the listener may have restarted on another one since the route was resolved. The token is minted
+			// right before the process starts and revoked when it exits (or when it does not start at all).
+			gatewayPort = _listener?.Value.Port ?? 0;
+			if (gatewayPort <= 0 || _tokens == null || string.IsNullOrEmpty(nodeId))
+				throw new InvalidOperationException(Constants.ApiModels.ListenerDownMessage);
+			gatewayToken = _tokens.Mint(nodeId, route.Api!.Id);
 		}
-		else
-		{
-			// Anthropic routing: set profile isolation and optional proxy.
-			if (!string.IsNullOrEmpty(profileConfigDir))
-				psi.Environment["CLAUDE_CONFIG_DIR"] = profileConfigDir;
 
-				// FR.12.20: offload the CLI's internal background/small-task calls onto Haiku so
-				// they don't compete with the session's primary (possibly Opus/Sonnet) model. Not
-				// set for Ollama routing above — that would force a second, distinct local model to
-				// stay resident in memory alongside the primary one for no benefit.
-				psi.Environment["ANTHROPIC_SMALL_FAST_MODEL"] = Constants.ClaudeAssist.PreferredModelId;
-
-			var httpsProxy = _appSettings.Settings.HttpsProxy;
-			if (!string.IsNullOrWhiteSpace(httpsProxy))
-			{
-				psi.Environment["HTTPS_PROXY"] = httpsProxy;
-				psi.Environment["HTTP_PROXY"]  = httpsProxy;
-				psi.Environment["NODE_TLS_REJECT_UNAUTHORIZED"] = "0";
-				_log.Information("HTTPS proxy configured: {Proxy}", httpsProxy);
-			}
-		}
+		ClaudeProcessEnvironment.Apply(psi.Environment, route, profileConfigDir, httpsProxy, gatewayPort, gatewayToken);
+		if (!string.IsNullOrWhiteSpace(httpsProxy) && route.Kind != ModelRouteKind.Ollama)
+			_log.Information("HTTPS proxy configured: {Proxy}", httpsProxy);
 
 		try
 		{
-			return Process.Start(psi);
+			var process = Process.Start(psi);
+			if (process == null)
+			{
+				Revoke(gatewayToken);
+				return null;
+			}
+
+			if (gatewayToken != null)
+			{
+				// The token dies with the process. Subscribing after a very fast exit still raises the event.
+				process.EnableRaisingEvents = true;
+				process.Exited += (_, _) => Revoke(gatewayToken);
+			}
+
+			return process;
 		}
 		catch (Win32Exception ex)
 		{
 			_log.Warning("Win32Exception starting {FileName}: {Message}", fileName, ex.Message);
+			Revoke(gatewayToken);
 			return null;
+		}
+		catch
+		{
+			Revoke(gatewayToken);
+			throw;
 		}
 	}
 }
