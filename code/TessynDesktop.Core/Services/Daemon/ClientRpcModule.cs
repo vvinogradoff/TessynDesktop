@@ -44,6 +44,7 @@ public sealed class ClientRpcModule : IRemoteRpcModule
 	private readonly bool            _hasTelegramSettings;
 	private readonly bool            _hasRelaySettings;
 	private readonly bool            _hasModelsAdmin;
+	private readonly bool            _hasApiModels;
 	private readonly bool            _hasElevatedRuns;
 	private readonly string          _daemonVersion;
 	private readonly bool            _elevated;
@@ -63,8 +64,9 @@ public sealed class ClientRpcModule : IRemoteRpcModule
 		IAttentionOverviewService? attentionOverview = null, IDaemonHealthService? health = null,
 		IMcpRegistryService? mcpRegistry = null, ITelegramTokenStore? telegramTokens = null, IRelayConfigStore? relayConfig = null, IClaudeModelService? models = null,
 		bool? elevated = null, ISessionEngineAvailability? engines = null, TessynDesktop.Codex.ICodexProfileService? codexProfiles = null,
-		CodexSettingsService? codexSettings = null, IElevatedRunService? elevatedRuns = null)
+		CodexSettingsService? codexSettings = null, IElevatedRunService? elevatedRuns = null, TessynDesktop.Services.ApiModels.IApiModelRegistry? apiModels = null)
 	{
+		_hasApiModels     = apiModels != null; // FR.34.5: the apiModels.admin capability, loopback hello only
 		_codexSettings    = codexSettings;     // FR.33.17: the read-only Codex status of client.hello, for every client
 		_engines          = engines;           // FR.33 (tdcp-spec 10.A14): the engines whose CLI was found, on both transports
 		_hasCodexProfiles = codexProfiles != null;
@@ -336,6 +338,8 @@ public sealed class ClientRpcModule : IRemoteRpcModule
 			capabilities.Add(RemoteProtocol.RelayApi.Capability);
 		if (_hasModelsAdmin)
 			capabilities.Add(RemoteProtocol.ModelsApi.Capability);
+		if (_hasApiModels)
+			capabilities.Add(RemoteProtocol.ApiModelsApi.Capability);
 
 		// Elevated runs requested by an agent (tdcp-spec 10.A13): the methods are loopback only, so only the loopback hello announces them.
 		if (_hasElevatedRuns)

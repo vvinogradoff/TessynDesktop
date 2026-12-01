@@ -136,6 +136,7 @@ public sealed class SettingsViewTests
 				new ColoursSettingsView { DataContext = settings.Colours },
 				new ScreensaverSettingsView { DataContext = settings.Screensaver },
 				new KeyboardSettingsView { DataContext = settings.Keyboard },
+				new ApiModelsSettingsView { DataContext = settings.ApiModels },   // appended: the checks below index the tabs above by position
 			};
 			foreach (var tab in tabs)
 				Layout(tab);
@@ -157,7 +158,7 @@ public sealed class SettingsViewTests
 
 			var tabs = FindAll<TabControl>(ContentOf(window)).Single();
 			Assert.Equal(
-				["General", "Notifications", "Telegram", "Web access", "MCP servers", "Models and profiles", "Appearance", "Colours", "Previews", "Screensaver", "Startup", "Keyboard shortcuts"],
+				["General", "Notifications", "Telegram", "Web access", "MCP servers", "Models and profiles", "API Models", "Appearance", "Colours", "Previews", "Screensaver", "Startup", "Keyboard shortcuts"],
 				tabs.Items.OfType<TabItem>().Select(t => (string)t.Header));
 
 			// Every tab, one after the other: a tab's content is only built when it is selected.
@@ -212,16 +213,28 @@ public sealed class SettingsViewTests
 	public async Task Secrets_NeverReachAnyTextBoxOrPasswordBox()
 	{
 		var client = RichClient();
+		const string storedKeyValue = "sk-test-stored-9f8e7d6c5b4a"; // TC.AM.17: a stored API key value is nowhere in the UI
+		client.StoreApiKey("or-key", storedKeyValue);
+		client.ApiModels = [new ApiModelDto("api:flash", "Flash", "https://openrouter.ai/api/v1", "deepseek/flash", "or-key", ApiModelTypeDto.OpenAI, false, 1, null, null, false, true, false, true)];
 		var settings = await LoadedSettingsAsync(client);
 
 		WithoutBindingErrors(() =>
 		{
-			var views = new FrameworkElement[] { new TelegramSettingsView { DataContext = settings.Telegram }, new WebAccessSettingsView { DataContext = settings.WebAccess } };
+			var views = new FrameworkElement[]
+			{
+				new TelegramSettingsView { DataContext = settings.Telegram }, new WebAccessSettingsView { DataContext = settings.WebAccess },
+				new ApiModelsSettingsView { DataContext = settings.ApiModels },
+			};
 			foreach (var view in views)
 			{
 				Layout(view);
 				Assert.All(FindAll<PasswordBox>(view), box => Assert.Equal(string.Empty, box.Password));
 			}
+
+			var apiTab = views[2];
+			Assert.All(FindAll<TextBox>(apiTab), box => Assert.DoesNotContain(storedKeyValue, box.Text));
+			Assert.Empty(FindAll<PasswordBox>(apiTab));   // a key value is typed in the key dialog only
+			Assert.Equal(["or-key", Constants.ApiModelsSettings.CreateNewKeyLabel], settings.ApiModels.KeyOptions);
 
 			var oauth = new McpServerEditorViewModel(client, client.McpServers[0], NullLogger.Instance);
 			var keyed = new McpServerEditorViewModel(client, client.McpServers[1], NullLogger.Instance);

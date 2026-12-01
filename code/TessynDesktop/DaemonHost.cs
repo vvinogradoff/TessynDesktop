@@ -443,6 +443,7 @@ public sealed class DaemonHost
 		// model refresh methods; every module is loopback only.
 		services.AddSingleton<IMcpRegistryService, McpRegistryService>();
 		services.AddTransient<IRemoteRpcModule, McpRegistryRpcModule>();
+		services.AddTransient<IRemoteRpcModule, ApiModelsRpcModule>();   // FR.34.5: apiKeys.* and apiModels.* (loopback only)
 		services.AddTransient<IRemoteRpcModule, TelegramSettingsRpcModule>();
 		services.AddTransient<IRemoteRpcModule, RelaySettingsRpcModule>();
 		services.AddSingleton(sp => new Lazy<IRelayConnectorService>(sp.GetRequiredService<IRelayConnectorService>)); // the connector needs the dispatcher, which needs this module

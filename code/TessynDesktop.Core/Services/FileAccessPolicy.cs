@@ -59,6 +59,7 @@ public static class FileAccessPolicy
 	private static readonly HashSet<string> DeniedDataRootFiles = new(StringComparer.OrdinalIgnoreCase)
 	{
 		"appsettings.json", "daemon.json",
+		Constants.ApiModels.KeyFileName, // FR.34.26: the API key store (also closed by the .dat rule)
 	};
 
 	private static readonly HashSet<string> DeniedDataRootDirectories = new(StringComparer.OrdinalIgnoreCase)
