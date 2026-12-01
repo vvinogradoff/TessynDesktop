@@ -1,0 +1,30 @@
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"The","reasoning_details":[{"type":"reasoning.text","text":"The","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" user asks for weather in","reasoning_details":[{"type":"reasoning.text","text":" user asks for weather in","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" Paris. I should call","reasoning_details":[{"type":"reasoning.text","text":" Paris. I should call","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" the tool. They","reasoning_details":[{"type":"reasoning.text","text":" the tool. They","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" said \"think","reasoning_details":[{"type":"reasoning.text","text":" said \"think","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" carefully first\" — but there","reasoning_details":[{"type":"reasoning.text","text":" carefully first\" — but there","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"'s nothing","reasoning_details":[{"type":"reasoning.text","text":"'s nothing","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" ambiguous. Just call","reasoning_details":[{"type":"reasoning.text","text":" ambiguous. Just call","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" get_weather for","reasoning_details":[{"type":"reasoning.text","text":" get_weather for","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" Paris.","reasoning_details":[{"type":"reasoning.text","text":" Paris.","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"id":"call_0_c421ba61dc44b72f","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"{\"city\":\"Paris\"}"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}]}
+
+data: {"id":"gen-1796112435-ih82YZ66YhvXtSXUOaWb","object":"chat.completion.chunk","created":1796112435,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"River","service_tier":null,"choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}],"usage":{"prompt_tokens":320,"completion_tokens":76,"total_tokens":396,"cost":0.00007488,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.00007488,"upstream_inference_prompt_cost":0.0000384,"upstream_inference_completions_cost":0.00003648},"completion_tokens_details":{"reasoning_tokens":36,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+

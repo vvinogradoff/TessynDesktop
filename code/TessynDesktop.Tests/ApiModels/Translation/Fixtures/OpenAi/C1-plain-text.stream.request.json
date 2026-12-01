@@ -1,0 +1,15 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a concise assistant. Use tools when they help."
+    },
+    {
+      "role": "user",
+      "content": "Say hello in exactly three words."
+    }
+  ],
+  "max_tokens": 3000,
+  "stream": true
+}

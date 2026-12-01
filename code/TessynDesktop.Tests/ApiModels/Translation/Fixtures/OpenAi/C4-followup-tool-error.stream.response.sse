@@ -1,0 +1,20 @@
+data: {"id":"gen-1796112426-2FtakmPaoOXTIM3VeSn4","object":"chat.completion.chunk","created":1796112426,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"OpenInference","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"The tool failed. I should report honestly. Maybe retry once? Could ret","reasoning_details":[{"type":"reasoning.text","text":"The tool failed. I should report honestly. Maybe retry once? Could ret","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112426-2FtakmPaoOXTIM3VeSn4","object":"chat.completion.chunk","created":1796112426,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"OpenInference","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"ry.","reasoning_details":[{"type":"reasoning.text","text":"ry.","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112426-2FtakmPaoOXTIM3VeSn4","object":"chat.completion.chunk","created":1796112426,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"OpenInference","choices":[{"index":0,"delta":{"content":"The weather service is currently unavailable — I got a","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112426-2FtakmPaoOXTIM3VeSn4","object":"chat.completion.chunk","created":1796112426,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"OpenInference","choices":[{"index":0,"delta":{"content":" 503 error when trying to fetch Paris's weather. Let me try","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112426-2FtakmPaoOXTIM3VeSn4","object":"chat.completion.chunk","created":1796112426,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"OpenInference","choices":[{"index":0,"delta":{"content":"once more.","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112426-2FtakmPaoOXTIM3VeSn4","object":"chat.completion.chunk","created":1796112426,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"OpenInference","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"id":"chatcmpl-tool-9cec525f455d6431","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112426-2FtakmPaoOXTIM3VeSn4","object":"chat.completion.chunk","created":1796112426,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"OpenInference","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"{\"city\": \"Paris\"}"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112426-2FtakmPaoOXTIM3VeSn4","object":"chat.completion.chunk","created":1796112426,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"OpenInference","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}]}
+
+data: {"id":"gen-1796112426-2FtakmPaoOXTIM3VeSn4","object":"chat.completion.chunk","created":1796112426,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"OpenInference","service_tier":null,"choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}],"usage":{"prompt_tokens":382,"completion_tokens":84,"total_tokens":466,"cost":0.000068736,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.000068736,"upstream_inference_prompt_cost":0.000018336,"upstream_inference_completions_cost":0.0000504},"completion_tokens_details":{"reasoning_tokens":19,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+

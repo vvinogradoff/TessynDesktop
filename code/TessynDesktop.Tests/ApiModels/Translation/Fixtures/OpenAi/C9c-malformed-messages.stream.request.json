@@ -1,0 +1,6 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "messages": "not-a-list",
+  "max_tokens": 50,
+  "stream": true
+}
