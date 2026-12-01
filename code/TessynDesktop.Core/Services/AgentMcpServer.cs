@@ -94,8 +94,10 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		ISessionModelCatalog? sessionModels = null,
 		TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null,
 		IModelTierResolver? tiers = null,
-		IElevatedRunService? elevatedRuns = null)
+		IElevatedRunService? elevatedRuns = null,
+		TessynDesktop.Services.ApiModels.IApiModelRegistry? apiModels = null)
 	{
+		_apiModels     = apiModels;
 		_sessionModels = sessionModels;
 		_codexProfiles = codexProfiles;
 		_tiers         = tiers;
@@ -437,10 +439,10 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				"Find sessions. With no arguments: your project's top-level sessions plus you and your own workers (nested under you), newest first, 30 rows per page. Each row: <id> <name> <age> [flags]; flags: running, fav, no-resume (next turn starts a fresh Claude session seeded from the transcript), N workers, worker of <id>, [other directory], (you); every row also states the profile it runs on as profile=<name> (and switching-to=<name> while a profile switch waits for a running turn). Narrow with query/running/activeWithinHours, filter by tags=[...] (see search_tags), widen with scope=all, see a session's workers with scope=children|subtree nodeId=<id>, page with offset. Short ids work wherever a session id is taken.",
 				ListSessionsSchema()),
 			BuildToolDef("spawn_session",
-				"Create a new persistent session node and optionally run the first turn. Model is tier-enforced (FR.16)." + Constants.Codex.Texts.GptToolDescription,
+				"Create a new persistent session node and optionally run the first turn. Model is tier-enforced (FR.16)." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription,
 				SpawnSessionSchema()),
 			BuildToolDef(Constants.CreateSession.ToolName,
-				Constants.CreateSession.ToolDescription + Constants.Codex.Texts.GptToolDescription,
+				Constants.CreateSession.ToolDescription + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription,
 				CreateSessionSchema()),
 			BuildToolDef("send_to_session",
 				"Resume an existing session and run a turn on the profile it is pinned to (the result states it as [profile=<name>]). A target whose pinned profile is removed or logged out returns an error naming the profile; migrate=true (only for your own descendants) first moves it to your profile. Use mode=async to not block. Supports an optional markdown outputFormat hint.",
@@ -452,13 +454,13 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				"Cancel the currently running turn for a session.",
 				StopSessionSchema()),
 			BuildToolDef("set_session_model",
-				"Change the model for an existing session. Tier-enforced (FR.16.2). Takes effect on next turn." + Constants.Codex.Texts.GptToolDescription,
+				"Change the model for an existing session. Tier-enforced (FR.16.2). Takes effect on next turn." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription,
 				SetSessionModelSchema()),
 			BuildToolDef("orchestrate_parallel",
-				"Barrier fan-out: spawns one session per task, runs all concurrently, returns all results as one markdown document when done (FR.15.8)." + Constants.Codex.Texts.GptToolDescription,
+				"Barrier fan-out: spawns one session per task, runs all concurrently, returns all results as one markdown document when done (FR.15.8)." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription,
 				OrchestrateParallelSchema()),
 			BuildToolDef("orchestrate_pipeline",
-				"Item pipeline: one session per item through sequential stages, all items run concurrently, returns all results as one markdown document (FR.15.8)." + Constants.Codex.Texts.GptToolDescription,
+				"Item pipeline: one session per item through sequential stages, all items run concurrently, returns all results as one markdown document (FR.15.8)." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription,
 				OrchestratePipelineSchema()),
 			BuildToolDef("workflow_phase",
 				"Write a [Phase: title] progress marker to the supervisor session file (FR.15.9).",

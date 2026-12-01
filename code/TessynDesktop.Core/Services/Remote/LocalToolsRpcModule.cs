@@ -22,7 +22,7 @@ public sealed class LocalToolsRpcModule : IRemoteRpcModule
 	}
 
 	private object? Get(JsonNode? @params) =>
-		_localTools.Get(TdcpParams.RequireString(@params, "directoryId"));
+		_localTools.Get(TdcpParams.RequireString(@params, "directoryId"), TdcpParams.OptionalString(@params, RemoteProtocol.LocalTools.KindParam));
 
 	private object? Set(JsonNode? @params) =>
 		_localTools.Set(
@@ -30,5 +30,6 @@ public sealed class LocalToolsRpcModule : IRemoteRpcModule
 			TdcpParams.RequireBool(@params, "enabled"),
 			TdcpListParams.RequireStrings(@params, "nativeTools"),
 			TdcpParams.RequireBool(@params, "includeCmxMcp"),
-			TdcpListParams.RequireStrings(@params, "includedMcpServerIds"));
+			TdcpListParams.RequireStrings(@params, "includedMcpServerIds"),
+			TdcpParams.OptionalString(@params, RemoteProtocol.LocalTools.KindParam));
 }

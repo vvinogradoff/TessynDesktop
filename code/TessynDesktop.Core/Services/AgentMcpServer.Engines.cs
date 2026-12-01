@@ -19,6 +19,7 @@ public sealed partial class AgentMcpServer
 	/// <summary>FR.33.15: a stale GPT id fails loudly instead of running on Claude. Other ids keep today's behaviour.</summary>
 	private void ValidateGptModel(string? model)
 	{
+		ValidateApiModel(model);   // FR.34.22: every tool that validates a model also refuses an unknown or keyless api: id (AgentMcpServer.ApiModels.cs)
 		if (_sessionModels is null || string.IsNullOrWhiteSpace(model))
 			return;
 

@@ -68,6 +68,21 @@ public sealed partial class FakeTessynClient
 	public Task<LocalToolsDto> LocalToolsGetAsync(string directoryId, CancellationToken cancellationToken = default) =>
 		Record($"localTools.get:{directoryId}", () => LocalToolsGetHandler?.Invoke(directoryId) ?? new LocalToolsDto(true, [], false, [], [], []));
 
+	/// <summary>The kind-aware get (FR.34.21): handler per kind; falls back to <see cref="LocalToolsGetHandler"/>.</summary>
+	public Func<string, string, LocalToolsDto>? LocalToolsGetByKindHandler { get; set; }
+
+	/// <summary>The kind-aware set (FR.34.21): directory, kind, enabled, native tools, cmx, servers.</summary>
+	public Func<string, string, bool, IReadOnlyList<string>, bool, IReadOnlyList<string>, LocalToolsDto>? LocalToolsSetByKindHandler { get; set; }
+
+	public Task<LocalToolsDto> LocalToolsGetAsync(string directoryId, string kind, CancellationToken cancellationToken = default) =>
+		Record($"localTools.get:{directoryId}:{kind}", () =>
+			LocalToolsGetByKindHandler?.Invoke(directoryId, kind) ?? LocalToolsGetHandler?.Invoke(directoryId) ?? new LocalToolsDto(true, [], false, [], [], []));
+
+	public Task<LocalToolsDto> LocalToolsSetAsync(string directoryId, string kind, bool enabled, IReadOnlyList<string> nativeTools, bool includeCmxMcp, IReadOnlyList<string> includedMcpServerIds, CancellationToken cancellationToken = default) =>
+		Record($"localTools.set:{directoryId}:{kind}", () =>
+			LocalToolsSetByKindHandler?.Invoke(directoryId, kind, enabled, nativeTools, includeCmxMcp, includedMcpServerIds)
+			?? new LocalToolsDto(enabled, nativeTools, includeCmxMcp, includedMcpServerIds, [], []));
+
 	public Func<bool, Task<LocalToolsDto>>? LocalToolsSetAsyncHandler { get; set; }
 
 	public Task<LocalToolsDto> LocalToolsSetAsync(string directoryId, bool enabled, IReadOnlyList<string> nativeTools, bool includeCmxMcp, IReadOnlyList<string> includedMcpServerIds, CancellationToken cancellationToken = default)
