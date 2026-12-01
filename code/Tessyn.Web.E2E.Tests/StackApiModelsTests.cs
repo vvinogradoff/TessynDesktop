@@ -79,17 +79,25 @@ public sealed class StackApiModelsTests
 	}
 
 	[Fact]
-	public async Task TC_AM_76_a_per_turn_api_model_that_was_deleted_is_refused_at_the_rpc_and_never_reaches_the_cli()
+	public async Task TC_AM_76_a_per_turn_api_model_that_was_deleted_is_refused_with_the_FR_34_22_text_and_never_reaches_the_cli()
 	{
 		await using var stack = await WebStack.StartAsync();
 		DefineApiModel(stack);
-		Assert.True(stack.Daemon.Get<IApiModelRegistry>().Delete(ApiId));
+		var registry = stack.Daemon.Get<IApiModelRegistry>();
+		registry.Save(new ApiModelDefinition
+		{
+			DisplayName = "Other Model", EndpointUrl = "https://upstream-a.test/anthropic", ModelName = "other/model",
+			ApiKeyName = "or-test", Type = ApiModelType.Anthropic, Tier = 1,
+		});
+		Assert.True(registry.Delete(ApiId));
 		var browser = await stack.LoginAsync();
 
-		// The web's per-turn pick is validated against the catalog first (TurnOptionsResolver): the deleted model is no longer in it.
+		// The web's per-turn pick is validated against the catalog first (TurnOptionsResolver, FR.34.25): the deleted model is no longer in it.
 		var response = await stack.RpcRawAsync(browser, "session.send", P($$"""{"nodeId":"{{stack.Seed.BetaId}}","text":"Hello via API","modelId":"{{ApiId}}","effort":"high"}"""));
 
 		Assert.Equal(-32602, WebStack.ErrorCode(response));
+		var expected = string.Format(TessynDesktop.Constants.ApiModels.UnknownModelMessageFormat, ApiId, "api:other-model (Other Model)");
+		Assert.Equal(expected, response["error"]!["message"]!.GetValue<string>());
 		Assert.Empty(stack.Daemon.Process.Snapshot());
 	}
 

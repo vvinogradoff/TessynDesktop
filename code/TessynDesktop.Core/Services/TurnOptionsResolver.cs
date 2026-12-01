@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using TessynDesktop.Models;
+using TessynDesktop.Services.ApiModels;
 
 namespace TessynDesktop.Services;
 
@@ -15,12 +16,15 @@ public sealed class TurnOptionsResolver : ITurnOptionsResolver
 	private readonly IProfileLabelService _labels;
 	private readonly ISessionModelCatalog? _catalog;
 	private readonly TessynDesktop.Codex.ICodexProfileResolver? _codexProfiles;
+	private readonly IApiModelRegistry? _apiModels;
 
 	/// <param name="catalog">FR.33.2, FR.33.3: GPT models and their efforts are accepted as picks.</param>
 	/// <param name="codexProfiles">FR.33.5: ChatGPT profiles are accepted as picks.</param>
+	/// <param name="apiModels">FR.34.25: an unknown <c>api:</c> pick is refused with the FR.34.22 text.</param>
 	public TurnOptionsResolver(IClaudeModelService models, IAppSettingsService appSettings, IProfileLabelService labels,
-		ISessionModelCatalog? catalog = null, TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null)
+		ISessionModelCatalog? catalog = null, TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null, IApiModelRegistry? apiModels = null)
 	{
+		_apiModels     = apiModels;
 		_catalog       = catalog;
 		_codexProfiles = codexProfiles;
 		_models      = models;
@@ -59,7 +63,12 @@ public sealed class TurnOptionsResolver : ITurnOptionsResolver
 			return;
 
 		if (_models.GetCachedModels().All(m => m.Id != modelId))
+		{
+			if (_apiModels != null && ApiModelIds.IsApiModelId(modelId))
+				throw new TdcpInvalidParamsException(ApiModelMessages.UnknownModel(modelId, _apiModels));
+
 			throw new TdcpInvalidParamsException($"Unknown model '{modelId}'");
+		}
 	}
 
 	private async Task<string> ResolveProfileNameAsync(string profileId)

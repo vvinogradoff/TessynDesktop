@@ -23,25 +23,9 @@ public sealed partial class AgentMcpServer
 
 		var definition = _apiModels.Find(model);
 		if (definition is null)
-			throw new McpToolException(UnknownApiModelMessage(model!, _apiModels));
+			throw new McpToolException(ApiModelMessages.UnknownModel(model!, _apiModels));
 
 		if (!_apiModels.HasKey(definition))
 			throw new McpToolException(string.Format(Constants.ApiModels.MissingKeyAtCallMessageFormat, definition.DisplayName, definition.ApiKeyName));
-	}
-
-	/// <summary>The error of an unknown API model: the id and the API models (<c>api:&lt;slug&gt; (Display name)</c>, the first 12, then <c>(+N more)</c>).</summary>
-	private static string UnknownApiModelMessage(string model, IApiModelRegistry registry)
-	{
-		var all = registry.GetAll();
-		if (all.Count == 0)
-			return string.Format(Constants.ApiModels.UnknownModelNoneDefinedMessageFormat, model);
-
-		var shown = all.Take(Constants.ApiModels.MaxListedModels)
-			.Select(m => string.Format(Constants.ApiModels.UnknownModelListEntryFormat, m.Id, m.DisplayName));
-		var list = string.Join(Constants.ApiModels.UnknownModelListSeparator, shown);
-		if (all.Count > Constants.ApiModels.MaxListedModels)
-			list += " " + string.Format(Constants.ApiModels.UnknownModelMoreFormat, all.Count - Constants.ApiModels.MaxListedModels);
-
-		return string.Format(Constants.ApiModels.UnknownModelMessageFormat, model, list);
 	}
 }
