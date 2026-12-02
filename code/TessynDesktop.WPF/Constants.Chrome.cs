@@ -55,6 +55,7 @@ public static partial class Constants
 		public const string CloseAutomationName = "Close";
 		public const string BuildOutputWarning = "Running from the project build output: it will not be updated on restart";
 		public const string BuildNumberFormat = "yyyyMM.dd.HHmm";
+		public const string ReleasePrefix = "v";
 		public const string ExitMenuText = "Exit";
 		public const string SettingsMenuText = "Settings";
 
