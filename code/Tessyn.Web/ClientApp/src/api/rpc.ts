@@ -1,3 +1,4 @@
+import type { RequestProgress } from '../lib/delivery';
 import type { AttachmentResult, EventFrame } from './types';
 
 export class RpcError extends Error {
@@ -39,6 +40,10 @@ export interface EventSourceHandlers { onFrame(frame: EventFrame): void; onError
 /** Everything the UI needs from the outside world; implemented by HTTP (production) or the mock daemon. */
 export interface Transport {
 	rpc(method: string, params: unknown): Promise<unknown>;
+	/** A mutating call in two phases: the server answers at once with the progress so far (accepted); the outcome follows as a equest.progress event. Rejects with an RpcError for an error the server itself answers. */
+	submit(method: string, params: unknown, requestId: string): Promise<RequestProgress>;
+	/** GET /api/requests/<id>: the progress of a request, or null when the server does not know it (any more). */
+	requestStatus(requestId: string): Promise<RequestProgress | null>;
 	login(email: string, password: string): Promise<LoginResult>;
 	logout(): Promise<void>;
 	me(): Promise<LoginResult | null>;

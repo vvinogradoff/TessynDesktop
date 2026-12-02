@@ -15,12 +15,14 @@ public sealed class SystemExternalFileLauncher : IExternalFileLauncher
 	private readonly ExternalOpenPolicy _policy;
 	private readonly AppPaths _paths;
 	private readonly ILogger<SystemExternalFileLauncher> _logger;
+	private readonly IFocusGuardIntent? _focusGuard;
 
-	public SystemExternalFileLauncher(ExternalOpenPolicy policy, AppPaths paths, ILogger<SystemExternalFileLauncher> logger)
+	public SystemExternalFileLauncher(ExternalOpenPolicy policy, AppPaths paths, ILogger<SystemExternalFileLauncher> logger, IFocusGuardIntent? focusGuard = null)
 	{
 		_policy = policy;
 		_paths = paths;
 		_logger = logger;
+		_focusGuard = focusGuard;
 	}
 
 	private static bool IsReparsePoint(string path)
@@ -61,6 +63,7 @@ public sealed class SystemExternalFileLauncher : IExternalFileLauncher
 
 		try
 		{
+			_focusGuard?.NoteOwnSwitch();   // FR.6.26.5: the app that opens is not taken back from
 			Process.Start(new ProcessStartInfo(full) { UseShellExecute = true })?.Dispose();
 			return true;
 		}

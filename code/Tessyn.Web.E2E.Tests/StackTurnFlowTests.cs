@@ -68,6 +68,44 @@ public sealed class StackTurnFlowTests
 		Assert.False(detail["state"]!["running"]!.GetValue<bool>());
 	}
 
+	/// <summary>Posts a mutating call with a client-made request id (the two-phase delivery); the answer is the 202 progress body.</summary>
+	private static async Task<JsonNode> PostDeliveredAsync(HttpClient browser, string method, string requestId, JsonNode @params)
+	{
+		var body = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["requestId"] = requestId, ["params"] = @params };
+		var response = await browser.PostAsync("/api/rpc", JsonContent.Create(body));
+		Assert.Equal(System.Net.HttpStatusCode.Accepted, response.StatusCode);
+		return JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+	}
+
+	[Fact]
+	public async Task F04b_DuplicateSend_WithTheSameRequestId_RunsExactlyOneTurn()
+	{
+		await using var stack = await WebStack.StartAsync();
+		var browser = await stack.LoginAsync();
+		var id = stack.Seed.BetaId;
+		await using var events = await SseClient.OpenAsync(browser, "/api/events");
+		await events.WaitForMethodAsync("link.status");
+		stack.Daemon.Process.Delay = TimeSpan.FromMilliseconds(300);
+		var before = (await stack.RpcAsync(browser, "session.get", P($$"""{"nodeId":"{{id}}"}""")))["entryCount"]!.GetValue<int>();
+		var @params = P($$"""{"nodeId":"{{id}}","text":"Send me once"}""");
+
+		// the tap arrives twice at once (a double tap, or a retry that overtook the first answer), then once more after the outcome is known
+		var first = await PostDeliveredAsync(browser, "session.send", "dup-send-1", @params.DeepClone());
+		var second = await PostDeliveredAsync(browser, "session.send", "dup-send-1", @params.DeepClone());
+		Assert.Equal("dup-send-1", first["requestId"]!.GetValue<string>());
+		Assert.Equal("dup-send-1", second["requestId"]!.GetValue<string>());
+
+		var done = await events.WaitForAsync(f => f.Method == "request.progress" && f.Params["requestId"]!.GetValue<string>() == "dup-send-1" && f.Params["state"]!.GetValue<string>() == "done");
+		Assert.True(done.Params["result"]!["accepted"]!.GetValue<bool>());
+		await events.WaitForMethodAsync("turn.completed");
+		var third = await PostDeliveredAsync(browser, "session.send", "dup-send-1", @params.DeepClone());
+		Assert.Equal("done", third["state"]!.GetValue<string>());
+
+		var entries = await EntriesAsync(stack, browser, id);
+		Assert.Equal(before + 2, entries.Count);   // one prompt and one reply, not two of each
+		Assert.Single(stack.Daemon.Process.Snapshot());
+	}
+
 	[Fact]
 	public async Task F05_SendWhileRunning_IsQueued_And_BothTurnsCompleteInOrder()
 	{

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -126,6 +127,16 @@ public sealed class DaemonHost
 			Log.Error(ex, "Could not start the elevated run service");
 		}
 
+		// FR.34.32: the five-minute poll of the tracked providers' usage while a tracked session runs. Never allowed to break start-up.
+		try
+		{
+			Services.GetRequiredService<TessynDesktop.Services.ApiModels.ProviderUsageService>().Start();
+		}
+		catch (Exception ex)
+		{
+			Log.Error(ex, "Could not start the provider usage poller");
+		}
+
 		// FR.22: the Focus item sound (the host plays it, or a presenting client does). Never allowed to break start-up.
 		try
 		{
@@ -134,6 +145,16 @@ public sealed class DaemonHost
 		catch (Exception ex)
 		{
 			Log.Error(ex, "Could not start the Focus item sound");
+		}
+
+		// Web Push: a new Focus item is announced to the relay as attention.posted. Never allowed to break start-up.
+		try
+		{
+			Services.GetRequiredService<FocusPostedPublisher>().Start();
+		}
+		catch (Exception ex)
+		{
+			Log.Error(ex, "Could not start the Focus push publisher");
 		}
 
 		// Remote API (web client): publish the daemon's events as remote notifications. Never allowed to break start-up.
@@ -300,6 +321,7 @@ public sealed class DaemonHost
 		services.AddSingleton<ISessionTagService, SessionTagService>();
 		services.AddSingleton<IDraftService, DraftService>();
 		services.AddSingleton<FocusItemSoundNotifier>(); // FR.22: the Focus item sound follows new items only
+		services.AddSingleton<FocusPostedPublisher>();   // Web Push: attention.posted for new items only (same lifetime as the sound notifier)
 		services.AddSingleton<FocusDraftLifecycle>(); // FR.23.19: removes a Focus reply draft when its item closes or its session is deleted
 		services.AddSingleton<ClaudeProcessLauncher>();
 		services.AddSingleton<IClaudeProcessManager, ClaudeProcessManager>();
@@ -328,6 +350,13 @@ public sealed class DaemonHost
 		// source of usage.get.
 		services.AddSingleton<TessynDesktop.Codex.CodexUsageService>();
 		services.AddSingleton<IEngineUsageSource>(sp => sp.GetRequiredService<TessynDesktop.Codex.CodexUsageService>());
+		// FR.34.28-FR.34.33: Singleton, the tracked providers' (Venice, OpenRouter) per-model usage source of usage.get.
+		services.AddSingleton<TessynDesktop.Services.ApiModels.ProviderUsageService>(sp => new TessynDesktop.Services.ApiModels.ProviderUsageService(
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiKeyStore>(),
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiModelRegistry>(),
+			sp.GetRequiredService<ISessionRegistry>(),
+			sp.GetRequiredService<ISessionModelSettings>()));
+		services.AddSingleton<IEngineUsageSource>(sp => sp.GetRequiredService<TessynDesktop.Services.ApiModels.ProviderUsageService>());
 		// FR.33.14, FR.33.17: stateless.
 		services.AddTransient<IModelTierResolver, ModelTierResolver>();
 		services.AddTransient<TessynDesktop.Codex.CodexSettingsService>();
@@ -512,7 +541,15 @@ public sealed class DaemonHost
 		services.AddTransient<IRemoteRpcModule, DraftRpcModule>();
 		services.AddTransient<IRemoteRpcModule, AutocompleteRpcModule>();
 		services.AddSingleton<IClaudeUsageFetcher, ClaudeUsageFetcher>();
-		services.AddSingleton<IRemoteUsageService, RemoteUsageService>();
+		services.AddSingleton<IRemoteUsageService>(sp => new RemoteUsageService(
+			sp.GetRequiredService<IClaudeUsageFetcher>(),
+			sp.GetRequiredService<IClaudeUsageService>(),
+			sp.GetRequiredService<IClaudeProfileService>(),
+			sp.GetRequiredService<IAppSettingsService>(),
+			sp.GetRequiredService<IProfileLabelService>(),
+			sp.GetRequiredService<IRemoteEventBus>(),
+			apiModels: sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiModelRegistry>(),
+			engineSources: sp.GetRequiredService<IEnumerable<IEngineUsageSource>>()));
 		services.AddTransient<ITurnOptionsResolver, TurnOptionsResolver>();
 		services.AddTransient<IAttentionReplyService, AttentionReplyService>();
 		services.AddTransient<IRemoteRpcModule, SessionRpcModule>();

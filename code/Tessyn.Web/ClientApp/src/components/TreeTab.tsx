@@ -8,6 +8,7 @@ import type { ProjChild } from '../lib/searchProjection';
 import { effectiveState } from '../state/appState';
 import { useApp } from '../state/AppContext';
 import { isExpanded, toggleExpanded, useExpansionVersion } from '../state/expansion';
+import { actionKeys } from '../lib/delivery';
 import { NameDialog } from './Dialogs';
 import { SessionRow } from './SessionRow';
 
@@ -154,8 +155,8 @@ export function TreeTab({ active, nowMs }: { active: boolean; nowMs: number }) {
 				})}
 			</div>
 			{creating && state.selected && (
-				<NameDialog title="Create session" label="Session name" confirmLabel="Create" onCancel={() => setCreating(false)}
-					onSubmit={(name) => { setCreating(false); void actions.createSession(state.selected!.id, name); }} />
+				<NameDialog title="Create session" label="Session name" confirmLabel="Create" actionKey={actionKeys.createSession(state.selected!.id)} onCancel={() => setCreating(false)}
+					onSubmit={async (name) => { if (await actions.createSession(state.selected!.id, name)) setCreating(false); }} />
 			)}
 		</div>
 	);

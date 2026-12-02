@@ -1,11 +1,15 @@
 import { LoginError, newRequestId, notifyUnauthorized, RpcError, UploadError } from './rpc';
 import type { LoginResult, Transport, EventSourceHandlers, EventSourceHandle, UploadHandle } from './rpc';
+import type { RequestProgress } from '../lib/delivery';
 import type { AttachmentResult, EventFrame } from './types';
 
 interface RpcEnvelope { result?: unknown; error?: { code: number; message: string } }
 
 const CODE_HTTP = -32603;
 const CODE_OFFLINE = -32001;
+/** POST attempts of one delivered action (the same request id each time) and the pause between them. */
+const SUBMIT_TRIES = 3;
+const SUBMIT_RETRY_MS = 1500;
 
 /** CSRF defence: the server rejects every state-changing /api request without this header. Use it for ALL mutating fetches. */
 export const CLIENT_HEADERS = { 'X-Tessyn-Client': 'web' } as const;
@@ -32,6 +36,49 @@ export const httpTransport: Transport = {
 		if (body?.error) throw new RpcError(body.error.code, body.error.message);
 		if (!res.ok || !body) throw new RpcError(CODE_HTTP, `Server error (${res.status})`);
 		return body.result;
+	},
+
+	async submit(method, params, requestId) {
+		// The request id makes the call safe to repeat: a POST that failed on the network is sent again (the server delivers each id once).
+		let lastError: unknown = null;
+		for (let attempt = 0; attempt < SUBMIT_TRIES; attempt++) {
+			if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_MS));
+			let res: Response;
+			try {
+				res = await fetch('/api/rpc', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/json', ...CLIENT_HEADERS },
+					body: JSON.stringify({ jsonrpc: '2.0', id: newRequestId(), method, params, requestId }),
+				});
+			} catch {
+				lastError = new RpcError(CODE_OFFLINE, 'Network error - check your connection');
+				continue;
+			}
+			if (res.status === 401) {
+				notifyUnauthorized();
+				throw new RpcError(401, 'Logged out');
+			}
+			let body: (RpcEnvelope & Partial<RequestProgress>) | null = null;
+			try { body = (await res.json()) as RpcEnvelope & Partial<RequestProgress>; } catch { /* not JSON */ }
+			if (body?.error && typeof body.state !== 'string') throw new RpcError(body.error.code, body.error.message);
+			if (res.status === 202 && body && typeof body.requestId === 'string' && typeof body.state === 'string') return body as RequestProgress;
+			throw new RpcError(CODE_HTTP, `Server error (${res.status})`);
+		}
+		throw lastError;
+	},
+
+	async requestStatus(requestId) {
+		let res: Response;
+		try {
+			res = await fetch(`/api/requests/${encodeURIComponent(requestId)}`, { credentials: 'same-origin' });
+		} catch {
+			throw new RpcError(CODE_OFFLINE, 'Network error - check your connection');
+		}
+		if (res.status === 401) { notifyUnauthorized(); throw new RpcError(401, 'Logged out'); }
+		if (res.status === 404) return null;
+		if (!res.ok) throw new RpcError(CODE_HTTP, `Server error (${res.status})`);
+		return (await res.json()) as RequestProgress;
 	},
 
 	async login(email, password): Promise<LoginResult> {

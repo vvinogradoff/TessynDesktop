@@ -29,6 +29,11 @@ public static partial class Constants
 		public const string DaemonRunsNormally = "The daemon runs normally.";
 
 		public const string Saved = "Saved.";
+
+		/// <summary>FR.6.26.8: the Typing focus tab.</summary>
+		public const string FocusGuardTitle = "Typing focus";
+		public const string KeepTypingFocusHint = "While you type in the input box or a Focus answer box, other apps cannot bring their windows to the front on their own; Tessyn takes the foreground back at once. A click on another window, Alt+Tab, the Win key and links Tessyn opens still switch as usual. Each blocked takeover is logged with the app's name.";
+		public const string HoldKeysHint = "Keys typed in the moment another app took over are held and typed into Tessyn once it is back, instead of landing in the other app. Not back within half a second: they go to the window in front.";
 		public const string NothingToSave = "No changes to save.";
 
 		/// <summary>FR.4.7: the question when Settings is closed with unsaved changes; {0} lists the tabs, for example "Colours, Appearance".</summary>

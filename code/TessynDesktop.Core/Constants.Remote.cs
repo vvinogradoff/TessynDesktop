@@ -43,6 +43,37 @@ public static partial class Constants
 			public const string SessionSwitchProfile = RemoteProtocol.Methods.SessionSwitchProfile;
 		}
 
+		/// <summary>
+		/// Idempotent delivery: a mutating call from the relay carries a client-made request id (a top-level frame field, so the
+		/// params stay untouched); a repeat of the same id returns the first outcome instead of running the call again.
+		/// </summary>
+		public static class Idempotency
+		{
+			/// <summary>Top-level JSON-RPC frame field carrying the id.</summary>
+			public const string RequestIdField = "requestId";
+
+			/// <summary>Longest id accepted; a longer one is ignored (the call runs without protection).</summary>
+			public const int MaxRequestIdLength = 128;
+
+			public const int MaxEntries = 500;
+			public static readonly TimeSpan Retention = TimeSpan.FromMinutes(15);
+
+			/// <summary>The methods whose repeat must not run twice: every mutating method on the relay allowlist.</summary>
+			public static readonly string[] Methods =
+			[
+				Remote.Methods.TreeCreateSession,
+				Remote.Methods.RecentHide,
+				Remote.Methods.SessionSend,
+				Remote.Methods.SessionStop,
+				Remote.Methods.SessionCompact,
+				Remote.Methods.SessionSetFavorite,
+				Remote.Methods.SessionSetStreaming,
+				Remote.Methods.SessionSwitchProfile,
+				Remote.Methods.AttentionReply,
+				Remote.Methods.AttentionDismiss,
+			];
+		}
+
 		/// <summary>Notification names published on the remote event bus (contract section 4).</summary>
 		public static class Events
 		{
@@ -52,6 +83,7 @@ public static partial class Constants
 			public const string SessionReset = RemoteProtocol.Events.SessionReset;
 			public const string TurnCompleted = RemoteProtocol.Events.TurnCompleted;
 			public const string AttentionChanged = RemoteProtocol.Events.AttentionChanged;
+			public const string AttentionPosted = RemoteProtocol.Events.AttentionPosted;
 			public const string TagsChanged = RemoteProtocol.Events.TagsChanged;
 			public const string UsageChanged = RemoteProtocol.Events.UsageChanged;
 			public const string IndexChanged = RemoteProtocol.Events.IndexChanged;

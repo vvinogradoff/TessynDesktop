@@ -10,10 +10,10 @@ export default defineConfig({
 	use: { baseURL: 'http://127.0.0.1:4173' },
 	projects: [
 		// the original flows (screenshots 01-23) run on chromium 390x844 only
-		{ name: 'chromium-390', testMatch: /(flows|portrait|refs|questionnaire)\.spec\.ts/, use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, ...mobile } },
+		{ name: 'chromium-390', testMatch: /(flows|portrait|refs|questionnaire|push|delivery)\.spec\.ts/, use: { browserName: 'chromium', viewport: { width: 390, height: 844 }, ...mobile } },
 		// iOS Safari is WebKit: the portrait overflow only reproduces there
-		{ name: 'webkit-390', testMatch: /(portrait|refs)\.spec\.ts/, use: { browserName: 'webkit', viewport: { width: 390, height: 844 }, ...mobile } },
-		{ name: 'webkit-375', testMatch: /(portrait|refs)\.spec\.ts/, use: { browserName: 'webkit', viewport: { width: 375, height: 667 }, ...mobile } },
+		{ name: 'webkit-390', testMatch: /(portrait|refs|push|delivery)\.spec\.ts/, use: { browserName: 'webkit', viewport: { width: 390, height: 844 }, ...mobile } },
+		{ name: 'webkit-375', testMatch: /(portrait|refs|push|delivery)\.spec\.ts/, use: { browserName: 'webkit', viewport: { width: 375, height: 667 }, ...mobile } },
 	],
 	webServer: {
 		command: 'npx vite preview --mode mock --host 127.0.0.1 --port 4173 --strictPort',

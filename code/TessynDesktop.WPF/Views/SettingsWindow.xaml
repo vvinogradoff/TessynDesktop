@@ -37,6 +37,7 @@
             <TabItem Header="Screensaver" AutomationProperties.Name="Screensaver tab"><s:ScreensaverSettingsView DataContext="{Binding Screensaver}" /></TabItem>
             <TabItem Header="Startup" AutomationProperties.Name="Startup tab"><s:StartupSettingsView DataContext="{Binding Startup}" /></TabItem>
             <TabItem Header="Keyboard shortcuts" AutomationProperties.Name="Keyboard shortcuts tab"><s:KeyboardSettingsView DataContext="{Binding Keyboard}" /></TabItem>
+            <TabItem Header="Typing focus" AutomationProperties.Name="Typing focus tab"><s:FocusGuardSettingsView DataContext="{Binding FocusGuard}" /></TabItem>
         </TabControl>
     </DockPanel>
 </Window>

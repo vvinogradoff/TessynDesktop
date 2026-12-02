@@ -370,10 +370,14 @@ public sealed partial class FakeTessynClient : ITessynClient
 
 	public List<string?> UsageRequests { get; } = [];
 
-	public Task<UsageResult> UsageGetAsync(string? profileId = null, CancellationToken cancellationToken = default)
+	/// <summary>The <c>modelId</c> passed to <see cref="UsageGetAsync"/> for each call, in order (null for a profile read).</summary>
+	public List<string?> UsageModelRequests { get; } = [];
+
+	public Task<UsageResult> UsageGetAsync(string? profileId = null, CancellationToken cancellationToken = default, string? modelId = null)
 	{
 		UsageRequests.Add(profileId);
-		var id = profileId ?? "default";
+		UsageModelRequests.Add(modelId);
+		var id = modelId ?? profileId ?? "default";
 		return Task.FromResult(Usage.TryGetValue(id, out var usage) ? usage : new UsageResult(id, id, UsageState.Pending, null, null, null));
 	}
 

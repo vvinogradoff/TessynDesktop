@@ -556,6 +556,9 @@ SESSION TRANSCRIPT TO COMPACT:
 		public const int MaxRecommendationLength = 1_000;
 		public const int MaxKeyLength = 100;
 
+		/// <summary>The title length carried by <c>attention.posted</c> (the Web Push heading line).</summary>
+		public const int PushTitleMaxLength = 120;
+
 		// ── Questionnaires (FR.23.33, FR.23.39) ──
 		public const int MaxQuestionsPerItem = 20;
 		public const int MinQuestionChoices = 2;

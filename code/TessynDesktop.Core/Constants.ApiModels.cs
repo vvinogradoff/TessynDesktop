@@ -68,6 +68,57 @@ public static partial class Constants
 
 		public static readonly string[] LoopbackHosts = ApiModelRuleConstants.LoopbackHosts;
 
+		/// <summary>Provider usage tracking in the status-bar plan bars (FR.34.28-FR.34.33).</summary>
+		public static class Usage
+		{
+			/// <summary>Provider id answered as the <c>engine</c> of usage.get when a <c>modelId</c> is asked (FR.34.33).</summary>
+			public const string Engine = Constants.SessionEngines.Api;
+
+			/// <summary>The id of Venice, the subscription-credit provider (FR.34.28). Never a session engine; shown nowhere.</summary>
+			public const string Venice = "venice";
+
+			/// <summary>The id of OpenRouter, the multi-model marketplace (FR.34.28). Never a session engine; shown nowhere.</summary>
+			public const string OpenRouter = "openrouter";
+
+			/// <summary>The well-known providers, in matching order (FR.34.28): the first whose host matches a model's endpoint is its provider.</summary>
+			public static readonly ProviderUsageProvider[] Providers =
+			[
+				new(Venice, "api.venice.ai", Subdomain: false),
+				new(OpenRouter, "openrouter.ai", Subdomain: true),
+			];
+
+			/// <summary>Fetch cadence of a tracking session (FR.34.32): the same 5 minutes as the desktop usage poller.</summary>
+			public static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(Constants.Usage.PollingIntervalMinutes);
+
+			/// <summary>Upper bound of one provider fetch (FR.34.32).</summary>
+			public static readonly TimeSpan FetchTimeout = TimeSpan.FromSeconds(20);
+
+			/// <summary>How long a failed provider read is not retried on its timer (the send trigger still refetches).</summary>
+			public static readonly TimeSpan FailureRetry = TimeSpan.FromMinutes(1);
+
+			/// <summary>How long a usage.get waits for a fresh provider fetch before answering "pending".</summary>
+			public static readonly TimeSpan FetchWait = TimeSpan.FromSeconds(8);
+
+			/// <summary>Window in which usage.changed notifications of one model are merged.</summary>
+			public static readonly TimeSpan ChangedWindow = TimeSpan.FromMilliseconds(250);
+
+			public const string CreditsLabel = "Credits";
+			public const string UsdLabel = "USD";
+			public const string TodayLabel = "Today";
+			public const string MonthLabel = "Month";
+
+			/// <summary>Venice "Credits left 12.5 · USD left $3.00"; the USD part is dropped when the balance has none.</summary>
+			public const string VeniceLineFormat = "Credits left {0:0.##} · USD left {1:$0.00}";
+			public const string VeniceLineCreditsOnlyFormat = "Credits left {0:0.##}";
+
+			/// <summary>Venice "USD left $3.00" for a balance with dollars but no bundled credits (FR.34.31, A7).</summary>
+			public const string VeniceLineUsdOnlyFormat = "USD left {0:$0.00}";
+
+			/// <summary>OpenRouter "Limit left $99.58"; without a limit the line asks the User to confirm it.</summary>
+			public const string LimitLeftFormat = "Limit left {0:$0.00}";
+			public const string ConfirmLimitText = "Confirm your limit on OpenRouter";
+		}
+
 		// ---- User-facing messages (FR.34.14, FR.34.22, FR.34.23, FR.34.15, FR.34.4). {0}.. are format placeholders. ----
 
 		/// <summary>FR.34.23. {0} = model id.</summary>
@@ -123,3 +174,10 @@ public static partial class Constants
 		public const string UnknownIdMessage = "No API model with this id exists.";
 	}
 }
+
+/// <summary>One well-known usage provider (FR.34.28): its id and how its endpoint host is recognised.</summary>
+/// <param name="Id">The provider id (<see cref="Constants.ApiModels.Venice"/>, <see cref="Constants.ApiModels.OpenRouter"/>).</param>
+/// <param name="Host">The endpoint host, matched case-insensitively and port-insensitively.</param>
+/// <param name="Subdomain">True when a <c>*.&lt;host&gt;</c> subdomain also matches.</param>
+/// <remarks>Created by Claude</remarks>
+public sealed record ProviderUsageProvider(string Id, string Host, bool Subdomain);

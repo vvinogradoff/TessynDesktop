@@ -40,6 +40,9 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 	public IFileProvider? SpaFiles { get; set; }
 	public TimeProvider? Time { get; set; }
 
+	/// <summary>Replaces the Web Push sender (the tests never reach a real push service).</summary>
+	public Push.IPushSender? PushSender { get; set; }
+
 	public static string HashFor(string password)
 	{
 		return new PasswordHasher().Hash(password, TestIterations);
@@ -107,6 +110,8 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 				services.AddSingleton(new SpaFiles(SpaFiles));
 			if (Time is not null)
 				services.AddSingleton(Time);
+			if (PushSender is not null)
+				services.AddSingleton(PushSender);
 		});
 	}
 

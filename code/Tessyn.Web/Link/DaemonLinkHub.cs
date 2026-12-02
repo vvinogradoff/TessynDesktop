@@ -104,7 +104,7 @@ public sealed class DaemonLinkHub
 	}
 
 	/// <summary>Sends a request to the daemon and waits for its reply, honouring the per-method timeout.</summary>
-	public async Task<RpcOutcome> SendAsync(string method, JsonElement? paramsElement, CancellationToken cancellationToken, TimeSpan? timeout = null)
+	public async Task<RpcOutcome> SendAsync(string method, JsonElement? paramsElement, CancellationToken cancellationToken, TimeSpan? timeout = null, string? requestId = null)
 	{
 		PendingRequest pending;
 		lock (_gate)
@@ -115,7 +115,7 @@ public sealed class DaemonLinkHub
 			var id = "r-" + Interlocked.Increment(ref _nextRequestId);
 			pending = new PendingRequest(id, _current);
 			_pending[id] = pending;
-			var frame = _json.BuildRequestFrame(id, method, paramsElement);
+			var frame = _json.BuildRequestFrame(id, method, paramsElement, requestId);
 			if (!_current.TryEnqueue(frame))
 			{
 				_pending.TryRemove(id, out _);
@@ -156,6 +156,13 @@ public sealed class DaemonLinkHub
 	{
 		// Re-serialise (compact) so no raw newline can ever break SSE framing.
 		string? paramsJson = paramsElement is { ValueKind: not JsonValueKind.Undefined } p ? JsonSerializer.Serialize(p) : null;
+		lock (_gate)
+			return PublishLocked(method, paramsJson);
+	}
+
+	/// <summary>Records a server-made notification (already compact JSON) and fans it out to browsers.</summary>
+	public long PublishJson(string method, string paramsJson)
+	{
 		lock (_gate)
 			return PublishLocked(method, paramsJson);
 	}

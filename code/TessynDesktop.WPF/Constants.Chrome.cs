@@ -72,6 +72,13 @@ public static partial class Constants
 		public const string SevenDayResetFormat = "7d: {0:0}%  resets {1:ddd}";
 		public const string LocalModelSuffix = "local";
 
+		/// <summary>FR.34.31: a dollar window's label, <c>Today: $1.23 (used)</c> ({0} the window's label, {1} the decimal amount).</summary>
+		public const string UsedUsdFormat = "{0}: ${1:0.00} (used)";
+
+		/// <summary>The reset part appended to a meter label (FR.18.3): the time of day for a window of a day or less, the weekday for a longer one.</summary>
+		public const string ResetShortSuffixFormat = "  resets {0:HH:mm}";
+		public const string ResetLongSuffixFormat = "  resets {0:ddd}";
+
 		/// <summary>FR.34.18: the status bar's left section for an API model, after its display name.</summary>
 		public const string ApiModelSuffix = "API";
 		public const string UsageUnauthorized = "Usage: sign in again";
@@ -80,6 +87,7 @@ public static partial class Constants
 		public const string SevenDayAutomationName = "7-day usage";
 		public const string ModelAutomationName = "Model";
 		public const string UsageNoteAutomationName = "Usage status";
+		public const string UsageTextAutomationName = "Provider balance";
 		public const string FiveHourId = "5h";
 		public const string SevenDayId = "7d";
 		public const string DefaultProfileId = "default";

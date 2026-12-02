@@ -67,6 +67,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 		Screensaver = new ScreensaverSectionViewModel(store, picker);
 		Keyboard = new KeyboardSectionViewModel(store, commands);
 		Startup = new StartupSectionViewModel(store, daemonMode);
+		FocusGuard = new FocusGuardSectionViewModel(store);
 		Colours = new ColoursSectionViewModel(store, appearance);
 		if (previewSettings != null)
 			Previews = new PreviewsSectionViewModel(previewSettings, previewMatcher ?? new PreviewGroupMatcher(), browserDataCleaner, dialogs, ui);
@@ -97,6 +98,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
 	public StartupSectionViewModel Startup { get; }
 
+	/// <summary>The Typing focus tab (FR.6.26.8).</summary>
+	public FocusGuardSectionViewModel FocusGuard { get; }
+
 	public ColoursSectionViewModel Colours { get; }
 
 	/// <summary>The Previews tab; null when no preview settings service was given (a test window without one).</summary>
@@ -109,7 +113,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 	public bool HasError => !string.IsNullOrEmpty(ErrorText);
 
 	/// <summary>The sections the window's Save button applies.</summary>
-	private IEnumerable<ISettingsEditor> Editors => Previews == null ? [General, Notifications, Telegram, ApiModels, Appearance, Colours, Screensaver, Keyboard, Startup] : [General, Notifications, Telegram, ApiModels, Appearance, Colours, Screensaver, Keyboard, Startup, Previews];
+	private IEnumerable<ISettingsEditor> Editors => Previews == null ? [General, Notifications, Telegram, ApiModels, Appearance, Colours, Screensaver, Keyboard, Startup, FocusGuard] : [General, Notifications, Telegram, ApiModels, Appearance, Colours, Screensaver, Keyboard, Startup, Previews, FocusGuard];
 
 	public bool HasChanges => Editors.Any(e => e.HasChanges);
 

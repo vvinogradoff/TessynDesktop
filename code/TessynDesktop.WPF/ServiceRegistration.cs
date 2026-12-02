@@ -72,7 +72,15 @@ public sealed class ServiceRegistration
 		// The concrete system launcher stays resolvable: the browser bar's "Open in system browser" must never route back into a preview window.
 		// IUrlLauncher is the routing decorator (FR.29.4): one per app, over the one router; the router itself does not depend on IUrlLauncher, so there is no cycle.
 		// A test window never starts a browser: the launcher only logs the address.
-		services.AddSingleton(sp => new SystemUrlLauncher(sp.GetRequiredService<UrlPolicy>(), sp.GetRequiredService<ILogger<SystemUrlLauncher>>(), options.TestWindow));
+		// FR.6.26: one Focus guard per app (one hook thread, one foreground lock); App starts it after the main window exists, never under --test-window.
+		services.AddSingleton<IFocusGuardNative, Win32FocusGuardNative>();
+		services.AddSingleton(_ => new FocusGuardPolicy(TimeProvider.System));
+		services.AddSingleton(_ => new FocusGuardWpfBinder(dispatcher));
+		services.AddSingleton<IFocusGuardUi>(sp => sp.GetRequiredService<FocusGuardWpfBinder>());
+		services.AddSingleton(sp => new FocusGuardController(sp.GetRequiredService<IFocusGuardNative>(), sp.GetRequiredService<FocusGuardPolicy>(), sp.GetRequiredService<IClientSettingsStore>(),
+			sp.GetRequiredService<IFocusGuardUi>(), sp.GetRequiredService<ILogger<FocusGuardController>>(), TimeProvider.System));
+		services.AddSingleton<IFocusGuardIntent>(sp => sp.GetRequiredService<FocusGuardController>());
+		services.AddSingleton(sp => new SystemUrlLauncher(sp.GetRequiredService<UrlPolicy>(), sp.GetRequiredService<ILogger<SystemUrlLauncher>>(), options.TestWindow, sp.GetRequiredService<IFocusGuardIntent>()));
 		// FR.26.9: the forced opens (Ctrl+click, "Open in system browser", the chips' "Open in browser") use this one, never the routing decorator.
 		services.AddSingleton<ISystemUrlLauncher>(sp => sp.GetRequiredService<SystemUrlLauncher>());
 		services.AddSingleton<IUrlLauncher>(sp => new PreviewRoutingUrlLauncher(sp.GetRequiredService<IPreviewRouter>(), sp.GetRequiredService<SystemUrlLauncher>(), sp.GetRequiredService<UrlPolicy>()));

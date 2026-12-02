@@ -29,6 +29,7 @@ public static class Constants
 		public const string Logout = "/api/auth/logout";
 		public const string Me = "/api/auth/me";
 		public const string Rpc = "/api/rpc";
+		public const string Requests = "/api/requests/{requestId}";
 		public const string Events = "/api/events";
 		public const string Attachments = "/api/attachments";
 		public const string LinkStream = "/link/stream";
@@ -126,6 +127,28 @@ public static class Constants
 		public const double GlobalWindowMinutes = 60;
 	}
 
+	/// <summary>Two-phase delivery of mutating browser calls (accepted at once, delivered to the desktop in the background with retries).</summary>
+	public static class Delivery
+	{
+		public const string RequestIdField = "requestId";
+		public const int MaxRequestIdLength = 64;
+		public const int DefaultMaxAttempts = 5;
+		public const double DefaultOutcomeMinutes = 10;
+
+		/// <summary>Wait before attempt 1, 2, 3, 4 and 5 (seconds).</summary>
+		public static readonly double[] DefaultBackoffSeconds = [0, 2, 5, 10, 20];
+
+		public const string StateAccepted = "accepted";
+		public const string StateForwarding = "forwarding";
+		public const string StateRetrying = "retrying";
+		public const string StateDone = "done";
+		public const string StateFailed = "failed";
+
+		public const string InvalidRequestIdMessage = "requestId must be 1 to 64 letters, digits, dashes or underscores";
+		public const string UnknownRequestMessage = "Unknown request";
+		public const string ShuttingDownMessage = "The server is shutting down";
+	}
+
 	public static class Limits
 	{
 		public const int SubscriberQueue = 2000;
@@ -193,6 +216,56 @@ public static class Constants
 	{
 		public const string LinkStatus = "link.status";
 		public const string Resync = "resync";
+
+		/// <summary>Server-made progress of one mutating request (see <see cref="Delivery"/>); fanned out to browsers on the event stream.</summary>
+		public const string RequestProgress = "request.progress";
+
+		/// <summary>A new Focus item was created in a session (daemon notification); the relay turns it into a Web Push.</summary>
+		public const string AttentionPosted = "attention.posted";
+	}
+
+	public static class Push
+	{
+		public const string KeyPath = "/api/push/key";
+		public const string SubscribePath = "/api/push/subscribe";
+		public const string UnsubscribePath = "/api/push/unsubscribe";
+
+		public const string VapidFileName = "vapid-keys.json";
+		public const string SubscriptionsFileName = "push-subscriptions.json";
+
+		public const int SubscriptionBodyBytes = 8 * 1024;
+		public const int MaxEndpointLength = 2048;
+		public const int MaxKeyLength = 256;
+		public const int MaxSubscriptions = 20;
+
+		// Outbound push connection: pushes are hours apart and push services drop idle connections silently, so a pooled
+		// connection must not outlive a short idle period; one send never waits long and is retried once on a fresh connection.
+		public static readonly TimeSpan ConnectionIdleTimeout = TimeSpan.FromSeconds(30);
+		public static readonly TimeSpan ConnectionLifetime = TimeSpan.FromMinutes(5);
+		public static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
+		public static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(20);
+		public const int SendAttempts = 2;
+
+		public const int TimeToLiveSeconds = 24 * 60 * 60;
+		public const string UrgencyHeader = "Urgency";
+		public const string TopicHeader = "Topic";
+		public const string UrgencyHigh = "high";
+		public const string UrgencyNormal = "normal";
+		public const int TopicLength = 32;
+
+		public const string TitleSeparator = " · ";
+		public const string BatchTag = "tessyn-focus-batch";
+		public const string BatchTitle = "Tessyn Focus";
+		public const string BatchBodyFormat = "{0} new Focus items";
+		public const string InvalidSubscriptionMessage = "Invalid push subscription";
+		public const string TooManySubscriptionsMessage = "Too many push subscriptions";
+
+		public const string KindCritical = "critical";
+		public const string KindAlert = "alert";
+		public const string KindAsk = "ask";
+		public const string KindTodo = "todo";
+		public static readonly IReadOnlyList<string> PushingKinds = [KindCritical, KindAlert, KindAsk, KindTodo];
+		public static readonly IReadOnlyList<string> HighUrgencyKinds = [KindCritical, KindAsk];
 	}
 
 	public static class Remote

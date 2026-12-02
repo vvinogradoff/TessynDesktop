@@ -449,6 +449,21 @@ public sealed class UiAutomationClicker
 		}
 	}
 
+	/// <summary>True when the check box with this name exists and is enabled.</summary>
+	public bool IsCheckBoxEnabled(Process process, string name)
+	{
+		var hwnd = new AppWindowFinder().Find(process.Id);
+		try
+		{
+			var box = hwnd == IntPtr.Zero ? null : FindCheckBox(hwnd, name);
+			return box is { Current.IsEnabled: true };
+		}
+		catch (ElementNotAvailableException)
+		{
+			return false;
+		}
+	}
+
 	/// <summary>True when the radio button with this name exists and is selected.</summary>
 	public bool IsRadioSelected(Process process, string name)
 	{

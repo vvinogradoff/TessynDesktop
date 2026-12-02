@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { getPushBackend } from '../api/push';
+import { canTogglePush, pushMenuLabel } from '../lib/push';
+import type { PushState } from '../lib/push';
 import { useApp } from '../state/AppContext';
 
 export function TopBar({ onSettings, onCompact }: { onSettings: () => void; onCompact: () => void }) {
 	const { state, actions } = useApp();
 	const [menu, setMenu] = useState(false);
+	const [push, setPush] = useState<PushState>('unsupported');
 	const ref = useRef<HTMLDivElement>(null);
 	const open = state.session;
 
@@ -13,6 +17,29 @@ export function TopBar({ onSettings, onCompact }: { onSettings: () => void; onCo
 		document.addEventListener('pointerdown', close);
 		return () => document.removeEventListener('pointerdown', close);
 	}, [menu]);
+
+	// The notification state is read each time the menu opens: the permission can change in iOS Settings while the app is running.
+	useEffect(() => {
+		if (!menu) return;
+		let cancelled = false;
+		void getPushBackend().read().then((s) => { if (!cancelled) setPush(s); }).catch(() => {});
+		return () => { cancelled = true; };
+	}, [menu]);
+
+	/** Runs straight from the tap (iOS shows the permission prompt only inside a user gesture), so it must not await anything first. */
+	const togglePush = () => {
+		const backend = getPushBackend();
+		const turningOn = push === 'off';
+		setMenu(false);
+		(turningOn ? backend.enable() : backend.disable())
+			.then((next) => {
+				setPush(next);
+				if (turningOn && next === 'on') actions.toast('Notifications are on', 'info');
+				else if (turningOn && next === 'blocked') actions.toast('Notifications are blocked: allow them for Tessyn in iOS Settings', 'error');
+				else if (!turningOn && next === 'off') actions.toast('Notifications are off', 'info');
+			})
+			.catch((e: unknown) => actions.toast(e instanceof Error ? e.message : 'Could not change notifications', 'error'));
+	};
 
 	return (
 		<header className="topbar">
@@ -27,6 +54,7 @@ export function TopBar({ onSettings, onCompact }: { onSettings: () => void; onCo
 				{menu && (
 					<div className="menu" role="menu">
 						{open?.detail && <button type="button" role="menuitem" onClick={() => { setMenu(false); onCompact(); }}>Compact session…</button>}
+						<button type="button" role="menuitem" disabled={!canTogglePush(push)} onClick={togglePush}>{pushMenuLabel(push)}</button>
 						<button type="button" role="menuitem" onClick={() => { setMenu(false); void actions.logout(); }}>Log out</button>
 					</div>
 				)}

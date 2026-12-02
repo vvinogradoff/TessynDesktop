@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useApp } from '../state/AppContext';
 import { codexStatusLines, DESKTOP_ONLY_NOTE, effectiveChoice, effortOptions, hasStreaming, modelGroups, modelTitle, profilesFor } from '../lib/engines';
+import { ActionButton } from './ActionButton';
 import { ConfirmDialog } from './Dialogs';
 import { ProfileSwitchDialog } from './ProfileSwitchDialog';
+import { useDelivery } from '../api/delivery';
 import { rpc } from '../api/rpc';
+import { actionKeys, isBusy } from '../lib/delivery';
 import type { TreeWorkersResult } from '../api/types';
 import { canSwitchTo, summarizeSwitch } from '../lib/profileSwitch';
 
@@ -17,6 +20,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 	const [confirmStop, setConfirmStop] = useState(false);
 	const [switchAsk, setSwitchAsk] = useState<{ workerCount: number } | null>(null);
 	const [switching, setSwitching] = useState(false);
+	const favoriteBusy = isBusy(useDelivery(actionKeys.favorite(d.id)));
+	const streamingBusy = isBusy(useDelivery(actionKeys.streaming(d.id)));
 	const [switchNote, setSwitchNote] = useState<{ text: string; problem: boolean } | null>(null);
 
 	// FR.33: the pickers follow the model's engine; the stored choice is kept, so it returns when the model changes back.
@@ -60,8 +65,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 				<div className="sheet-grab" />
 				<h2>Session settings</h2>
 				<label className="row">
-					<span>★ Favourite</span>
-					<input type="checkbox" className="switch" checked={d.state.favorite} onChange={(e) => void actions.setFavorite(e.target.checked)} />
+					<span>★ Favourite{favoriteBusy ? " …" : ""}</span>
+					<input type="checkbox" className="switch" checked={d.state.favorite} disabled={favoriteBusy} onChange={(e) => void actions.setFavorite(e.target.checked)} />
 				</label>
 				<label className="row">
 					<span>Model</span>
@@ -83,7 +88,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 					</select>
 				</label>
 				<div className="row">
-					<button type="button" className="btn small" disabled={!canSwitch} onClick={() => void onSwitchClick()} data-testid="profile-switch">Move session to this profile</button>
+					<ActionButton actionKey={actionKeys.switchProfile(d.id)} label="Move session to this profile" className="btn small" disabled={!canSwitch} onClick={() => void onSwitchClick()} data-testid="profile-switch" />
 				</div>
 				{d.state.switchingToProfileName && <p className="hint" data-testid="profile-switching">Switching to {d.state.switchingToProfileName} when the running turn ends.</p>}
 				{switchNote && <p className={switchNote.problem ? 'hint error' : 'hint'} role="status" data-testid="profile-switch-result">{switchNote.text}</p>}
@@ -96,8 +101,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 				{locked && <p className="hint">Model, profile and effort are locked while the streaming process is running.</p>}
 				{hasStreaming(choice.engine) && (
 					<label className="row">
-						<span>Streaming</span>
-						<input type="checkbox" className="switch" checked={d.isStreamingMode} onChange={(e) => void onStreaming(e.target.checked)} />
+						<span>Streaming{streamingBusy ? " …" : ""}</span>
+						<input type="checkbox" className="switch" checked={d.isStreamingMode} disabled={streamingBusy} onChange={(e) => void onStreaming(e.target.checked)} />
 					</label>
 				)}
 				{codex && (
@@ -117,9 +122,9 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
 					onChoose={(include) => void onSwitch(include)} onCancel={() => setSwitchAsk(null)} />
 			)}
 			{confirmStop && (
-				<ConfirmDialog title="Turn streaming off" message="Stop the running Claude process for this session?" confirmLabel="Stop it"
+				<ConfirmDialog title="Turn streaming off" message="Stop the running Claude process for this session?" confirmLabel="Stop it" actionKey={actionKeys.streaming(d.id)}
 					onCancel={() => setConfirmStop(false)}
-					onConfirm={() => { setConfirmStop(false); void actions.setStreaming(false, true); }} />
+					onConfirm={async () => { await actions.setStreaming(false, true); setConfirmStop(false); }} />
 			)}
 		</div>
 	);

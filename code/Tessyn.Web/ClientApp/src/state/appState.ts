@@ -36,7 +36,7 @@ export interface OpenSession {
 	focusEntry: FocusEntry | null;
 }
 
-export interface Toast { id: number; text: string; kind: 'error' | 'info' }
+export interface Toast { id: number; text: string; kind: 'error' | 'info' | 'warning' }
 
 export interface AppState {
 	auth: AuthState;

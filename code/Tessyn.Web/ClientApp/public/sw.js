@@ -13,6 +13,49 @@ self.addEventListener('activate', (event) => {
 	);
 });
 
+// ---- Web Push -----------------------------------------------------------------------------------------------
+// The server sends { title, body, tag, data: { nodeId, itemId } }. Every push must show a notification (userVisibleOnly), so a payload
+// that cannot be read still shows a generic one. The Home Screen badge is the number of notifications still showing.
+function updateBadge() {
+	return self.registration.getNotifications().then((shown) => {
+		const nav = self.navigator;
+		if (!nav) return undefined;
+		if (shown.length === 0) return nav.clearAppBadge ? nav.clearAppBadge() : undefined;
+		return nav.setAppBadge ? nav.setAppBadge(shown.length) : undefined;
+	}).catch(() => {});
+}
+
+self.addEventListener('push', (event) => {
+	let payload = {};
+	try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = {}; }
+	const data = payload.data || {};
+	event.waitUntil(
+		self.registration.showNotification(payload.title || 'Tessyn', {
+			body: payload.body || '',
+			tag: payload.tag || undefined,
+			icon: '/icon-192.png',
+			data,
+		}).then(updateBadge),
+	);
+});
+
+// A tap: focus an open window and tell it which session to show on its Focus tab, or start the app on that session.
+self.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const nodeId = (event.notification.data || {}).nodeId;
+	event.waitUntil((async () => {
+		const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+		const open = windows.find((w) => 'focus' in w);
+		if (open) {
+			await open.focus();
+			if (nodeId) open.postMessage({ type: 'tessyn-open-focus', nodeId });
+		} else {
+			await self.clients.openWindow(nodeId ? '/?focus=' + encodeURIComponent(nodeId) + '#/s/' + encodeURIComponent(nodeId) : '/');
+		}
+		await updateBadge();
+	})());
+});
+
 self.addEventListener('fetch', (event) => {
 	const req = event.request;
 	if (req.method !== 'GET') return;

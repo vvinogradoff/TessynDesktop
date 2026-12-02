@@ -26,6 +26,7 @@ public sealed class RemoteUsageService : IRemoteUsageService
 	private readonly TimeSpan _fetchWait;
 	private readonly ConcurrentDictionary<string, ProfileUsageEntry> _entries = new();
 	private readonly IEngineUsageSource[] _engineSources;
+	private readonly TessynDesktop.Services.ApiModels.IApiModelRegistry? _apiModels;
 
 	public RemoteUsageService(
 		IClaudeUsageFetcher fetcher,
@@ -36,7 +37,8 @@ public sealed class RemoteUsageService : IRemoteUsageService
 		IRemoteEventBus bus,
 		TimeProvider? time = null,
 		TimeSpan? fetchWait = null,
-		IEnumerable<IEngineUsageSource>? engineSources = null)
+		IEnumerable<IEngineUsageSource>? engineSources = null,
+		TessynDesktop.Services.ApiModels.IApiModelRegistry? apiModels = null)
 	{
 		// FR.33.10: a ChatGPT profile's plan windows come from the Codex engine's usage source.
 		_engineSources  = engineSources?.ToArray() ?? [];
@@ -51,13 +53,28 @@ public sealed class RemoteUsageService : IRemoteUsageService
 		_bus            = bus;
 		_time           = time ?? TimeProvider.System;
 		_fetchWait      = fetchWait ?? Constants.Remote.Usage.FetchWait;
+		_apiModels      = apiModels;
 
 		_desktopUsage.UsageUpdated += OnDesktopUsageUpdated;
 	}
 
 	/// <inheritdoc />
-	public async Task<UsageResult> GetAsync(string profileId, CancellationToken cancellationToken)
+	public async Task<UsageResult> GetAsync(string profileId, CancellationToken cancellationToken, string? modelId = null)
 	{
+		// FR.34.33: a modelId routes the call to the tracked provider behind that API model; without one the profile path is unchanged.
+		// A known-but-untracked api: model falls back to the profile result (an untracked provider "keeps FR.34.18 as-is"); only a truly
+		// unknown id reads -32602 (the api: prefix or an unknown slug).
+		if (modelId != null)
+		{
+			if (_engineSources.FirstOrDefault(s => s.Handles(modelId)) is { } providerSource)
+				return await providerSource.GetAsync(modelId, cancellationToken);
+
+			if (_apiModels?.Find(modelId) != null)
+				return await GetAsync(profileId, cancellationToken, modelId: null);
+
+			throw new TdcpInvalidParamsException($"Unknown API model '{modelId}'.");
+		}
+
 		if (_engineSources.FirstOrDefault(s => s.Handles(profileId)) is { } engineSource)
 			return await engineSource.GetAsync(profileId, cancellationToken);
 

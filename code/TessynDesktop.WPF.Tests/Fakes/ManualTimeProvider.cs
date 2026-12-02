@@ -7,6 +7,11 @@ public sealed class ManualTimeProvider : TimeProvider
 	private readonly List<ManualTimer> _timers = [];
 	private TimeSpan _now = TimeSpan.Zero;
 
+	/// <summary>Timestamps follow the manual clock too (ticks of <see cref="TimeSpan"/>), so elapsed-time checks see only <see cref="Advance"/>.</summary>
+	public override long GetTimestamp() => _now.Ticks;
+
+	public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
 	public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
 	{
 		var timer = new ManualTimer(this, callback, state);

@@ -187,11 +187,90 @@ public sealed class StatusBarViewModelTests : IDisposable
 		Assert.Equal(string.Empty, StatusBarText.Model(null, null));
 	}
 
+	private static UsageResult Provider(string modelId, UsageWindowDto top, UsageWindowDto bottom, string? usageText = null) =>
+		new(modelId, "DeepSeek V4 Flash", UsageState.Ok, top, bottom, Reset, "api", UsageText: usageText);
+
+	/// <summary>TC.AM.98: an API model reads the provider windows (with the model id); a Claude model returns to the profile bars; usage.changed with the model id refreshes.</summary>
+	[Fact]
+	public async Task TC_AM_98_ApiModel_ReadsProviderUsage_AndSwitchingBackRestoresTheProfileBars()
+	{
+		_client.Usage["default"] = Ok("default", 37, 12);
+		_client.Usage["api:deepseek-v4-flash"] = Provider("api:deepseek-v4-flash",
+			new UsageWindowDto(41, Reset, false, "USD", IsCumulative: true), new UsageWindowDto(73, Reset, false, "Credits", 1440), "Balance: $12.34 left");
+		var (main, bar) = await StartAsync();
+		Assert.False(bar.HasUsageText);
+
+		await main.Session!.OpenAsync("s1", "Top");
+		main.Session.SelectedModel = main.Session.Models.Single(m => m.Id == "api:deepseek-v4-flash");
+
+		Assert.Equal("api:deepseek-v4-flash", _client.UsageModelRequests[^1]);
+		Assert.Equal("Balance: $12.34 left", bar.UsageText);
+		Assert.True(bar.HasUsageText);
+		Assert.Equal("USD: 41%", bar.FiveHourLabel);
+		Assert.StartsWith("Credits: 73%  resets ", bar.SevenDayLabel);
+
+		_client.Usage["api:deepseek-v4-flash"] = Provider("api:deepseek-v4-flash",
+			new UsageWindowDto(50, Reset, false, "USD", IsCumulative: true), new UsageWindowDto(60, Reset, false, "Credits", 1440));
+		_client.RaiseNotification(RemoteProtocol.Events.UsageChanged, new UsageChangedPayload("api:deepseek-v4-flash"));
+		Assert.Equal("USD: 50%", bar.FiveHourLabel);
+
+		main.Session.SelectedModel = main.Session.Models.Single(m => m.Id == "claude-opus-5-5");
+		Assert.Null(_client.UsageModelRequests[^1]);
+		Assert.Equal(37, bar.FiveHourPercent);
+		Assert.StartsWith("5h: 37%  resets ", bar.FiveHourLabel);
+		Assert.Equal(string.Empty, bar.UsageText);
+		Assert.False(bar.HasUsageText);
+	}
+
+	/// <summary>TC.AM.98: a provider result without a balance line shows none, and an unavailable reading clears a previous line.</summary>
+	[Fact]
+	public async Task TC_AM_98_UsageText_IsAbsentWithoutOne_AndClearedWhenTheReadingFails()
+	{
+		_client.Usage["api:deepseek-v4-flash"] = Provider("api:deepseek-v4-flash",
+			new UsageWindowDto(41, Reset, false, "USD", IsCumulative: true), new UsageWindowDto(73, Reset, false, "Credits", 1440));
+		var (main, bar) = await StartAsync();
+
+		await main.Session!.OpenAsync("s1", "Top");
+		main.Session.SelectedModel = main.Session.Models.Single(m => m.Id == "api:deepseek-v4-flash");
+		Assert.True(bar.HasUsage);
+		Assert.False(bar.HasUsageText);
+
+		_client.Usage["api:deepseek-v4-flash"] = Provider("api:deepseek-v4-flash",
+			new UsageWindowDto(41, Reset, false, "USD", IsCumulative: true), new UsageWindowDto(73, Reset, false, "Credits", 1440), "Balance: $1.00 left");
+		_client.RaiseNotification(RemoteProtocol.Events.UsageChanged, new UsageChangedPayload("api:deepseek-v4-flash"));
+		Assert.Equal("Balance: $1.00 left", bar.UsageText);
+
+		_client.Usage["api:deepseek-v4-flash"] = new UsageResult("api:deepseek-v4-flash", "x", UsageState.Unavailable, null, null, null);
+		_client.RaiseNotification(RemoteProtocol.Events.UsageChanged, new UsageChangedPayload("api:deepseek-v4-flash"));
+		Assert.False(bar.HasUsageText);
+	}
+
+	/// <summary>TC.AM.99: a window with UsedUsd shows the amount, a null UsedUsd the plain percentage.</summary>
+	[Fact]
+	public async Task TC_AM_99_UsedUsd_ShowsTheDollarAmount_NullShowsThePercentage()
+	{
+		_client.Usage["default"] = Ok("default", 37, 12);
+		_client.Usage["api:deepseek-v4-flash"] = Provider("api:deepseek-v4-flash",
+			new UsageWindowDto(12, Reset, false, "Today", 1440, UsedUsd: 1.23m), new UsageWindowDto(21, Reset, false, "Month", 43200, UsedUsd: 2.1m));
+		var (main, bar) = await StartAsync();
+
+		await main.Session!.OpenAsync("s1", "Top");
+		main.Session.SelectedModel = main.Session.Models.Single(m => m.Id == "api:deepseek-v4-flash");
+
+		Assert.StartsWith("Today: $1.23 (used)  resets ", bar.FiveHourLabel);
+		Assert.StartsWith("Month: $2.10 (used)  resets ", bar.SevenDayLabel);
+
+		Assert.Equal("Today: 12%", StatusBarText.Window(new UsageWindowDto(12, Reset, true, "Today", 1440), "5h", 300));
+		Assert.DoesNotContain("$", StatusBarText.Window(new UsageWindowDto(12, Reset, false, "Today", 1440, UsedUsd: null), "5h", 300));
+	}
+
 	/// <summary>TC.AM.31: an API session shows the model line, and the plan bars exactly as for any session (no hiding rule, FR.34.18).</summary>
 	[Fact]
 	public async Task TC_AM_31_AnApiSession_ShowsTheApiLine_AndTheSameUsageBars()
 	{
 		_client.Usage["default"] = Ok("default", 37, 12);
+		// A4: the daemon answers an untracked API host with the ordinary profile result.
+		_client.Usage["api:deepseek-v4-flash"] = Ok("default", 37, 12);
 		var (main, bar) = await StartAsync();
 
 		await main.Session!.OpenAsync("s1", "Top");

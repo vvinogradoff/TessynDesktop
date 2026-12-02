@@ -29,7 +29,7 @@ public sealed class WireJson
 		return new RpcOutcome(null, Serialize(new Models.JsonRpcErrorBody(code, message)));
 	}
 
-	public string BuildRequestFrame(string id, string method, JsonElement? paramsElement)
+	public string BuildRequestFrame(string id, string method, JsonElement? paramsElement, string? requestId = null)
 	{
 		using var stream = new MemoryStream();
 		using (var writer = new Utf8JsonWriter(stream))
@@ -38,6 +38,9 @@ public sealed class WireJson
 			writer.WriteString("jsonrpc", Constants.JsonRpc.Version);
 			writer.WriteString("id", id);
 			writer.WriteString("method", method);
+			if (requestId is not null)
+				writer.WriteString(Constants.Delivery.RequestIdField, requestId);
+
 			if (paramsElement is { ValueKind: not JsonValueKind.Undefined and not JsonValueKind.Null } p)
 			{
 				writer.WritePropertyName("params");

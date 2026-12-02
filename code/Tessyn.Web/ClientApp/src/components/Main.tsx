@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTick } from '../App';
+import { actionKeys } from '../lib/delivery';
 import { nowMs } from '../state/appState';
 import { useApp } from '../state/AppContext';
 import { ConfirmDialog } from './Dialogs';
@@ -30,8 +31,8 @@ export function Main() {
 			{state.preview && <PreviewSheet key={state.preview.handle} target={state.preview} onClose={actions.closePreview} />}
 			{settingsOpen && state.session?.detail && <SettingsSheet onClose={() => setSettingsOpen(false)} />}
 			{confirmCompact && (
-				<ConfirmDialog title="Compact session" message="Compact this session? The transcript is replaced by a summary." confirmLabel="Compact"
-					onCancel={() => setConfirmCompact(false)} onConfirm={() => { setConfirmCompact(false); void actions.compact(); }} />
+				<ConfirmDialog title="Compact session" message="Compact this session? The transcript is replaced by a summary." confirmLabel="Compact" actionKey={actionKeys.compact(state.session?.id ?? '')}
+					onCancel={() => setConfirmCompact(false)} onConfirm={async () => { if (await actions.compact()) setConfirmCompact(false); }} />
 			)}
 		</div>
 	);

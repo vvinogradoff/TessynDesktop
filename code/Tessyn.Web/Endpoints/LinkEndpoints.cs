@@ -5,6 +5,7 @@ using Tessyn.Web.Hosting;
 using Tessyn.Web.Link;
 using Tessyn.Web.Models;
 using Tessyn.Web.Options;
+using Tessyn.Web.Push;
 
 namespace Tessyn.Web.Endpoints;
 
@@ -107,7 +108,7 @@ public static class LinkEndpoints
 		return Results.NoContent();
 	}
 
-	private static async Task<IResult> EventsAsync(HttpContext context, LinkTokenValidator tokens, DaemonLinkHub hub, WireJson json)
+	private static async Task<IResult> EventsAsync(HttpContext context, LinkTokenValidator tokens, DaemonLinkHub hub, WireJson json, PushNotifier push)
 	{
 		if (!tokens.IsAuthorized(context.Request))
 			return Results.Unauthorized();
@@ -131,6 +132,8 @@ public static class LinkEndpoints
 				continue;
 
 			hub.Publish(method, item.Params);
+			if (method == Constants.Notifications.AttentionPosted)
+				push.OnAttentionPosted(item.Params);
 		}
 
 		return Results.NoContent();

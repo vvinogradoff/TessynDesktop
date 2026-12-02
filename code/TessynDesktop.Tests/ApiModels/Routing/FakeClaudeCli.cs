@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using TessynDesktop.Services.ApiModels;
 
 namespace TessynDesktop.Tests.ApiModels.Routing;
@@ -218,4 +220,7 @@ internal sealed class ReadTrapKeyStore(IApiKeyStore inner) : IApiKeyStore
 
 	public void Save(string name, string value) => inner.Save(name, value);
 	public bool Delete(string name) => inner.Delete(name);
+
+	public Task<ApiKeyStoreResponse> GetAuthorizedAsync(string name, string url, CancellationToken cancellationToken) =>
+		inner.GetAuthorizedAsync(name, url, cancellationToken);
 }

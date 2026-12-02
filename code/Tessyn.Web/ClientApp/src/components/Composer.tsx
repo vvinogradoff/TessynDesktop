@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent } from 'react';
+import { deliveryState } from '../api/delivery';
 import { getTransport, UploadError } from '../api/rpc';
+import { actionKeys, isBusy } from '../lib/delivery';
+import { ActionButton } from './ActionButton';
 import type { UploadHandle } from '../api/rpc';
 import { attachmentProblem, insertAttachedLine } from '../lib/attach';
 import { readText, writeText } from '../lib/storage';
@@ -34,7 +37,7 @@ export function Composer() {
 
 	const send = async () => {
 		const value = text.trim();
-		if (!value || offline) return;
+		if (!value || offline || isBusy(deliveryState(actionKeys.send(open.id)))) return;
 		setText('');
 		writeText(draftKey, '');
 		const ok = await actions.send(value);
@@ -128,8 +131,8 @@ export function Composer() {
 				</button>
 				<textarea ref={ref} rows={1} value={text} placeholder="Message…" disabled={offline} aria-label="Message" enterKeyHint="enter"
 					onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
-				{running && <button type="button" className="btn stop" onClick={() => void actions.stop()} aria-label="Stop">■ Stop</button>}
-				<button type="button" className="btn primary send" disabled={offline || !text.trim()} onClick={() => void send()}>Send</button>
+				{running && <ActionButton actionKey={actionKeys.stop(open.id)} label="■ Stop" className="btn stop" onClick={() => void actions.stop()} aria-label="Stop" />}
+				<ActionButton actionKey={actionKeys.send(open.id)} label="Send" className="btn primary send" disabled={offline || !text.trim()} onClick={() => void send()} />
 			</div>
 		</div>
 	);

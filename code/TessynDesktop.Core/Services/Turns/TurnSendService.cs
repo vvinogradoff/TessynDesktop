@@ -15,15 +15,17 @@ public sealed class TurnSendService : ITurnSendService
 
 	private readonly ITurnEngine _engine;
 	private readonly ISessionRegistry _registry;
+	private readonly TessynDesktop.Services.ApiModels.ProviderUsageService? _providerUsage;
 
 	// Turns accepted but not finished, per node: a second send that arrives before the first has reached the engine (and set the running
 	// flag) must still be reported as queued.
 	private readonly ConcurrentDictionary<string, int> _pending = new();
 
-	public TurnSendService(ITurnEngine engine, ISessionRegistry registry)
+	public TurnSendService(ITurnEngine engine, ISessionRegistry registry, TessynDesktop.Services.ApiModels.ProviderUsageService? providerUsage = null)
 	{
-		_engine   = engine;
-		_registry = registry;
+		_engine        = engine;
+		_registry      = registry;
+		_providerUsage = providerUsage;
 	}
 
 	/// <inheritdoc />
@@ -32,6 +34,9 @@ public sealed class TurnSendService : ITurnSendService
 		var nodeId = node.NodeId;
 		var queued = _registry.IsSessionRunning(nodeId) || _engine.IsBusy(nodeId) || _pending.TryGetValue(nodeId, out var waiting) && waiting > 0;
 		var turnId = Guid.NewGuid().ToString(Constants.Turns.TurnIdFormat);
+
+		// FR.34.32: a human-prompt send (the WPF send path) invalidates and refetches the provider usage of the node's stored model.
+		_providerUsage?.NotifySend(nodeId);
 
 		_pending.AddOrUpdate(nodeId, 1, (_, count) => count + 1);
 		_ = Task.Run(() => RunAsync(new TurnRequest(node, text, settings, IsNewBranch: newBranch, turnId, clientRequestId, AutoCompact: autoCompact)));

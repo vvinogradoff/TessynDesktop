@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AttentionAnswer, AttentionItemDto, AttentionKind } from '../api/types';
+import { actionKeys } from '../lib/delivery';
 import { APPROVE_ON_PC, elevatedRunOf, isInProgress, outcomeLine, runningItems } from '../lib/elevated';
 import { formatSmartTime } from '../lib/format';
 import { recommendedValues, restoreValues, toAnswers } from '../lib/questionnaire';
@@ -7,6 +8,7 @@ import type { QuestionnaireDraft, QuestionValue, QuestionValues } from '../lib/q
 import { readJson, readText, removeKey, writeJson, writeText } from '../lib/storage';
 import { nowMs } from '../state/appState';
 import { useApp } from '../state/AppContext';
+import { ActionButton } from './ActionButton';
 import { ElevatedFacts, ElevatedRunBody } from './ElevatedRunCard';
 import { Markdown } from './Markdown';
 import { QuestionnaireView } from './QuestionnaireView';
@@ -123,9 +125,9 @@ function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply
 			<textarea id={`${item.id}-note`} rows={2} placeholder="Reply..." value={text} onChange={(e) => onText(e.target.value)} aria-label={`Reply to A${item.number}`}
 				onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canReply) { e.preventDefault(); onReply(); } }} />
 			<div className="card-actions">
-				<button type="button" className="btn primary" disabled={!canReply} onClick={onReply}>Reply</button>
+				<ActionButton actionKey={actionKeys.reply(nodeId)} label="Reply" className="btn primary" disabled={!canReply} onClick={onReply} />
 				<span className="spacer" />
-				<button type="button" className="btn" onClick={onDismiss}>{DISMISS_LABEL[item.kind]}</button>
+				<ActionButton actionKey={actionKeys.dismiss(nodeId, item.id)} label={DISMISS_LABEL[item.kind]} className="btn" onClick={onDismiss} />
 			</div>
 		</article>
 	);
@@ -241,9 +243,7 @@ export function FocusView() {
 			)}
 			{withText.length > 0 && (
 				<div className="send-all">
-					<button type="button" className="btn primary" onClick={() => void send(withText)}>
-						Send answers ({withText.length})
-					</button>
+					<ActionButton actionKey={actionKeys.reply(nodeId)} label={`Send answers (${withText.length})`} className="btn primary" onClick={() => void send(withText)} />
 				</div>
 			)}
 		</div>

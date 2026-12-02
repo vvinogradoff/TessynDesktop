@@ -1,4 +1,5 @@
 // FR.33 on Tessyn Web: the pickers follow the engine of the chosen model (FR.33.2, FR.33.3, FR.33.5), and the web always sends its choice (FR.25.24).
+import { formatUsd } from './format';
 import type { CatalogResult, CodexHelloStatusDto, EngineId, ModelOptionDto, ProfileOptionDto, UsageResult, UsageWindowDto } from '../api/types';
 
 export const CLAUDE: EngineId = 'claude';
@@ -132,6 +133,25 @@ export function usageBars(usage: UsageResult): UsageBar[] {
 	add(usage.fiveHour, '5h');
 	add(usage.sevenDay, '7d');
 	return bars;
+}
+
+/**
+ * FR.34.31: the text of a bar. A dollars window shows its amount in the label (`Today: $1.23 (used)`); otherwise `<label>: <pct>%`.
+ * `resetText` is appended as "resets …" unless the window is stale or cumulative (a cumulative window has no reset to show).
+ */
+export function usageBarText(bar: UsageBar, resetText: string): string {
+	const w = bar.window;
+	const pct = Math.max(0, Math.min(100, Math.round(w.utilization)));
+	const head = w.usedUsd !== undefined && w.usedUsd !== null ? `${bar.name}: ${formatUsd(w.usedUsd)} (used)` : `${bar.name}: ${pct}%`;
+	return !w.isStale && !w.isCumulative ? `${head}  resets ${resetText}` : head;
+}
+
+/** FR.34.33: the model id `usage.get` carries — only for an API model (catalog provider, or an `api:` id); undefined for any other. */
+export function usageModelId(catalog: CatalogResult | null, modelId: string | undefined): string | undefined {
+	if (!modelId) return undefined;
+	const m = catalog?.models.find((x) => x.id === modelId);
+	if (m ? isApiModel(m) : modelId.startsWith('api:')) return modelId;
+	return undefined;
 }
 
 export const DESKTOP_ONLY_NOTE = 'Sign in to ChatGPT in the desktop app. Codex and profile settings are changed there.';
