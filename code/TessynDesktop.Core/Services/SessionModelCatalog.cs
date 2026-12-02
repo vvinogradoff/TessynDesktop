@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using TessynDesktop.Codex;
 using TessynDesktop.Models;
+using TessynDesktop.Services.ApiModels;
 
 namespace TessynDesktop.Services;
 
@@ -34,9 +35,11 @@ public sealed partial class SessionModelCatalog : ISessionModelCatalog
 	{
 		var claude = _claude.GetCachedModels();
 		var gpt    = (_codex?.Models ?? []).Select(Gpt);
-		return claude.Where(m => m.Provider != ModelProvider.Ollama).Select(Claude)
+		// Default order of the pickers (FR.34.9): Claude, GPT, Local, API.
+		return claude.Where(m => m.Provider is not (ModelProvider.Ollama or ModelProvider.Api)).Select(Claude)
 			.Concat(gpt)
 			.Concat(claude.Where(m => m.Provider == ModelProvider.Ollama).Select(Claude))
+			.Concat(claude.Where(m => m.Provider == ModelProvider.Api).Select(Claude))
 			.ToList();
 	}
 
@@ -46,7 +49,7 @@ public sealed partial class SessionModelCatalog : ISessionModelCatalog
 		if (string.IsNullOrWhiteSpace(modelId) || string.Equals(modelId, Constants.Remote.DefaultOptionId, StringComparison.OrdinalIgnoreCase))
 			return null;
 
-		if (_codex?.Find(modelId) is { } gpt)
+		if (!ApiModelIds.IsApiModelId(modelId) && _codex?.Find(modelId) is { } gpt)
 			return Gpt(gpt);
 
 		var claude = _claude.GetCachedModels().FirstOrDefault(m =>
@@ -59,11 +62,12 @@ public sealed partial class SessionModelCatalog : ISessionModelCatalog
 		_codex?.Find(modelId) is { } gpt ? string.Format(Constants.Codex.Usage.ModelLabelFormat, gpt.DisplayName) : null;
 
 	/// <inheritdoc />
-	public bool IsGpt(string? modelId) => _codex?.Find(modelId) is not null;
+	public bool IsGpt(string? modelId) => !ApiModelIds.IsApiModelId(modelId) && _codex?.Find(modelId) is not null;
 
 	/// <inheritdoc />
 	public bool LooksLikeGpt(string? modelId) =>
 		!string.IsNullOrWhiteSpace(modelId)
+		&& !ApiModelIds.IsApiModelId(modelId)   // FR.34.9: an API id is never a GPT model, whatever follows the prefix
 		&& (modelId.StartsWith(Constants.Codex.Catalog.GptPrefix, StringComparison.OrdinalIgnoreCase) || OSeriesPattern().IsMatch(modelId))
 		&& !IsClaudeCatalogModel(modelId);
 
@@ -76,7 +80,11 @@ public sealed partial class SessionModelCatalog : ISessionModelCatalog
 
 	/// <inheritdoc />
 	public IReadOnlyList<ModelEffortOptionModel> EffortsFor(string? modelId) =>
-		_codex?.Find(modelId) is { } gpt ? gpt.Efforts : ClaudeEfforts();
+		!ApiModelIds.IsApiModelId(modelId) && _codex?.Find(modelId) is { } gpt ? gpt.Efforts : EffortsOfClaudeModel(modelId);
+
+	/// <summary>The Claude list, or none for an API model whose definition turns reasoning off (FR.34.9).</summary>
+	private IReadOnlyList<ModelEffortOptionModel> EffortsOfClaudeModel(string? modelId) =>
+		ApiModelIds.IsApiModelId(modelId) && Find(modelId)?.Claude is { SupportsReasoning: false } ? [] : ClaudeEfforts();
 
 	/// <inheritdoc />
 	public string? EffectiveEffort(string? modelId, string? effort)
@@ -102,8 +110,13 @@ public sealed partial class SessionModelCatalog : ISessionModelCatalog
 	}
 
 	private SessionModelEntryModel Claude(ClaudeModelInfo model) =>
-		new(model.Id, model.DisplayName, Constants.SessionEngines.Claude, model.Provider, ClaudeEfforts(), null, false,
-			Constants.Codex.Catalog.DefaultInputModalities, null, model);
+		model.Provider == ModelProvider.Api
+			? new(model.Id, model.DisplayName, Constants.SessionEngines.Claude, model.Provider, model.SupportsReasoning ? ClaudeEfforts() : [], null, false,
+				model.SupportsVision ? Constants.Codex.Catalog.DefaultInputModalities : TextOnlyModalities, null, model)
+			: new(model.Id, model.DisplayName, Constants.SessionEngines.Claude, model.Provider, ClaudeEfforts(), null, false,
+				Constants.Codex.Catalog.DefaultInputModalities, null, model);
+
+	private static readonly string[] TextOnlyModalities = [Constants.ApiCatalog.TextModality];
 
 	private SessionModelEntryModel Gpt(CodexCatalogModel model) =>
 		new(model.Id, model.DisplayName, Constants.SessionEngines.Codex, ModelProvider.OpenAI, model.Efforts, model.DefaultEffort, model.IsDefault,

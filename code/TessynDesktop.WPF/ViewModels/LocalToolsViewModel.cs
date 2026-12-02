@@ -30,7 +30,7 @@ public sealed partial class LocalToolItemViewModel : ObservableObject
 
 /// <summary>
 /// The Local Tool Profile of the open session's directory (FR.12.21 to FR.12.23): a Tools button that is a master switch on a short click and opens the
-/// checklist when held, every change stored at once through <c>localTools.set</c>. Shown only while the selected model runs locally; dimmed when off.
+/// checklist when held, every change stored at once through <c>localTools.set</c>. Shown only while the selected model is a local or an API one (FR.34.21: one stored selection for each, kept apart); dimmed when off.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed partial class LocalToolsViewModel : ObservableObject
@@ -39,7 +39,8 @@ public sealed partial class LocalToolsViewModel : ObservableObject
 	private readonly ILogger _logger;
 	private readonly SessionOptionsViewModel _options;
 	private string? _directoryId;
-	private bool _isLocalModel;
+	private bool _showsTools;
+	private bool _isApiKind;
 	private LocalToolsDto? _profile;
 	private bool _applying;
 	private int _token;
@@ -103,20 +104,35 @@ public sealed partial class LocalToolsViewModel : ObservableObject
 		Idle = LoadAsync(directoryId, ++_token);
 	}
 
-	/// <summary>The model the user picked; only a local one shows the control.</summary>
+	/// <summary>
+	/// The model the user picked; a local or an API one shows the control (FR.34.21). Switching between the two shows the other kind's own selection and
+	/// master switch, read from the daemon again.
+	/// </summary>
 	public void SetModel(ModelProvider? provider)
 	{
-		_isLocalModel = provider == ModelProvider.Ollama;
+		_showsTools = provider is ModelProvider.Ollama or ModelProvider.Api;
+		var apiKind = provider == ModelProvider.Api;
+		var changed = apiKind != _isApiKind;
+		_isApiKind = apiKind;
 		UpdateVisibility();
+
+		if (changed && _directoryId is { } directoryId)
+		{
+			_profile = null;
+			IsLoaded = false;
+			Idle = LoadAsync(directoryId, ++_token);
+		}
 	}
 
-	private void UpdateVisibility() => IsVisible = _isLocalModel && _directoryId != null;
+	private void UpdateVisibility() => IsVisible = _showsTools && _directoryId != null;
 
 	private async Task LoadAsync(string directoryId, int token)
 	{
 		try
 		{
-			var profile = await _client.LocalToolsGetAsync(directoryId);
+			var profile = _isApiKind
+				? await _client.LocalToolsGetAsync(directoryId, RemoteProtocol.LocalTools.KindApi)
+				: await _client.LocalToolsGetAsync(directoryId);
 			if (token == _token)
 				Apply(profile);
 		}
@@ -180,13 +196,16 @@ public sealed partial class LocalToolsViewModel : ObservableObject
 			return;
 
 		var token = _token;
+		var apiKind = _isApiKind;
 		var seq = ++_storeSeq;
 		var native = NativeTools.Where(t => t.IsChecked).Select(t => t.Id).ToList();
 		var servers = McpServers.Where(s => s.IsChecked).Select(s => s.Id).ToList();
 		IsEnabled = enabled;   // shows at once
 		try
 		{
-			var stored = await _client.LocalToolsSetAsync(directoryId, enabled, native, IncludeCmxMcp, servers);
+			var stored = apiKind
+				? await _client.LocalToolsSetAsync(directoryId, RemoteProtocol.LocalTools.KindApi, enabled, native, IncludeCmxMcp, servers)
+				: await _client.LocalToolsSetAsync(directoryId, enabled, native, IncludeCmxMcp, servers);
 			if (token == _token && seq == _storeSeq)   // a newer store has been sent since: this answer is stale
 				_profile = stored;
 		}

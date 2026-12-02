@@ -18,7 +18,7 @@ public interface IClaudeProcessManager
 	/// <summary>
 	/// Spawns a claude process for one user turn (One-shot Mode, FR.19). Writes userMessage to
 	/// stdin, reads stdout as stream-json events, calls onEvent for each parsed event, then exits.
-	/// When ollamaBaseUrl is set the process is routed to local Ollama (no profile/proxy).
+	/// The <paramref name="route"/> (FR.34.10) decides where the process sends its requests: Anthropic (null), local Ollama or an API model through the gateway, which mints its token for <paramref name="nodeId"/>.
 	/// <paramref name="disallowNativeScheduling"/> passes <c>--disallowed-tools</c> for the native
 	/// scheduling tools (FR.19.10), hard-blocking what the instruction-block redirect (FR.14.11)
 	/// only advises against. <paramref name="localToolSpec"/> and <paramref name="strictMcpConfig"/>
@@ -37,12 +37,13 @@ public interface IClaudeProcessManager
 		string? profileConfigDir = null,
 		string? effort = null,
 		string? mcpConfigPath = null,
-		string? ollamaBaseUrl = null,
+		ModelRoute? route = null,
 		bool disableTools = false,
 		bool chrome = false,
 		bool disallowNativeScheduling = false,
 		LocalToolSpec? localToolSpec = null,
 		bool strictMcpConfig = false,
+		string? nodeId = null,
 		CancellationToken cancellationToken = default);
 
 	/// <summary>

@@ -9,6 +9,7 @@ export const DEFAULT_ID = 'default';
 export const GROUP_CLAUDE = 'Claude';
 export const GROUP_GPT = 'GPT (ChatGPT plan)';
 export const GROUP_LOCAL = 'Local';
+export const GROUP_API = 'API';
 
 /** FR.33.3: Ultra means Codex-native sub-agents, which the session tree cannot see. */
 const HIDDEN_EFFORTS = new Set(['ultra']);
@@ -26,6 +27,13 @@ export const engineOfModel = (m: ModelOptionDto): EngineId => m.engine ?? CLAUDE
 export const engineOfProfile = (p: ProfileOptionDto): EngineId => p.engine ?? CLAUDE;
 
 /**
+ * FR.34.9: an API model is one with provider 'api' or with a provider this client does not know. It never falls into the Claude group.
+ * No provider (the Default entry, an older daemon) is Claude.
+ */
+export const isApiModel = (m: ModelOptionDto): boolean =>
+	!!m.provider && m.provider !== 'anthropic' && m.provider !== 'ollama' && m.provider !== 'openAI' && engineOfModel(m) !== CODEX;
+
+/**
  * The engine of a model id (FR.33.4): the catalog's tag; a model not in the catalog keeps the session's own engine
  * (the daemon's rule while the GPT list is unknown), else Claude.
  */
@@ -36,7 +44,7 @@ export function modelEngine(catalog: CatalogResult | null, modelId: string, sess
 }
 
 /**
- * The model picker (FR.33.2): Default first (ungrouped), then Claude, GPT (ChatGPT plan) with Codex's default model first, and Local.
+ * The model picker (FR.33.2): Default first (ungrouped), then Claude, GPT (ChatGPT plan) with Codex's default model first, Local, and API (FR.34.9).
  * An empty GPT group carries the catalog's hint line instead (no ChatGPT profile signed in).
  */
 export function modelGroups(catalog: CatalogResult | null): { defaults: ModelOptionDto[]; groups: ModelGroup[] } {
@@ -45,13 +53,15 @@ export function modelGroups(catalog: CatalogResult | null): { defaults: ModelOpt
 	const rest = models.filter((m) => m.id !== DEFAULT_ID);
 	const local = rest.filter((m) => m.provider === 'ollama');
 	const gpt = rest.filter((m) => engineOfModel(m) === CODEX);
-	const claude = rest.filter((m) => engineOfModel(m) !== CODEX && m.provider !== 'ollama');
+	const api = rest.filter(isApiModel);
+	const claude = rest.filter((m) => engineOfModel(m) !== CODEX && m.provider !== 'ollama' && !isApiModel(m));
 	gpt.sort((a, b) => Number(!!b.isDefault) - Number(!!a.isDefault)); // stable: Codex's order otherwise
 	const groups: ModelGroup[] = [];
 	if (claude.length > 0) groups.push({ label: GROUP_CLAUDE, models: claude });
 	if (gpt.length > 0) groups.push({ label: GROUP_GPT, models: gpt });
 	else if (catalog?.gptHint) groups.push({ label: GROUP_GPT, models: [], hint: catalog.gptHint });
 	if (local.length > 0) groups.push({ label: GROUP_LOCAL, models: local });
+	if (api.length > 0) groups.push({ label: GROUP_API, models: api });
 	return { defaults, groups };
 }
 

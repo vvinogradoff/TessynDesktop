@@ -381,6 +381,112 @@ public sealed class ToolbarViewModelTests
 		Assert.False(pane.LocalTools.IsVisible);
 	}
 
+	private static CatalogResult LocalAndApiCatalog() => new(
+		[new ModelOptionDto("default", "Default", null), new ModelOptionDto("llama", "Llama", ModelProvider.Ollama), new ModelOptionDto("opus", "Opus", ModelProvider.Anthropic),
+			new ModelOptionDto("api:deepseek-v4-flash", "DeepSeek V4 Flash", ModelProvider.Api)],
+		["default"],
+		[new ProfileOptionDto("default", "Default")]);
+
+	[Fact]
+	public async Task TC_AM_66_the_tools_button_is_shown_for_a_local_or_an_api_model_and_hidden_for_claude()
+	{
+		StatefulOptions();
+		_client.Catalog = LocalAndApiCatalog();
+		_client.LocalToolsGetHandler = _ => Profile();
+		using var pane = await OpenedAsync(configure: s => s.DirectoryId = "d1");
+		await pane.LoadCatalogAsync();
+
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "api:deepseek-v4-flash");
+		Assert.True(pane.LocalTools.IsVisible);
+
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "llama");
+		Assert.True(pane.LocalTools.IsVisible);
+
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "opus");
+		Assert.False(pane.LocalTools.IsVisible);
+	}
+
+	[Fact]
+	public async Task TC_AM_67_switching_between_a_local_and_an_api_model_shows_each_ones_own_selection_and_switch()
+	{
+		StatefulOptions();
+		_client.Catalog = LocalAndApiCatalog();
+		_client.LocalToolsGetByKindHandler = (_, kind) => kind == "api"
+			? new LocalToolsDto(false, ["Grep"], true, [], ["Read", "Grep"], [])
+			: new LocalToolsDto(true, ["Read"], false, [], ["Read", "Grep"], []);
+		_client.LocalToolsGetHandler = _ => new LocalToolsDto(true, ["Read"], false, [], ["Read", "Grep"], []);
+		using var pane = await OpenedAsync(configure: s => s.DirectoryId = "d1");
+		await pane.LoadCatalogAsync();
+
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "llama");
+		await pane.LocalTools.Idle;
+		Assert.True(pane.LocalTools.IsEnabled);
+		Assert.Equal(["Read"], pane.LocalTools.NativeTools.Where(t => t.IsChecked).Select(t => t.Id));
+		Assert.False(pane.LocalTools.IncludeCmxMcp);
+
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "api:deepseek-v4-flash");
+		await pane.LocalTools.Idle;
+		Assert.False(pane.LocalTools.IsEnabled);
+		Assert.Equal(["Grep"], pane.LocalTools.NativeTools.Where(t => t.IsChecked).Select(t => t.Id));
+		Assert.True(pane.LocalTools.IncludeCmxMcp);
+		Assert.Contains("localTools.get:d1:api", _client.Calls);
+
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "llama");
+		await pane.LocalTools.Idle;
+		Assert.True(pane.LocalTools.IsEnabled);
+		Assert.Equal(["Read"], pane.LocalTools.NativeTools.Where(t => t.IsChecked).Select(t => t.Id));
+	}
+
+	[Fact]
+	public async Task TC_AM_67_68_an_edit_while_an_api_model_is_selected_is_stored_as_the_api_selection_and_the_master_switch_flips_it()
+	{
+		StatefulOptions();
+		_client.Catalog = LocalAndApiCatalog();
+		_client.LocalToolsGetByKindHandler = (_, _) => new LocalToolsDto(false, ["Read"], false, [], ["Read", "Grep"], []);
+		var stored = new List<(string Kind, bool Enabled, IReadOnlyList<string> Tools)>();
+		_client.LocalToolsSetByKindHandler = (_, kind, enabled, tools, cmx, servers) =>
+		{
+			stored.Add((kind, enabled, tools));
+			return new LocalToolsDto(enabled, tools, cmx, servers, ["Read", "Grep"], []);
+		};
+		using var pane = await OpenedAsync(configure: s => s.DirectoryId = "d1");
+		await pane.LoadCatalogAsync();
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "api:deepseek-v4-flash");
+		await pane.LocalTools.Idle;
+
+		await pane.LocalTools.ToggleEnabledCommand.ExecuteAsync(null);   // off (all tools) to on (the selection applies)
+		Assert.True(pane.LocalTools.IsEnabled);
+
+		pane.LocalTools.NativeTools.Single(t => t.Id == "Grep").IsChecked = true;
+		await pane.LocalTools.Idle;
+
+		Assert.Equal(["api:True:Read", "api:True:Read,Grep"], stored.Select(s => $"{s.Kind}:{s.Enabled}:{string.Join(',', s.Tools)}"));
+		Assert.DoesNotContain(_client.Calls, c => c.StartsWith("localTools.set:d1") && !c.EndsWith(":api"));
+	}
+
+	[Fact]
+	public async Task LocalTools_PickingClaudeOrLocalModelsReadsNothingNew_OnlyTheSwitchBetweenLocalAndApiReloads()
+	{
+		StatefulOptions();
+		_client.Catalog = LocalAndApiCatalog();
+		_client.LocalToolsGetHandler = _ => Profile();
+		using var pane = await OpenedAsync(configure: s => s.DirectoryId = "d1");
+		await pane.LoadCatalogAsync();
+		var readsAtOpen = _client.Calls.Count(c => c.StartsWith("localTools.get", StringComparison.Ordinal));
+		Assert.Equal(1, readsAtOpen);   // as on master: once per directory, whatever the model
+
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "opus");
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "llama");
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "opus");
+		await pane.LocalTools.Idle;
+		Assert.Equal(readsAtOpen, _client.Calls.Count(c => c.StartsWith("localTools.get", StringComparison.Ordinal)));   // Claude <-> local: no further read
+
+		pane.SelectedModel = pane.Models.Single(m => m.Id == "api:deepseek-v4-flash");
+		await pane.LocalTools.Idle;
+		Assert.Equal(readsAtOpen + 1, _client.Calls.Count(c => c.StartsWith("localTools.get", StringComparison.Ordinal)));
+		Assert.Contains("localTools.get:d1:api", _client.Calls);   // the API kind's own selection, read once
+	}
+
 	[Fact]
 	public async Task LocalTools_ReadTheProfileOfTheSessionsDirectoryOnce()
 	{

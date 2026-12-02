@@ -47,6 +47,18 @@ public sealed class DialogService : IDialogService
 		return outcome.Accepted ? outcome.ChoiceId : null;
 	}
 
+	public async Task<KeyDialogResult?> KeyAsync(KeyDialogRequest request)
+	{
+		var dialog = new DialogViewModel(DialogKind.Key, request.Title, request.Prompt, request.ConfirmText, Constants.DialogTexts.Cancel)
+		{
+			InputText = request.InitialName,
+			NameReadOnly = request.NameReadOnly,
+			Validate = request.ValidateName,
+		};
+		var outcome = await ShowAsync(dialog).ConfigureAwait(false);
+		return outcome.Accepted && outcome.Secret != null ? new KeyDialogResult(outcome.Text ?? string.Empty, outcome.Secret) : null;
+	}
+
 	public void CancelPending()
 	{
 		DialogViewModel? open;

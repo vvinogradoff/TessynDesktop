@@ -63,7 +63,7 @@ internal sealed class CodexPipelineHarness : IAsyncDisposable
 		return node;
 	}
 
-	public static TurnSettings Gpt(string model = "gpt-6.2-sol", string? effort = "low") => new(model, effort, null, "ChatGPT", null, false, false, null, null);
+	public static TurnSettings Gpt(string model = "gpt-6.2-sol", string? effort = "low") => new(model, effort, null, "ChatGPT", ModelRoute.Anthropic, false, false, null, null);
 
 	public Task<TurnOutcome> RunInteractiveAsync(SessionNodeModel node, string message, TurnSettings settings, ITurnObserver? observer = null, bool autoCompact = false) =>
 		Interactive.RunAsync(new TurnRequest(node, message, settings, false, AutoCompact: autoCompact), observer).WaitAsync(TimeSpan.FromSeconds(20));

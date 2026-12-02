@@ -31,7 +31,8 @@ public sealed class StatusBarViewModelTests : IDisposable
 		_client.Directories = [_b.Directory("d1", "Repo", [], _b.Session("s1", "Top"))];
 		_client.Sessions["s1"] = FakeSession.WithEntries(3, "Session s1");
 		_client.Catalog = new CatalogResult(
-			[new ModelOptionDto("default", "Default", null), new ModelOptionDto("claude-opus-5-5", "Opus 5.5", ModelProvider.Anthropic), new ModelOptionDto("qwen3", "Qwen 3", ModelProvider.Ollama)],
+			[new ModelOptionDto("default", "Default", null), new ModelOptionDto("claude-opus-5-5", "Opus 5.5", ModelProvider.Anthropic), new ModelOptionDto("qwen3", "Qwen 3", ModelProvider.Ollama),
+				new ModelOptionDto("api:deepseek-v4-flash", "DeepSeek V4 Flash", ModelProvider.Api)],
 			["default"], [new ProfileOptionDto("default", "Default"), new ProfileOptionDto("p2", "Work")]);
 
 		var store = new JsonClientStateStore(new AppPaths(_root), NullLogger<JsonClientStateStore>.Instance, TimeSpan.FromMilliseconds(10));
@@ -175,12 +176,30 @@ public sealed class StatusBarViewModelTests : IDisposable
 		Assert.Equal(string.Empty, bar.ModelText);
 	}
 
+	/// <summary>TC.AM.31: the model line has no price part for any model; an API model shows its display name and "API", Ollama still "local".</summary>
 	[Fact]
-	public void ModelText_NamesThePriceWhenTheDaemonGaveOne()
+	public void TC_AM_31_ModelText_HasNoPrice_AnApiModelShowsItsDisplayNameAndApi()
 	{
-		Assert.Equal("claude-opus-5-5  ·  in $5.00 / out $25.00 per 1M", StatusBarText.Model("claude-opus-5-5", ModelProvider.Anthropic, 5, 25));
-		Assert.Equal("claude-opus-5-5", StatusBarText.Model("claude-opus-5-5", ModelProvider.Anthropic, 0, 0));
-		Assert.Equal("qwen3  ·  local", StatusBarText.Model("qwen3", ModelProvider.Ollama, 5, 25));
+		Assert.Equal("claude-opus-5-5", StatusBarText.Model("claude-opus-5-5", ModelProvider.Anthropic));
+		Assert.Equal("qwen3  ·  local", StatusBarText.Model("qwen3", ModelProvider.Ollama));
+		Assert.Equal("DeepSeek V4 Flash  ·  API", StatusBarText.Model("api:deepseek-v4-flash", ModelProvider.Api, "DeepSeek V4 Flash"));
+		Assert.Equal("api:x  ·  API", StatusBarText.Model("api:x", ModelProvider.Api));
 		Assert.Equal(string.Empty, StatusBarText.Model(null, null));
+	}
+
+	/// <summary>TC.AM.31: an API session shows the model line, and the plan bars exactly as for any session (no hiding rule, FR.34.18).</summary>
+	[Fact]
+	public async Task TC_AM_31_AnApiSession_ShowsTheApiLine_AndTheSameUsageBars()
+	{
+		_client.Usage["default"] = Ok("default", 37, 12);
+		var (main, bar) = await StartAsync();
+
+		await main.Session!.OpenAsync("s1", "Top");
+		main.Session.SelectedModel = main.Session.Models.Single(m => m.Id == "api:deepseek-v4-flash");
+
+		Assert.Equal("DeepSeek V4 Flash  ·  API", bar.ModelText);
+		Assert.True(bar.HasUsage);
+		Assert.Equal(37, bar.FiveHourPercent);
+		Assert.Equal(12, bar.SevenDayPercent);
 	}
 }

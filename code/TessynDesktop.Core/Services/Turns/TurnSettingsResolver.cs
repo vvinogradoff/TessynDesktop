@@ -23,6 +23,7 @@ public sealed class TurnSettingsResolver : ITurnSettingsResolver
 	private readonly ISessionEngineRouter? _engines;
 	private readonly TessynDesktop.Codex.ICodexProfileResolver? _codexProfiles;
 	private readonly TessynDesktop.Codex.CodexProfileNaming _codexNaming = new();
+	private readonly IModelRouteResolver _routes;
 
 	public TurnSettingsResolver(
 		IAppSettingsService appSettings,
@@ -33,8 +34,10 @@ public sealed class TurnSettingsResolver : ITurnSettingsResolver
 		IProfileResolver? resolver = null,
 		ISessionModelSettings? modelSettings = null,
 		ISessionEngineRouter? engines = null,
-		TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null)
+		TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null,
+		IModelRouteResolver? routes = null)
 	{
+		_routes        = routes ?? new ModelRouteResolver(appSettings, models);
 		_engines       = engines;
 		_codexProfiles = codexProfiles;
 		_appSettings = appSettings;
@@ -64,7 +67,7 @@ public sealed class TurnSettingsResolver : ITurnSettingsResolver
 
 				var gptDirectory = _appSettings.Settings.Tree.FirstOrDefault(d =>
 					string.Equals(d.Path, node.WorkingDirectory, StringComparison.OrdinalIgnoreCase));
-				return new TurnSettings(gptTurn.ModelId, gptTurn.Effort, null, choice.DisplayName, null, false, Chrome: false, null, gptDirectory, choice.Profile);
+				return new TurnSettings(gptTurn.ModelId, gptTurn.Effort, null, choice.DisplayName, ModelRoute.Anthropic, false, Chrome: false, null, gptDirectory, choice.Profile);
 			}
 		}
 
@@ -79,18 +82,19 @@ public sealed class TurnSettingsResolver : ITurnSettingsResolver
 		var stampedProfileName = profile.IsDefault ? await _labels.GetDefaultLabelAsync() : profile.DisplayName;
 		var profileConfigDir   = profile.ConfigDir;
 
-		var turn      = _modelSettings.ResolveTurn(node, options);
-		var modelId   = turn.ModelId;
-		var effort    = turn.Effort;
-		var modelInfo = string.IsNullOrEmpty(modelId)
-			? null
-			: _models.GetCachedModels().FirstOrDefault(m => m.Id == modelId);
+		var turn    = _modelSettings.ResolveTurn(node, options);
+		var modelId = turn.ModelId;
+		var effort  = turn.Effort;
 
-		var ollamaBaseUrl = modelInfo?.Provider == ModelProvider.Ollama ? _appSettings.Settings.OllamaBaseUrl : null;
-		var disableTools  = modelInfo is { Provider: ModelProvider.Ollama, SupportsTools: false };
-		var directory     = _appSettings.Settings.Tree.FirstOrDefault(d =>
+		// FR.34.10, FR.34.23: the one route resolver. A route that cannot be built (an API model that is gone or has no key, no listener)
+		// refuses the turn like a pin to a missing profile: nothing is written to the transcript.
+		var route = _routes.Resolve(modelId);
+		if (!route.IsResolved)
+			throw new TdcpException(route.Error!);
+
+		var directory = _appSettings.Settings.Tree.FirstOrDefault(d =>
 			string.Equals(d.Path, node.WorkingDirectory, StringComparison.OrdinalIgnoreCase));
 
-		return new TurnSettings(modelId, effort, profileConfigDir, stampedProfileName, ollamaBaseUrl, disableTools, Chrome: false, modelInfo, directory);
+		return new TurnSettings(modelId, effort, profileConfigDir, stampedProfileName, route.Route!, route.DisableTools, Chrome: false, route.ModelInfo, directory);
 	}
 }

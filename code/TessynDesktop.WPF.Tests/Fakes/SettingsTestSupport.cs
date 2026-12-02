@@ -43,6 +43,7 @@ public static class SettingsTestSupport
 	[
 		RemoteProtocol.SettingsApi.Capability, RemoteProtocol.SoundApi.Capability, RemoteProtocol.TelegramApi.Capability, RemoteProtocol.RelayApi.Capability,
 		RemoteProtocol.McpApi.Capability, RemoteProtocol.ModelsApi.Capability, RemoteProtocol.ProfilesAdmin.Capability,
+		RemoteProtocol.ApiModelsApi.Capability,
 	];
 
 	/// <summary>Announces the capabilities of the Settings window (all of them unless some are given).</summary>

@@ -36,4 +36,7 @@ public sealed class DirectoryNodeModel
 	/// (see <see cref="TessynDesktop.Services.LocalToolProfileResolver"/>). Ignored for Anthropic models.
 	/// </summary>
 	public LocalToolProfileModel? LocalToolProfile { get; set; }
+
+	/// <summary>Tool/MCP profile for API models under this directory (FR.34.21), kept apart from <see cref="LocalToolProfile"/>. Null = all tools.</summary>
+	public LocalToolProfileModel? ApiToolProfile { get; set; }
 }

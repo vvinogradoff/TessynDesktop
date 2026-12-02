@@ -14,7 +14,7 @@ namespace TessynDesktop.Tests.Services.Turns;
 internal sealed record ProcessCall(
 	string WorkingDirectory, string ClaudePath, string? SessionId, string Message, string? Model, string? ProfileConfigDir,
 	string? Effort, string? McpConfigPath, string? OllamaBaseUrl, bool DisableTools, bool Chrome, bool DisallowNativeScheduling,
-	LocalToolSpec? LocalToolSpec, bool StrictMcpConfig);
+	LocalToolSpec? LocalToolSpec, bool StrictMcpConfig, ModelRoute? Route = null, string? NodeId = null);
 
 /// <summary>Process manager whose launches follow a script: the n-th launch runs the n-th behaviour (nothing when the script is exhausted).</summary>
 /// <remarks>Created by Claude</remarks>
@@ -45,13 +45,13 @@ internal sealed class ScriptedProcessManager : IClaudeProcessManager
 	public async Task SendMessageAsync(
 		string workingDirectory, string claudePath, string? sessionId, string userMessage,
 		Action<ClaudeStreamEvent> onEvent, string? model = null, string? profileConfigDir = null,
-		string? effort = null, string? mcpConfigPath = null, string? ollamaBaseUrl = null,
+		string? effort = null, string? mcpConfigPath = null, ModelRoute? route = null,
 		bool disableTools = false, bool chrome = false, bool disallowNativeScheduling = false,
-		LocalToolSpec? localToolSpec = null, bool strictMcpConfig = false,
+		LocalToolSpec? localToolSpec = null, bool strictMcpConfig = false, string? nodeId = null,
 		CancellationToken cancellationToken = default)
 	{
 		var call = new ProcessCall(workingDirectory, claudePath, sessionId, userMessage, model, profileConfigDir, effort, mcpConfigPath,
-			ollamaBaseUrl, disableTools, chrome, disallowNativeScheduling, localToolSpec, strictMcpConfig);
+			route?.OllamaBaseUrl, disableTools, chrome, disallowNativeScheduling, localToolSpec, strictMcpConfig, route, nodeId);
 
 		OnLaunch?.Invoke(call);
 

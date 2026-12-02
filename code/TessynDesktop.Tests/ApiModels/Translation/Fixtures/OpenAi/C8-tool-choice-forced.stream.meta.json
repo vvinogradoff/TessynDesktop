@@ -1,0 +1,9 @@
+{
+  "status": 200,
+  "headers": {
+    "date": "Tue, 01 Dec 2026 08:07:41 GMT",
+    "content-type": "text/event-stream",
+    "transfer-encoding": "chunked",
+    "cache-control": "no-cache"
+  }
+}

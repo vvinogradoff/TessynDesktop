@@ -16,12 +16,13 @@ public interface IClaudeStreamingSessionManager
 {
 	/// <summary>
 	/// Ensures a streaming process is running for <paramref name="nodeId"/>, spawning one with
-	/// <paramref name="spawnParams"/> if none is currently alive. <paramref name="onEvent"/> is
+	/// <paramref name="spawnParams"/> if none is currently alive. A live process whose route differs from
+	/// <see cref="StreamingSpawnParams.Route"/> is stopped and started again (FR.34.13). <paramref name="onEvent"/> is
 	/// (re)bound as the event callback for the process's lifetime — every call updates it, so a
 	/// caller whose instance changed (e.g. a new <c>TurnController</c> after a session reload)
 	/// still receives events from an already-running process. Callers are expected to hold the
 	/// per-node turn lock before calling this, so concurrent spawns for the same node are not
-	/// expected. Returns <c>true</c> if a new process was spawned, <c>false</c> if one was already alive.
+	/// expected. Returns <c>true</c> if a new process was spawned (also after a route change), <c>false</c> if one was already alive.
 	/// </summary>
 	bool EnsureStarted(string nodeId, StreamingSpawnParams spawnParams, Action<ClaudeStreamEvent> onEvent);
 
@@ -45,6 +46,12 @@ public interface IClaudeStreamingSessionManager
 
 	/// <summary>True when a streaming process is currently alive for this node.</summary>
 	bool IsAlive(string nodeId);
+
+	/// <summary>
+	/// The route the live process of this node was started with (FR.34.13); null when none is alive. A manager that does not
+	/// track routes returns null, which callers treat as "unknown, assume equal".
+	/// </summary>
+	ModelRoute? GetRoute(string nodeId) => null;
 
 	/// <summary>Kills the streaming process for this node, if one is alive (FR.19.5). No-op otherwise.</summary>
 	void Stop(string nodeId);

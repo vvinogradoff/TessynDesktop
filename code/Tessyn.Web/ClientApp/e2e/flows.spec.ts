@@ -159,7 +159,9 @@ test.describe('mobile flows', () => {
 		const effort = page.getByTestId('effort-select');
 		const profile = page.getByTestId('profile-select');
 		await expect(model).toHaveValue('gpt-6.2-sol');
-		await expect(model.locator('optgroup')).toHaveCount(3);
+		await expect(model.locator('optgroup')).toHaveCount(4); // Claude, GPT, Local, API (FR.34.25)
+		await expect(model.locator('optgroup[label="API"] option')).toHaveText(['DeepSeek V4 Flash']);
+		await expect(model.locator('optgroup[label="Claude"] option[value="api:deepseek-v4-flash"]')).toHaveCount(0); // TC.AM.75: never under Claude
 		await expect(model.locator('optgroup[label="GPT (ChatGPT plan)"] option').first()).toHaveText('GPT-6.2-Sol'); // Codex's default first
 		await expect(effort).toHaveValue('xhigh');
 		await expect(effort.locator('option')).toHaveText(['Default', 'Low', 'Medium', 'High', 'Xhigh']);

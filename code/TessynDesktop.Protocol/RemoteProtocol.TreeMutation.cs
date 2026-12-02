@@ -93,5 +93,17 @@ public static partial class RemoteProtocol
 
 		/// <summary><c>localTools.set { directoryId, enabled, nativeTools[], includeCmxMcp, includedMcpServerIds[] }</c> stores the profile and answers it like get.</summary>
 		public const string SetMethod = "localTools.set";
+
+		/// <summary>
+		/// Optional <c>kind</c> param of both methods (FR.34.21): which of the folder's two selections: <see cref="KindLocal"/> (the default when absent, for
+		/// Ollama models) or <see cref="KindApi"/> (for API models, default all tools).
+		/// </summary>
+		public const string KindParam = "kind";
+
+		/// <summary>The selection of local (Ollama) models.</summary>
+		public const string KindLocal = "local";
+
+		/// <summary>The selection of API models.</summary>
+		public const string KindApi = "api";
 	}
 }

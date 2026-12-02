@@ -34,6 +34,7 @@ public sealed class SessionTurnService : ISessionTurnService
 	private readonly IReadOnlyList<ITurnProgressSink> _progressSinks;
 	private readonly TessynDesktop.Codex.ICodexProfileResolver? _codexProfiles;
 	private readonly UserEntryIdLocator _userEntries;
+	private readonly IModelRouteResolver _routes;
 
 	// Per-node SemaphoreSlim(1,1): prevents concurrent --resume on the same ClaudeSessionId.
 	private readonly ConcurrentDictionary<string, SemaphoreSlim> _turnLocks = new();
@@ -57,8 +58,10 @@ public sealed class SessionTurnService : ISessionTurnService
 		IProfileSwitchService? profileSwitch = null,
 		ISessionModelSettings? modelSettings = null,
 		TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null,
-		ISessionEntryReader? entries = null)
+		ISessionEntryReader? entries = null,
+		IModelRouteResolver? routes = null)
 	{
+		_routes           = routes ?? new ModelRouteResolver(appSettings, modelService);
 		_codexProfiles    = codexProfiles;
 		_userEntries      = new UserEntryIdLocator(entries);
 		_engines          = engines;
@@ -184,7 +187,11 @@ public sealed class SessionTurnService : ISessionTurnService
 			// The profile this turn uses: the per-turn choice, else the pinned (ProfileId) / last-recorded one, else Default.
 			// A pinned profile that no longer resolves is an error, never a silent fallback to Default.
 			// A live streaming process ignores the per-turn options (below), so a per-turn profile is not resolved for it.
-			var perTurnProfile = engine.IsAlive(node.NodeId) ? null : turnOptions?.ProfileName;
+			// FR.34.10, FR.34.13: the turn's route. A live streaming process serves a headless turn only when its route equals this one;
+			// otherwise it is stopped below and the turn runs on its own route.
+			var routeResolution = isCodex ? null : _routes.Resolve(turnModel.ModelId);
+			var restartLive     = routeResolution is { IsResolved: true } && engine.IsAlive(node.NodeId) && !engine.IsAliveOn(node.NodeId, routeResolution.Route!);
+			var perTurnProfile  = engine.IsAlive(node.NodeId) && !restartLive ? null : turnOptions?.ProfileName;
 
 			// FR.33.5: a Codex turn runs on a ChatGPT profile (its pin, exact, else the inherit rule); a Claude turn on a Claude profile.
 			TessynDesktop.Codex.CodexProfileChoice? codexProfile = null;
@@ -200,6 +207,11 @@ public sealed class SessionTurnService : ISessionTurnService
 				profile = _profileResolver.Resolve(node, ResolveProfileName(node), perTurnProfile);
 				refusal = profile.IsResolved ? null : profile.Error;
 			}
+
+			// FR.34.23: an API model that is gone, has no key, or has no listener refuses the turn before any process starts, like a pin to a
+			// missing profile (FR.12.27): nothing is written to the transcript.
+			if (refusal == null && routeResolution is { IsResolved: false })
+				refusal = routeResolution.Error;
 
 			if (refusal != null)
 			{
@@ -231,7 +243,7 @@ public sealed class SessionTurnService : ISessionTurnService
 			// and extends the on-disk JSONL, but the already-running persistent process has no way to
 			// notice — its own in-memory context silently falls behind, so its next answer looks like
 			// it "forgot" the headless-sourced exchange. See docs/issues/Streaming-Headless-Context-Divergence.md.
-			if (engine.IsAlive(node.NodeId))
+			if (engine.IsAlive(node.NodeId) && !restartLive)
 			{
 				if (turnOptions != null && (turnOptions.ModelId != null || turnOptions.Effort != null || turnOptions.ProfileName != null))
 					_log.Information("Turn for node {NodeId} is redirected into the live streaming process: per-turn model/effort/profile options are ignored", node.NodeId);
@@ -241,6 +253,13 @@ public sealed class SessionTurnService : ISessionTurnService
 				return streamed;
 			}
 
+			if (restartLive)
+			{
+				// FR.34.13: the live process runs on another route. It is stopped; this turn starts its own process on the resolved route.
+				_log.Information("Streaming process of node {NodeId} runs on another route than this turn; stopping it", node.NodeId);
+				engine.Stop(node.NodeId);
+			}
+
 			// ISSUE.013 R1/R3/R7: a per-turn profile change moves the session (no cascade) and records the ProfileId pin.
 			if (!isCodex)
 				_profileSwitch?.RecordTurnProfile(node, stampedProfileName);
@@ -248,13 +267,11 @@ public sealed class SessionTurnService : ISessionTurnService
 
 			var effectiveModelId = turnModel.ModelId;
 			var effort           = turnModel.Effort;
-			var modelInfo        = string.IsNullOrEmpty(effectiveModelId)
+			var modelInfo        = routeResolution?.ModelInfo ?? (string.IsNullOrEmpty(effectiveModelId)
 				? null
-				: _modelService.GetCachedModels().FirstOrDefault(m => m.Id == effectiveModelId);
-			var ollamaBaseUrl    = modelInfo?.Provider == ModelProvider.Ollama
-				? _appSettings.Settings.OllamaBaseUrl
-				: null;
-			var disableTools     = modelInfo is { Provider: ModelProvider.Ollama, SupportsTools: false };
+				: _modelService.GetCachedModels().FirstOrDefault(m => string.Equals(m.Id, effectiveModelId, StringComparison.OrdinalIgnoreCase)));
+			var route            = routeResolution?.Route ?? ModelRoute.Anthropic;
+			var disableTools     = routeResolution?.DisableTools ?? false;
 
 			// Local Tool Profile (FR.12.21): a tool-capable local Ollama model gets the directory's
 			// curated --tools list plus a filtered, --strict-mcp-config'd --mcp-config instead of the
@@ -262,7 +279,7 @@ public sealed class SessionTurnService : ISessionTurnService
 			// the same way as for the interactive path.
 			var directoryModel = _appSettings.Settings.Tree.FirstOrDefault(d =>
 				string.Equals(d.Path, node.WorkingDirectory, StringComparison.OrdinalIgnoreCase));
-			var settings       = new TurnSettings(effectiveModelId, effort, profileConfigDir, stampedProfileName, ollamaBaseUrl, disableTools,
+			var settings       = new TurnSettings(effectiveModelId, effort, profileConfigDir, stampedProfileName, route, disableTools,
 				Chrome: false, modelInfo, directoryModel, codexProfile?.Profile);
 			var preparation    = await engine.PrepareTurnAsync(node, settings);
 

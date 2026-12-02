@@ -174,7 +174,7 @@ internal sealed class RecordingRelayConnector : IRelayConnectorService
 /// <remarks>Created by Claude</remarks>
 internal sealed class ScriptedModelService : IClaudeModelService
 {
-	public List<ClaudeModelInfo> Models { get; set; } = [new("claude-opus-5-5", "opus", "Opus 5.5", InputPricePerMillion: 4m, OutputPricePerMillion: 20m), new("claude-sonnet-5-5", "sonnet", "Sonnet 5.5", InputPricePerMillion: 2m, OutputPricePerMillion: 10m)];
+	public List<ClaudeModelInfo> Models { get; set; } = [new("claude-opus-5-5", "opus", "Opus 5.5"), new("claude-sonnet-5-5", "sonnet", "Sonnet 5.5")];
 	public Func<CancellationToken, Task>? OnRefresh { get; set; }
 	public List<ClaudeModelInfo> AfterRefresh { get; set; } = [];
 	public int Refreshes { get; private set; }

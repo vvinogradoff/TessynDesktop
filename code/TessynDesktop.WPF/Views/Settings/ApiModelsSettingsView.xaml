@@ -1,0 +1,131 @@
+<UserControl x:Class="TessynDesktop.WPF.Views.Settings.ApiModelsSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:TessynDesktop.WPF.Views.Settings">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/TessynDesktop.WPF;component/Views/Settings/SettingsResources.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <DockPanel Margin="16,4,16,16">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource SettingsHint}" Text="{Binding UnavailableText}" Visibility="{Binding IsAvailable, Converter={StaticResource InvertedBoolToVis}}" />
+        <DockPanel Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVis}}">
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource SettingsHint}" Margin="0,8,0,8" Text="{Binding Help}" />
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                <Button Style="{StaticResource SettingsButton}" Content="Add model" Command="{Binding AddModelCommand}" AutomationProperties.Name="Add model" />
+            </StackPanel>
+            <s:SectionMessages DockPanel.Dock="Bottom" Margin="0,8,0,0" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <!-- Column headings (the rows use the same proportions). -->
+                    <Grid Margin="0,0,0,2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="2*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="84" />
+                            <ColumnDefinition Width="34" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Style="{StaticResource SettingsHint}" Text="Display name" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource SettingsHint}" Text="Endpoint URL" Margin="4,3,0,0" />
+                        <TextBlock Grid.Column="2" Style="{StaticResource SettingsHint}" Text="Model name" Margin="4,3,0,0" />
+                        <TextBlock Grid.Column="3" Style="{StaticResource SettingsHint}" Text="API key" Margin="4,3,0,0" />
+                        <TextBlock Grid.Column="4" Style="{StaticResource SettingsHint}" Text="Type" Margin="4,3,0,0" />
+                    </Grid>
+                    <ItemsControl x:Name="Models" ItemsSource="{Binding Rows}" Focusable="False" AutomationProperties.Name="API models">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,6" Padding="0,0,0,4" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                    <StackPanel>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="2*" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="130" />
+                                                <ColumnDefinition Width="96" />
+                                                <ColumnDefinition Width="84" />
+                                                <ColumnDefinition Width="34" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox Grid.Column="0" Text="{Binding DisplayName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Display name" />
+                                            <TextBox Grid.Column="1" Margin="4,0,0,0" Text="{Binding EndpointUrl, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Endpoint URL" />
+                                            <TextBox Grid.Column="2" Margin="4,0,0,0" Text="{Binding ModelName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Model name" />
+                                            <ComboBox Grid.Column="3" Margin="4,0,0,0" ItemsSource="{Binding KeyOptions}" SelectedItem="{Binding KeyOption, Mode=TwoWay}" AutomationProperties.Name="API key" />
+                                            <ComboBox Grid.Column="4" Margin="4,0,0,0" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding TypeChoice, Mode=TwoWay}" AutomationProperties.Name="Type" />
+                                            <Button Grid.Column="5" Margin="4,0,0,0" Padding="8,2" Content="{Binding TestText}" IsEnabled="{Binding CanTest}" ToolTip="{Binding TestTooltip}"
+                                                    ToolTipService.ShowOnDisabled="True"
+                                                    Command="{Binding DataContext.TestCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                    AutomationProperties.Name="Test" />
+                                            <Button Grid.Column="6" Margin="4,0,0,0" Padding="6,2" Content="✕"
+                                                    Command="{Binding DataContext.RemoveModelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                    AutomationProperties.Name="Remove model" />
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource SettingsHint}" Text="{Binding TestResultText}" Visibility="{Binding HasTestResult, Converter={StaticResource BoolToVis}}"
+                                                   AutomationProperties.Name="Test result" />
+                                        <TextBlock Style="{StaticResource SettingsHint}" Text="{Binding KeyMissingText}" />
+                                        <TextBlock Style="{StaticResource SettingsError}" Text="{Binding ErrorText}" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"
+                                                   AutomationProperties.Name="Row error" />
+                                        <Expander Header="Advanced" IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Margin="0,4,0,0" AutomationProperties.Name="Advanced" AutomationProperties.AutomationId="ApiModelAdvanced">
+                                            <StackPanel Margin="12,6,0,4">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <StackPanel Margin="0,0,16,0">
+                                                        <TextBlock Style="{StaticResource SettingsHint}" Text="Context window" />
+                                                        <TextBox Width="120" Text="{Binding ContextWindowText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Context window" />
+                                                    </StackPanel>
+                                                    <StackPanel Margin="0,0,16,0">
+                                                        <TextBlock Style="{StaticResource SettingsHint}" Text="Max output tokens" />
+                                                        <TextBox Width="120" Text="{Binding MaxOutputText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Max output tokens" />
+                                                    </StackPanel>
+                                                    <StackPanel>
+                                                        <TextBlock Style="{StaticResource SettingsHint}" Text="Orchestration tier" />
+                                                        <ComboBox Width="130" ItemsSource="{Binding Tiers}" SelectedItem="{Binding Tier, Mode=TwoWay}" AutomationProperties.Name="Orchestration tier" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                                <TextBlock Style="{StaticResource SettingsHint}" Text="{Binding DataContext.ContextWindowHint, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                                    <CheckBox Margin="0,0,16,0" Content="Image input (vision)" IsChecked="{Binding SupportsVision, Mode=TwoWay}" AutomationProperties.Name="Image input (vision)" />
+                                                    <CheckBox Margin="0,0,16,0" Content="Reasoning" IsChecked="{Binding SupportsReasoning, Mode=TwoWay}" AutomationProperties.Name="Reasoning" />
+                                                    <CheckBox Content="Echo reasoning" IsChecked="{Binding EchoReasoning, Mode=TwoWay}" IsEnabled="{Binding EchoReasoningEnabled}" AutomationProperties.Name="Echo reasoning" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Expander>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Style="{StaticResource SettingsLabel}" Text="Stored keys" />
+                    <TextBlock Style="{StaticResource SettingsHint}" Margin="0,0,0,4" Text="Keys are write-only: their values are never shown. These act at once." />
+                    <ItemsControl ItemsSource="{Binding StoredKeys}" Focusable="False" AutomationProperties.Name="Stored keys">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Name}" Margin="0,0,12,0" />
+                                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource SettingsHint}" Margin="0" Text="{Binding UsedByText}" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                        <Button Padding="8,2" Margin="4,0,0,0" Content="Replace value…"
+                                                Command="{Binding DataContext.ReplaceKeyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{Binding Name, StringFormat=Replace value of {0}}" />
+                                        <Button Padding="8,2" Margin="4,0,0,0" Content="Delete"
+                                                Command="{Binding DataContext.DeleteKeyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{Binding Name, StringFormat=Delete key {0}}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DockPanel>
+</UserControl>

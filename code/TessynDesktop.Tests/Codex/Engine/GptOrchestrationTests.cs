@@ -182,7 +182,7 @@ public sealed class GptOrchestrationTests : IAsyncLifetime
 		foreach (var name in new[] { "spawn_session", "create_session", "set_session_model", "orchestrate_parallel", "orchestrate_pipeline" })
 		{
 			var description = tools!["tools"]!.AsArray().Single(t => t!["name"]!.GetValue<string>() == name)!["description"]!.GetValue<string>();
-			Assert.EndsWith(Constants.Codex.Texts.GptToolDescription, description);
+			Assert.EndsWith(Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription, description);   // FR.34.22 adds the API sentence after the GPT one
 		}
 	}
 }
