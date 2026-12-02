@@ -1,0 +1,104 @@
+name: Release
+
+# Manual release (FR.35): builds the selected ref, tags it v<version> and publishes "Tessyn <version>" with the zip and its SHA-256.
+# The version is 1.2.0.<run number> (VersionPrefix in code/Directory.Build.props + BuildNumber).
+on:
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: Mark the release as a pre-release
+        type: boolean
+        default: false
+      notes:
+        description: Release notes (added above the generated notes)
+        type: string
+        default: ''
+      skipTests:
+        description: Skip the test run
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      # Set the repository variable SIGNING_ENABLED to 'true' once code signing is configured (see the signing step).
+      SIGNING_ENABLED: ${{ vars.SIGNING_ENABLED }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Unit and integration tests (gate)
+        if: ${{ !inputs.skipTests }}
+        shell: pwsh
+        run: |
+          dotnet test code/TessynDesktop.Tests -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test code/Tessyn.Web.Tests -c Release
+          exit $LASTEXITCODE
+
+      # The WPF tests need a desktop and touch the clipboard; they report but do not gate.
+      - name: WPF tests (not gating)
+        if: ${{ !inputs.skipTests }}
+        continue-on-error: true
+        run: dotnet test code/TessynDesktop.WPF.Tests -c Release
+
+      - name: Build the package
+        id: build
+        shell: pwsh
+        run: ./tools/release/Publish-Release.ps1 -BuildNumber ${{ github.run_number }} -Phase Build
+
+      # Placeholder: runs only when the repository variable SIGNING_ENABLED is 'true'. Replace the body with the chosen provider's
+      # signing call (for example Azure Trusted Signing or signtool with a certificate from a secret). It must sign our own
+      # .exe and .dll files in the package folder, before it is zipped.
+      - name: Sign our binaries
+        if: ${{ env.SIGNING_ENABLED == 'true' }}
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem '${{ steps.build.outputs.package }}' -Recurse -Include 'Tessyn*.exe', 'Tessyn*.dll'
+          Write-Host "Would sign $($files.Count) file(s); no signing provider is configured yet."
+          throw 'SIGNING_ENABLED is true but the signing step is not implemented.'
+
+      - name: Zip and hash the package
+        shell: pwsh
+        run: ./tools/release/Publish-Release.ps1 -BuildNumber ${{ github.run_number }} -Phase Package
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tessyn-${{ steps.build.outputs.version }}-win-x64
+          path: |
+            ${{ steps.build.outputs.zip }}
+            ${{ steps.build.outputs.zip }}.sha256
+          if-no-files-found: error
+
+      - name: Create the tag and the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+          ZIP: ${{ steps.build.outputs.zip }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          $arguments = @(
+            'release', 'create', "v$env:VERSION", $env:ZIP, "$env:ZIP.sha256",
+            '--target', '${{ github.sha }}',
+            '--title', "Tessyn $env:VERSION",
+            '--generate-notes'
+          )
+          if ($env:NOTES) { $arguments += @('--notes', $env:NOTES) }
+          if ($env:PRERELEASE -eq 'true') { $arguments += '--prerelease' }
+          gh @arguments
+          exit $LASTEXITCODE
