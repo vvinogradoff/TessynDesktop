@@ -624,14 +624,24 @@ public sealed class McpRegistryServiceTests : IDisposable
 		var live = Stored("live");
 		var stop = false;
 		var wrong = 0;
+		var boundaries = 0;   // incremented before and after every upsert
 		var reader = new Thread(() =>
 		{
 			// What the turn path does, without the lock: read the value, the URL, the value again; only a value that did not change across the URL read counts.
+			// A reader that is descheduled for several writes can see the value go A, B, A and judge a consistent object wrong, so an iteration only counts when
+			// at most one write boundary was crossed during it: then the value cannot have flipped twice, and a URL changed without its secret is still caught.
 			while (!Volatile.Read(ref stop))
 			{
+				var boundariesBefore = Volatile.Read(ref boundaries);
+				// The barriers keep an optimizing (Release) JIT from folding the two reads of the value into one, which would make "did not change across the URL read" always true.
 				var before = live.StaticHeaderValue;
+				Thread.MemoryBarrier();
 				var url = live.Url;
+				Thread.MemoryBarrier();
 				var after = live.StaticHeaderValue;
+				if (Volatile.Read(ref boundaries) - boundariesBefore > 1)
+					continue;
+
 				if (before == after && ((url == urlB && before == "value-for-a") || (url == urlA && before == "value-for-b")))
 					Interlocked.Increment(ref wrong);
 			}
@@ -641,7 +651,9 @@ public sealed class McpRegistryServiceTests : IDisposable
 		for (var i = 0; i < 1500; i++)
 		{
 			var toB = i % 2 == 0;
+			Interlocked.Increment(ref boundaries);
 			_service.Upsert(new McpServerUpsertRequest(Id: "live", Url: toB ? urlB : urlA, StaticHeaderValue: toB ? "value-for-b" : "value-for-a"));
+			Interlocked.Increment(ref boundaries);
 		}
 
 		Volatile.Write(ref stop, true);
