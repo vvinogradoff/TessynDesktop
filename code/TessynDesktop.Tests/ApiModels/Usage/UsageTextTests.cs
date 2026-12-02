@@ -46,6 +46,23 @@ public sealed class UsageTextTests : IDisposable
 	}
 
 	[Fact]
+	public async Task UsageText_Venice_WithoutBundle_ShowsUsdOnly()
+	{
+		var result = await Venice(null, 3);
+
+		Assert.Equal("USD left $3.00", result.UsageText);
+	}
+
+	[Fact]
+	public async Task UsageText_Venice_WithNeitherBalance_IsNull()
+	{
+		var result = await Venice(null, null);
+
+		Assert.Equal(UsageState.Ok, result.State);
+		Assert.Null(result.UsageText);
+	}
+
+	[Fact]
 	public async Task UsageText_Venice_FollowsTheLatestBalance_NotTheBaseline()
 	{
 		await Venice(40, 10);

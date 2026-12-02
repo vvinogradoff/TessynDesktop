@@ -111,6 +111,9 @@ public static partial class Constants
 			public const string VeniceLineFormat = "Credits left {0:0.##} · USD left {1:$0.00}";
 			public const string VeniceLineCreditsOnlyFormat = "Credits left {0:0.##}";
 
+			/// <summary>Venice "USD left $3.00" for a balance with dollars but no bundled credits (FR.34.31, A7).</summary>
+			public const string VeniceLineUsdOnlyFormat = "USD left {0:$0.00}";
+
 			/// <summary>OpenRouter "Limit left $99.58"; without a limit the line asks the User to confirm it.</summary>
 			public const string LimitLeftFormat = "Limit left {0:$0.00}";
 			public const string ConfirmLimitText = "Confirm your limit on OpenRouter";

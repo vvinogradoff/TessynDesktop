@@ -566,7 +566,9 @@ public sealed class ProviderUsageService : IEngineUsageSource, IDisposable
 				? VeniceUsd is { } leftUsd
 					? string.Format(CultureInfo.InvariantCulture, Constants.ApiModels.Usage.VeniceLineFormat, left, leftUsd)
 					: string.Format(CultureInfo.InvariantCulture, Constants.ApiModels.Usage.VeniceLineCreditsOnlyFormat, left)
-				: null;
+				: VeniceUsd is { } onlyUsd
+					? string.Format(CultureInfo.InvariantCulture, Constants.ApiModels.Usage.VeniceLineUsdOnlyFormat, onlyUsd)
+					: null;
 
 			return (top, bottom, text);
 		}
