@@ -165,7 +165,8 @@ export interface AttentionAnswer { itemId: string; text: string; questions?: Att
 export interface AttentionReplyResult { answeredIds: string[]; skippedIds: string[]; turnStarted: boolean }
 
 /** `openAI` for GPT models (the daemon's camelCase enum). */
-export type ModelProvider = 'anthropic' | 'ollama' | 'openAI';
+/** 'api' is an API model of the user's hosted provider (FR.34.9); a value this client does not know is treated as 'api', never as Claude. */
+export type ModelProvider = 'anthropic' | 'ollama' | 'openAI' | 'api';
 export interface ModelEffortDto { id: string; description?: string }
 export interface ModelOptionDto {
 	id: string;

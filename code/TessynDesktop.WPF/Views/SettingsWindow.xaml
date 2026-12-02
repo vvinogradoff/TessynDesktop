@@ -30,6 +30,7 @@
             <TabItem Header="Web access" AutomationProperties.Name="Web access tab"><s:WebAccessSettingsView DataContext="{Binding WebAccess}" /></TabItem>
             <TabItem Header="MCP servers" AutomationProperties.Name="MCP servers tab"><s:McpSettingsView DataContext="{Binding Mcp}" /></TabItem>
             <TabItem Header="Models and profiles" AutomationProperties.Name="Models and profiles tab"><s:ModelsProfilesSettingsView DataContext="{Binding ModelsProfiles}" /></TabItem>
+            <TabItem Header="API Models" AutomationProperties.Name="API Models tab"><s:ApiModelsSettingsView DataContext="{Binding ApiModels}" /></TabItem>
             <TabItem Header="Appearance" AutomationProperties.Name="Appearance tab"><s:AppearanceSettingsView DataContext="{Binding Appearance}" /></TabItem>
             <TabItem Header="Colours" AutomationProperties.Name="Colours tab"><s:ColoursSettingsView DataContext="{Binding Colours}" /></TabItem>
             <TabItem Header="Previews" AutomationProperties.Name="Previews tab" Visibility="{Binding HasPreviews, Converter={StaticResource BoolToVis}}"><s:PreviewsSettingsView DataContext="{Binding Previews}" /></TabItem>

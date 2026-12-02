@@ -6,7 +6,8 @@ namespace Tessyn.Web.E2E.Tests.Harness;
 /// <remarks>Created by Claude</remarks>
 public sealed class FakeAgentMcpServer : IAgentMcpServer
 {
-	public int Port => 0;
+	/// <summary>A listener port like a started daemon has (FR.34.14: an API turn is refused without one). Set 0 to simulate a down listener.</summary>
+	public int Port { get; set; } = 54321;
 
 	public void Start()
 	{

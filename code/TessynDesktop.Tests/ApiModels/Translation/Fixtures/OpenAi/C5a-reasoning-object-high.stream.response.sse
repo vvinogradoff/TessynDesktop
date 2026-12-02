@@ -1,0 +1,26 @@
+data: {"id":"gen-1796112429-cz2NAKUoE4VhV4eIbz5t","object":"chat.completion.chunk","created":1796112429,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"Morph","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":"The","reasoning_details":[{"type":"reasoning.text","text":"The","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112429-cz2NAKUoE4VhV4eIbz5t","object":"chat.completion.chunk","created":1796112429,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"Morph","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" user asks for weather","reasoning_details":[{"type":"reasoning.text","text":" user asks for weather","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112429-cz2NAKUoE4VhV4eIbz5t","object":"chat.completion.chunk","created":1796112429,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"Morph","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" in Paris. \"Think carefully","reasoning_details":[{"type":"reasoning.text","text":" in Paris. \"Think carefully","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+: OPENROUTER PROCESSING
+
+data: {"id":"gen-1796112429-cz2NAKUoE4VhV4eIbz5t","object":"chat.completion.chunk","created":1796112429,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"Morph","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":" first\" — maybe they want reasoning. I should just call the tool. Let me consider: the instruction says think carefully first. I can briefly note what I'll do, then call.\n\nI'll call get_weather for Paris.","reasoning_details":[{"type":"reasoning.text","text":" first\" — maybe they want reasoning. I should just call the tool. Let me consider: the instruction says think carefully first. I can briefly note what I'll do, then call.\n\nI'll call get_weather for Paris.","format":"unknown","index":0}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112429-cz2NAKUoE4VhV4eIbz5t","object":"chat.completion.chunk","created":1796112429,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"Morph","choices":[{"index":0,"delta":{"content":"I'll check the current weather for Paris.","role":"assistant"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112429-cz2NAKUoE4VhV4eIbz5t","object":"chat.completion.chunk","created":1796112429,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"Morph","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"id":"call-2903cfe5-7b9a-46f0-bf39-3a7905125806","type":"function","function":{"name":"get_weather","arguments":""}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112429-cz2NAKUoE4VhV4eIbz5t","object":"chat.completion.chunk","created":1796112429,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"Morph","choices":[{"index":0,"delta":{"content":null,"role":"assistant","tool_calls":[{"index":0,"function":{"arguments":"{\"city\":\"Paris\"}"}}]},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1796112429-cz2NAKUoE4VhV4eIbz5t","object":"chat.completion.chunk","created":1796112429,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"Morph","choices":[{"index":0,"delta":{"content":"","role":"assistant","reasoning":null},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}]}
+
+data: {"id":"gen-1796112429-cz2NAKUoE4VhV4eIbz5t","object":"chat.completion.chunk","created":1796112429,"model":"deepseek/deepseek-v4.1-flash-1017","provider":"Morph","service_tier":null,"choices":[{"index":0,"delta":{"content":"","role":"assistant"},"finish_reason":"tool_calls","native_finish_reason":"tool_calls"}],"usage":{"prompt_tokens":320,"completion_tokens":106,"total_tokens":426,"cost":0.000074,"is_byok":false,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":0,"audio_tokens":0,"video_tokens":0},"cost_details":{"upstream_inference_cost":0.000074,"upstream_inference_prompt_cost":0.00001888,"upstream_inference_completions_cost":0.00005512},"completion_tokens_details":{"reasoning_tokens":106,"image_tokens":0,"audio_tokens":0}}}
+
+data: [DONE]
+

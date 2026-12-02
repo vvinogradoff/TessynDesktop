@@ -12,8 +12,8 @@ namespace TessynDesktop.WPF.ViewModels.Settings;
 
 /// <summary>
 /// The Settings window (W6a, W6b): one tab per section. The daemon's sections (General, Notifications, Telegram) are versioned and saved with the window's Save button together
-/// with the client sections (Appearance, Screensaver, Keyboard shortcuts); the Telegram token, the web link, the MCP registry and the model refresh act at once. It follows
-/// <c>settings.changed</c> and <c>mcp.changed</c> while open. A section whose capability the daemon does not announce shows a note instead of its controls. Contains no WPF types.
+/// with the client sections (Appearance, Screensaver, Keyboard shortcuts); the API Models tab (FR.34.6) is an editor of the Save too; the Telegram token, the web link, the MCP registry, the model refresh and the stored API keys act at once. It follows
+/// <c>settings.changed</c>, <c>mcp.changed</c> and <c>apiModels.changed</c> while open. A section whose capability the daemon does not announce shows a note instead of its controls. Contains no WPF types.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed partial class SettingsViewModel : ObservableObject, IDisposable
@@ -62,6 +62,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 		WebAccess = new WebAccessSectionViewModel(client, loggers.CreateLogger<WebAccessSectionViewModel>());
 		Mcp = new McpSectionViewModel(client, dialogs, editorPresenter, loggers.CreateLogger<McpSectionViewModel>());
 		ModelsProfiles = new ModelsProfilesSectionViewModel(client, profiles, loggers.CreateLogger<ModelsProfilesSectionViewModel>());
+		ApiModels = new ApiModelsSectionViewModel(client, dialogs, loggers.CreateLogger<ApiModelsSectionViewModel>());
 		Appearance = new AppearanceSectionViewModel(store);
 		Screensaver = new ScreensaverSectionViewModel(store, picker);
 		Keyboard = new KeyboardSectionViewModel(store, commands);
@@ -86,6 +87,9 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
 	public ModelsProfilesSectionViewModel ModelsProfiles { get; }
 
+	/// <summary>The API Models tab (FR.34.6): an editor of the window's Save.</summary>
+	public ApiModelsSectionViewModel ApiModels { get; }
+
 	public AppearanceSectionViewModel Appearance { get; }
 
 	public ScreensaverSectionViewModel Screensaver { get; }
@@ -109,7 +113,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 	public bool HasError => !string.IsNullOrEmpty(ErrorText);
 
 	/// <summary>The sections the window's Save button applies.</summary>
-	private IEnumerable<ISettingsEditor> Editors => Previews == null ? [General, Notifications, Telegram, Appearance, Colours, Screensaver, Keyboard, Startup, FocusGuard] : [General, Notifications, Telegram, Appearance, Colours, Screensaver, Keyboard, Startup, Previews, FocusGuard];
+	private IEnumerable<ISettingsEditor> Editors => Previews == null ? [General, Notifications, Telegram, ApiModels, Appearance, Colours, Screensaver, Keyboard, Startup, FocusGuard] : [General, Notifications, Telegram, ApiModels, Appearance, Colours, Screensaver, Keyboard, Startup, Previews, FocusGuard];
 
 	public bool HasChanges => Editors.Any(e => e.HasChanges);
 
@@ -150,7 +154,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 			Notifications.InitializeAsync(RemoteProtocol.SettingsApi.Capability),
 			Telegram.InitializeAsync(RemoteProtocol.SettingsApi.Capability),
 			WebAccess.InitializeAsync(),
-			Mcp.InitializeAsync());
+			Mcp.InitializeAsync(),
+			ApiModels.InitializeAsync());
 	}
 
 	/// <summary>Saves every section with edits. Each reports its own result; the window says only whether everything went through.</summary>
@@ -198,6 +203,10 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 		else if (notification.TryGetMcpChanged(out _))
 		{
 			_ui.Post(() => _ = Mcp.OnChangedAsync());
+		}
+		else if (notification.TryGetApiModelsChanged(out _))
+		{
+			_ui.Post(() => _ = ApiModels.OnChangedAsync());
 		}
 	}
 

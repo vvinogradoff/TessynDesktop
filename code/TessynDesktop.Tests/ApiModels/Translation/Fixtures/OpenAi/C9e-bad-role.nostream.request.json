@@ -1,0 +1,11 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "messages": [
+    {
+      "role": "wizard",
+      "content": "hi"
+    }
+  ],
+  "max_tokens": 50,
+  "stream": false
+}

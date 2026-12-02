@@ -20,13 +20,13 @@ internal sealed class CompactionProcessManagerFake : IClaudeProcessManager
 	public async Task SendMessageAsync(
 		string workingDirectory, string claudePath, string? sessionId, string userMessage,
 		Action<ClaudeStreamEvent> onEvent, string? model = null, string? profileConfigDir = null,
-		string? effort = null, string? mcpConfigPath = null, string? ollamaBaseUrl = null,
+		string? effort = null, string? mcpConfigPath = null, ModelRoute? route = null,
 		bool disableTools = false, bool chrome = false, bool disallowNativeScheduling = false,
-		LocalToolSpec? localToolSpec = null, bool strictMcpConfig = false,
+		LocalToolSpec? localToolSpec = null, bool strictMcpConfig = false, string? nodeId = null,
 		CancellationToken cancellationToken = default)
 	{
 		Calls.Add(new CompactionCall(workingDirectory, sessionId, userMessage, model, profileConfigDir, effort, mcpConfigPath,
-			ollamaBaseUrl, disableTools, localToolSpec, strictMcpConfig));
+			route?.OllamaBaseUrl, disableTools, localToolSpec, strictMcpConfig, route, nodeId));
 		if (Behaviour != null)
 			await Behaviour(onEvent, cancellationToken);
 	}
@@ -40,7 +40,7 @@ internal sealed class CompactionProcessManagerFake : IClaudeProcessManager
 
 internal sealed record CompactionCall(
 	string WorkingDirectory, string? SessionId, string Prompt, string? Model, string? ProfileConfigDir, string? Effort,
-	string? McpConfigPath, string? OllamaBaseUrl, bool DisableTools, LocalToolSpec? LocalToolSpec, bool StrictMcpConfig);
+	string? McpConfigPath, string? OllamaBaseUrl, bool DisableTools, LocalToolSpec? LocalToolSpec, bool StrictMcpConfig, ModelRoute? Route = null, string? NodeId = null);
 
 /// <summary>Only the per-node lock and the profile name matter to compaction.</summary>
 internal sealed class CompactionTurnServiceFake : ISessionTurnService

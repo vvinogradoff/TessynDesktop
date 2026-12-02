@@ -22,14 +22,20 @@ internal sealed class ClaudeEventTranslator
 	private readonly EngineTurnMode _mode;
 	private readonly bool _ownsConversation;
 	private readonly ClaudeTurnState _state;
+	private readonly bool _reportsCost;
 
 	/// <param name="ownsConversation">
 	/// The translator stores the captured or lost session id on the node. False for an observer that sees the events next to the sink that owns
 	/// them (a headless turn in a live streaming process, FR.19.13).
 	/// </param>
+	/// <param name="reportsCost">
+	/// False for an API model turn (FR.34.17): the CLI's <c>total_cost_usd</c> is wrong for a model it does not know, so the turn reports 0.
+	/// Tokens are passed through either way.
+	/// </param>
 	public ClaudeEventTranslator(SessionNodeModel node, IAppSettingsService appSettings, IEngineEventSink sink, EngineTurnMode mode,
-		bool ownsConversation, ClaudeTurnState state)
+		bool ownsConversation, ClaudeTurnState state, bool reportsCost = true)
 	{
+		_reportsCost      = reportsCost;
 		_node             = node;
 		_appSettings      = appSettings;
 		_sink             = sink;
@@ -37,6 +43,8 @@ internal sealed class ClaudeEventTranslator
 		_ownsConversation = ownsConversation;
 		_state            = state;
 	}
+
+	private double CostOf(ClaudeStreamEvent evt) => _reportsCost ? evt.CostUsd : 0;
 
 	/// <summary>Handles one parsed event of the claude stream (any thread).</summary>
 	public void Handle(ClaudeStreamEvent evt)
@@ -86,7 +94,7 @@ internal sealed class ClaudeEventTranslator
 				if (interactive)
 					_log.Warning("Claude result error: {Error}", evt.Content);
 				_sink.TurnEnded(new EngineTurnEnd(false, evt.Content, IsAuthError(evt.Content), LimitErrorDetector.IsLimit(evt), null,
-					evt.InputTokens, evt.OutputTokens, evt.CostUsd, evt.Timestamp));
+					evt.InputTokens, evt.OutputTokens, CostOf(evt), evt.Timestamp));
 				break;
 
 			case Constants.Turns.EventTypes.Result when !evt.IsError && evt.SessionId is not null:
@@ -95,11 +103,11 @@ internal sealed class ClaudeEventTranslator
 					_node.ClaudeSessionId = evt.SessionId;
 					_appSettings.Save();
 				}
-				_sink.TurnEnded(new EngineTurnEnd(true, null, false, false, evt.SessionId, evt.InputTokens, evt.OutputTokens, evt.CostUsd, evt.Timestamp));
+				_sink.TurnEnded(new EngineTurnEnd(true, null, false, false, evt.SessionId, evt.InputTokens, evt.OutputTokens, CostOf(evt), evt.Timestamp));
 				break;
 
 			case Constants.Turns.EventTypes.Result:
-				_sink.TurnEnded(new EngineTurnEnd(!evt.IsError, null, false, false, null, evt.InputTokens, evt.OutputTokens, evt.CostUsd, evt.Timestamp));
+				_sink.TurnEnded(new EngineTurnEnd(!evt.IsError, null, false, false, null, evt.InputTokens, evt.OutputTokens, CostOf(evt), evt.Timestamp));
 				break;
 
 			case Constants.Turns.EventTypes.Thinking when !string.IsNullOrWhiteSpace(evt.Content):

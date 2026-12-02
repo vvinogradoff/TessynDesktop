@@ -20,6 +20,7 @@ public sealed class SessionCompactionService : ISessionCompactionService
 	private readonly ISessionRegistry      _registry;
 	private readonly ISessionTurnService   _turnService;
 	private readonly ISessionEngineRouter? _engines;
+	private readonly IModelRouteResolver   _routes;
 
 	public SessionCompactionService(
 		IClaudeProcessManager processManager,
@@ -27,8 +28,10 @@ public sealed class SessionCompactionService : ISessionCompactionService
 		IAppSettingsService appSettings,
 		ISessionRegistry registry,
 		ISessionTurnService turnService,
-		ISessionEngineRouter? engines = null)
+		ISessionEngineRouter? engines = null,
+		IModelRouteResolver? routes = null)
 	{
+		_routes         = routes ?? new ModelRouteResolver(appSettings);
 		_engines        = engines;
 		_processManager = processManager;
 		_fileService    = fileService;
@@ -101,8 +104,11 @@ public sealed class SessionCompactionService : ISessionCompactionService
 			var directoryModel = _appSettings.Settings.Tree.FirstOrDefault(d =>
 				string.Equals(d.Path, node.WorkingDirectory, StringComparison.OrdinalIgnoreCase));
 			var localProfile = LocalToolProfileResolver.Resolve(options.ModelInfo, directoryModel);
-			var ollamaBaseUrl = options.ModelInfo?.Provider == ModelProvider.Ollama ? _appSettings.Settings.OllamaBaseUrl : null;
-			var disableTools = options.ModelInfo is { SupportsTools: false };
+			// FR.34.10, FR.34.24: compaction runs on the session's own route, an API session's included (its gateway token is minted for it).
+			var route = _routes.Resolve(options.ModelId, options.ModelInfo);
+			if (!route.IsResolved)
+				throw new InvalidOperationException(route.Error);
+			var disableTools = options.ModelInfo is { SupportsTools: false } || route.DisableTools;
 
 			await _processManager.SendMessageAsync(
 				workingDirectory: node.WorkingDirectory,
@@ -112,7 +118,8 @@ public sealed class SessionCompactionService : ISessionCompactionService
 				model:            options.ModelId,
 				profileConfigDir: options.ProfileConfigDir,
 				effort:           options.Effort,
-				ollamaBaseUrl:    ollamaBaseUrl,
+				route:            route.Route,
+				nodeId:           node.NodeId,
 				disableTools:     disableTools,
 				disallowNativeScheduling: _appSettings.Settings.AgentToolsEnabled,
 				localToolSpec:    localProfile?.ToolSpec,

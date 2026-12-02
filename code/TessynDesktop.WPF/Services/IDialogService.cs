@@ -18,4 +18,10 @@ public interface IDialogService
 
 	/// <summary>The id of the chosen <see cref="DialogChoice"/>, or null when cancelled.</summary>
 	Task<string?> ChoiceAsync(ChoiceDialogRequest request);
+
+	/// <summary>
+	/// FR.34.7: the key dialog; the name and the masked value, or null when cancelled. The default answers "cancelled", so a service that does not show the dialog (a test
+	/// double of another feature) needs no member of its own.
+	/// </summary>
+	Task<KeyDialogResult?> KeyAsync(KeyDialogRequest request) => Task.FromResult<KeyDialogResult?>(null);
 }

@@ -38,6 +38,24 @@ public static class CodexCatalogs
 		return new CatalogResult(models, ["default", "max", "high", "medium", "low"], profiles, GptHint: gptHint);
 	}
 
+	/// <summary>
+	/// Fixture C with two API models after the local one (FR.34.9): one with reasoning (the Claude efforts) and one without (no efforts), as
+	/// <c>catalog.get</c> sends them.
+	/// </summary>
+	public static CatalogResult FixtureCWithApi()
+	{
+		var catalog = FixtureC();
+		return catalog with
+		{
+			Models =
+			[
+				.. catalog.Models,
+				new("api:deepseek-v4-flash", "DeepSeek V4 Flash", ModelProvider.Api, RemoteProtocol.Engines.Claude, ClaudeEfforts),
+				new("api:glm-oa", "GLM OA", ModelProvider.Api, RemoteProtocol.Engines.Claude, []),
+			],
+		};
+	}
+
 	/// <summary>A Claude-only catalog, as a daemon without Codex sends it.</summary>
 	public static CatalogResult ClaudeOnly() => new(
 		[new ModelOptionDto("default", "Default", null), new ModelOptionDto("claude-opus-4-8", "Opus 4.8", ModelProvider.Anthropic, RemoteProtocol.Engines.Claude, ClaudeEfforts)],

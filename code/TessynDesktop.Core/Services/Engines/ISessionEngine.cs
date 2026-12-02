@@ -68,6 +68,12 @@ public interface ISessionEngine
 	/// <summary>The session has a live persistent process on this engine.</summary>
 	bool IsAlive(string nodeId);
 
+	/// <summary>
+	/// The session has a live persistent process that was started with <paramref name="route"/> (FR.34.13). An engine that does not track
+	/// routes answers like <see cref="IsAlive"/>.
+	/// </summary>
+	bool IsAliveOn(string nodeId, ModelRoute route) => IsAlive(nodeId);
+
 	/// <summary>Stops the session's persistent process, if any.</summary>
 	void Stop(string nodeId);
 

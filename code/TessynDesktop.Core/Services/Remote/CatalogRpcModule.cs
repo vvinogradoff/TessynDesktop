@@ -57,7 +57,7 @@ public sealed class CatalogRpcModule : IRemoteRpcModule
 		if (_sessionModels != null)
 			models.AddRange(_sessionModels.GetModels().Select(ToDto));
 		else
-			models.AddRange(_models.GetCachedModels().Select(m => new ModelOptionDto(m.Id, m.DisplayName, m.Provider, RemoteProtocol.Engines.Claude, claudeEfforts)));
+			models.AddRange(_models.GetCachedModels().Select(m => new ModelOptionDto(m.Id, m.DisplayName, m.Provider, RemoteProtocol.Engines.Claude, m.SupportsReasoning ? claudeEfforts : [])));
 
 		var profiles = new List<ProfileOptionDto> { new(Constants.Remote.DefaultOptionId, await _labels.GetDefaultLabelAsync()) };
 		profiles.AddRange(StoredProfiles().Select(p => new ProfileOptionDto(p.ProfileId, p.DisplayName)));

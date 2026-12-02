@@ -1,0 +1,56 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a concise assistant. Use tools when they help."
+    },
+    {
+      "role": "user",
+      "content": "What's the weather in Paris?"
+    },
+    {
+      "role": "assistant",
+      "content": "I'll check that for you.\n\n",
+      "tool_calls": [
+        {
+          "type": "function",
+          "index": 0,
+          "id": "chatcmpl-tool-b624b03818ff5a0e",
+          "function": {
+            "name": "get_weather",
+            "arguments": "{\"city\": \"Paris\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "chatcmpl-tool-b624b03818ff5a0e",
+      "content": "{\"temp_c\": 18, \"conditions\": \"cloudy\"}"
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a city.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    }
+  ],
+  "max_tokens": 3000,
+  "stream": true
+}

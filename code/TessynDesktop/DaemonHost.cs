@@ -372,6 +372,21 @@ public sealed class DaemonHost
 		// External MCP Server Registry (FR.20).
 		services.AddSingleton<System.Net.Http.HttpClient>();
 		services.AddSingleton<IMcpTokenStore, McpTokenStore>();
+
+		// API models (FR.34): the key store, the definition registry and the gateway tokens. IApiModelTester is added by the gateway.
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiKeyStore, TessynDesktop.Services.ApiModels.ApiKeyStore>();
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelRegistry, TessynDesktop.Services.ApiModels.ApiModelRegistry>();
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiGatewayTokenRegistry, TessynDesktop.Services.ApiModels.ApiGatewayTokenRegistry>();
+		// FR.34.10: the one route resolver (replaces the three Ollama-only copies).
+		services.AddSingleton<IModelRouteResolver, ModelRouteResolver>();
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelUpstreamClientFactory, TessynDesktop.Services.ApiModels.ApiModelUpstreamClientFactory>();
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelGateway>(sp => new TessynDesktop.Services.ApiModels.ApiModelGateway(
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiModelRegistry>(),
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiKeyStore>(),
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiGatewayTokenRegistry>(),
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiModelUpstreamClientFactory>(),
+			sp.GetRequiredService<IAppSettingsService>()));
+		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelTester, TessynDesktop.Services.ApiModels.ApiModelTester>();
 		services.AddSingleton<IMcpOAuthService, McpOAuthService>();
 		services.AddSingleton<IMcpConfigMerger, McpConfigMerger>();
 
@@ -449,6 +464,7 @@ public sealed class DaemonHost
 		// model refresh methods; every module is loopback only.
 		services.AddSingleton<IMcpRegistryService, McpRegistryService>();
 		services.AddTransient<IRemoteRpcModule, McpRegistryRpcModule>();
+		services.AddTransient<IRemoteRpcModule, ApiModelsRpcModule>();   // FR.34.5: apiKeys.* and apiModels.* (loopback only)
 		services.AddTransient<IRemoteRpcModule, TelegramSettingsRpcModule>();
 		services.AddTransient<IRemoteRpcModule, RelaySettingsRpcModule>();
 		services.AddSingleton(sp => new Lazy<IRelayConnectorService>(sp.GetRequiredService<IRelayConnectorService>)); // the connector needs the dispatcher, which needs this module

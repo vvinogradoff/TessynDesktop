@@ -14,6 +14,9 @@ public sealed class AppSettingsModel
 	/// <summary>Claude CLI profiles with separate authentication contexts.</summary>
 	public List<ClaudeProfileModel> Profiles { get; set; } = [];
 
+	/// <summary>API models defined in Settings > API Models (FR.34.2). Never holds a key value (FR.34.4).</summary>
+	public List<ApiModelDefinition> ApiModels { get; set; } = [];
+
 	/// <summary>
 	/// Selected Claude CLI profile index. 0 = Default (no --profile flag).
 	/// Indices 1..N map to Profiles[0..N-1]. Last virtual index = "New..." action.

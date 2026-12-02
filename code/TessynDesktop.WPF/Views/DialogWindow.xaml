@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:TessynDesktop.WPF.Views"
+        xmlns:s="clr-namespace:TessynDesktop.WPF.Views.Settings"
         Title="{Binding Title}" Width="440" SizeToContent="Height" MinHeight="140" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <Window.Resources>
@@ -12,6 +13,14 @@
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
         <TextBox x:Name="InputBox" Margin="0,12,0,0" Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"
                  Visibility="{Binding IsInput, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Dialog input" />
+        <!-- FR.34.7 key dialog: the name, then the masked value (write-only: the box never shows a stored value). -->
+        <StackPanel Visibility="{Binding IsKey, Converter={StaticResource BoolToVis}}">
+            <TextBlock Margin="0,12,0,2" Text="Key name" />
+            <TextBox x:Name="KeyNameBox" Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}" IsReadOnly="{Binding NameReadOnly, Mode=OneWay}"
+                     AutomationProperties.Name="Key name" />
+            <TextBlock Margin="0,10,0,2" Text="Key value" />
+            <PasswordBox x:Name="KeyValueBox" s:PasswordBinder.Secret="{Binding SecretText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Key value" />
+        </StackPanel>
         <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding Error}" Foreground="{DynamicResource SystemFillColorCriticalBrush}"
                    Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Dialog error" />
         <!-- A choice dialog: one button per option, each as wide as the dialog, with Cancel below them (generous margins left and right). -->

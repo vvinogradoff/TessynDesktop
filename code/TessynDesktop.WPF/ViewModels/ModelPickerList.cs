@@ -5,7 +5,7 @@ namespace TessynDesktop.WPF.ViewModels;
 
 /// <summary>
 /// The lines of the command bar's selectors from <c>catalog.get</c> (FR.33.2, FR.33.3, FR.33.5). The model picker is Default, then the groups
-/// <b>Claude</b>, <b>GPT (ChatGPT plan)</b> (Codex's default model first, or the disabled sign-in hint) and <b>Local</b>, each under a header. The headers
+/// <b>Claude</b>, <b>GPT (ChatGPT plan)</b> (Codex's default model first, or the disabled sign-in hint) and <b>Local</b> and <b>API</b> (FR.34.9), each under a header. The headers
 /// are only shown when there is more than Claude to tell apart, so a Claude-only daemon gives the same flat list as before.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
@@ -19,8 +19,9 @@ public static class ModelPickerList
 		var claude = others.Where(m => GroupOf(m) == Constants.Codex.ClaudeGroup).ToList();
 		var gpt = others.Where(m => GroupOf(m) == Constants.Codex.GptGroup).OrderByDescending(m => m.IsDefault == true).ToList();   // stable: Codex's order otherwise
 		var local = others.Where(m => GroupOf(m) == Constants.Codex.LocalGroup).ToList();
+		var api = others.Where(m => GroupOf(m) == Constants.Codex.ApiGroup).ToList();
 		var hint = gpt.Count == 0 && !string.IsNullOrEmpty(catalog.GptHint) ? catalog.GptHint : null;
-		var grouped = gpt.Count > 0 || local.Count > 0 || hint != null;
+		var grouped = gpt.Count > 0 || local.Count > 0 || api.Count > 0 || hint != null;
 
 		var lines = defaults.Select(Option).ToList();
 		if (!grouped)
@@ -47,6 +48,12 @@ public static class ModelPickerList
 		{
 			lines.Add(SelectorOptionViewModel.Header(Constants.Codex.LocalGroup));
 			lines.AddRange(local.Select(Option));
+		}
+
+		if (api.Count > 0)
+		{
+			lines.Add(SelectorOptionViewModel.Header(Constants.Codex.ApiGroup));
+			lines.AddRange(api.Select(Option));
 		}
 
 		return lines;
@@ -88,6 +95,7 @@ public static class ModelPickerList
 	private static string GroupOf(ModelOptionDto model) =>
 		model.Engine == RemoteProtocol.Engines.Codex || model.Provider == ModelProvider.OpenAI ? Constants.Codex.GptGroup
 		: model.Provider == ModelProvider.Ollama ? Constants.Codex.LocalGroup
+		: model.Provider == ModelProvider.Api ? Constants.Codex.ApiGroup   // FR.34.9: an API model never falls into the Claude group
 		: Constants.Codex.ClaudeGroup;
 
 	private static SelectorOptionViewModel Option(ModelOptionDto model)

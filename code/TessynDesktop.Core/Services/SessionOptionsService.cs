@@ -2,6 +2,7 @@ using Serilog;
 using TessynDesktop.Models;
 using TessynDesktop.Models.Remote;
 using TessynDesktop.Models.Turns;
+using TessynDesktop.Services.ApiModels;
 
 namespace TessynDesktop.Services;
 
@@ -42,8 +43,21 @@ public sealed class SessionOptionsService : ISessionOptionsService
 		// The settings are resolved before anything is stored: an unresolvable profile then fails the call and leaves the options as they were.
 		var running = IsRunning(nodeId);
 		TurnSettings? turnSettings = null;
+		string? correctionSkipped = null;
 		if (running && !string.IsNullOrEmpty(node.ClaudeSessionId) && (patch.ChangeAutoCommit || patch.AutoDocument.HasValue))
-			turnSettings = await _settings.ResolveAsync(node, null);
+		{
+			try
+			{
+				turnSettings = await _settings.ResolveAsync(node, null);
+			}
+			catch (TdcpException ex) when (ApiModelIds.IsApiModelId(node.ModelId))
+			{
+				// FR.34.23: the session's API model was deleted (or lost its key) while its turn runs. The turn is unaffected and the toggle is
+				// still the User's choice: it is stored, only the one-shot correction process cannot be started.
+				_log.Warning("Mid-run option change on {NodeId}: no correction sent, {Reason}", nodeId, ex.Message);
+				correctionSkipped = ex.Message;
+			}
+		}
 
 		var corrections = new List<(string Toggle, string Label, string Prompt)>();
 		bool changed;
@@ -86,7 +100,12 @@ public sealed class SessionOptionsService : ISessionOptionsService
 		}
 
 		var notices = new List<string>();
-		if (turnSettings != null)
+		if (correctionSkipped != null)
+		{
+			foreach (var (toggle, label, _) in corrections)
+				notices.Add(string.Format(Constants.ApiModels.MidRunCorrectionSkippedFormat, toggle, label, correctionSkipped));
+		}
+		else if (turnSettings != null)
 		{
 			foreach (var (toggle, label, prompt) in corrections)
 			{

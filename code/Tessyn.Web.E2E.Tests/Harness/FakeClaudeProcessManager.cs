@@ -39,12 +39,13 @@ public sealed class FakeClaudeProcessManager : IClaudeProcessManager
 		string? profileConfigDir = null,
 		string? effort = null,
 		string? mcpConfigPath = null,
-		string? ollamaBaseUrl = null,
+		ModelRoute? route = null,
 		bool disableTools = false,
 		bool chrome = false,
 		bool disallowNativeScheduling = false,
 		LocalToolSpec? localToolSpec = null,
 		bool strictMcpConfig = false,
+		string? nodeId = null,
 		CancellationToken cancellationToken = default)
 	{
 		lock (_gate)

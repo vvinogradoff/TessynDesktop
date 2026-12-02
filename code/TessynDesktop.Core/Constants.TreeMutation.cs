@@ -31,5 +31,6 @@ public static partial class Constants
 		public const string TooManyNodeIds          = "'nodeIds' holds more than 500 ids";
 		public const string TurnRunning             = "A turn is running; stop it first";
 		public const string UnknownNativeTool       = "Unknown native tool";
+		public const string UnknownToolsKind        = "Unknown tools kind (expected local or api)";
 	}
 }

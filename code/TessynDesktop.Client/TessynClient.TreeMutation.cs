@@ -71,5 +71,22 @@ public sealed partial class TessynClient
 				("includedMcpServerIds", Strings(includedMcpServerIds))),
 			cancellationToken);
 
+	/// <inheritdoc />
+	public Task<LocalToolsDto> LocalToolsGetAsync(string directoryId, string kind, CancellationToken cancellationToken = default) =>
+		CallAsync<LocalToolsDto>(RemoteProtocol.LocalTools.GetMethod, Params(("directoryId", Node(directoryId)), (RemoteProtocol.LocalTools.KindParam, Node(kind))), cancellationToken);
+
+	/// <inheritdoc />
+	public Task<LocalToolsDto> LocalToolsSetAsync(string directoryId, string kind, bool enabled, IReadOnlyList<string> nativeTools, bool includeCmxMcp, IReadOnlyList<string> includedMcpServerIds, CancellationToken cancellationToken = default) =>
+		CallAsync<LocalToolsDto>(
+			RemoteProtocol.LocalTools.SetMethod,
+			Params(
+				("directoryId", Node(directoryId)),
+				(RemoteProtocol.LocalTools.KindParam, Node(kind)),
+				("enabled", Node(enabled)),
+				("nativeTools", Strings(nativeTools)),
+				("includeCmxMcp", Node(includeCmxMcp)),
+				("includedMcpServerIds", Strings(includedMcpServerIds))),
+			cancellationToken);
+
 	private static JsonNode Strings(IReadOnlyList<string> values) => JsonSerializer.SerializeToNode(values, TdcpJsonOptions.Default)!;
 }

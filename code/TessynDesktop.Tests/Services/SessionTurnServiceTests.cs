@@ -20,14 +20,17 @@ internal sealed class FakeProcessManagerForTurnService : IClaudeProcessManager
 
 	/// <summary>The model, effort and profile config dir of every spawn, parallel to <see cref="Calls"/>.</summary>
 	public List<(string? model, string? effort, string? profileConfigDir)> Spawns { get; } = new();
+
+	/// <summary>The route and the node id of every spawn, parallel to <see cref="Calls"/> (FR.34.10).</summary>
+	public List<(ModelRoute? route, string? nodeId)> Routes { get; } = new();
 	public Func<Action<ClaudeStreamEvent>, Task>? EmitEvents { get; set; }
 
 	public async Task SendMessageAsync(
 		string workingDirectory, string claudePath, string? sessionId, string userMessage,
 		Action<ClaudeStreamEvent> onEvent, string? model = null, string? profileConfigDir = null,
-		string? effort = null, string? mcpConfigPath = null, string? ollamaBaseUrl = null,
+		string? effort = null, string? mcpConfigPath = null, ModelRoute? route = null,
 		bool disableTools = false, bool chrome = false, bool disallowNativeScheduling = false,
-		LocalToolSpec? localToolSpec = null, bool strictMcpConfig = false,
+		LocalToolSpec? localToolSpec = null, bool strictMcpConfig = false, string? nodeId = null,
 		CancellationToken cancellationToken = default)
 	{
 		// Turns on different threads can reach this concurrently (queued-turn tests): List<T> is not thread-safe.
@@ -35,6 +38,7 @@ internal sealed class FakeProcessManagerForTurnService : IClaudeProcessManager
 		{
 			Calls.Add((workingDirectory, sessionId, userMessage));
 			Spawns.Add((model, effort, profileConfigDir));
+			Routes.Add((route, nodeId));
 		}
 		if (EmitEvents != null)
 			await EmitEvents(onEvent);
@@ -69,8 +73,15 @@ internal sealed class FakeStreamingManagerForTurnService : IClaudeStreamingSessi
 			await EmitTurnEvents(onTurnEvent);
 	}
 
+	/// <summary>The route the live process was started with (FR.34.13); null = unknown.</summary>
+	public ModelRoute? Route { get; set; }
+
+	/// <summary>The nodes whose process was stopped.</summary>
+	public List<string> Stopped { get; } = new();
+
+	public ModelRoute? GetRoute(string nodeId) => AliveResult ? Route : null;
 	public bool IsAlive(string nodeId) => AliveResult;
-	public void Stop(string nodeId) { }
+	public void Stop(string nodeId) { Stopped.Add(nodeId); AliveResult = false; }
 	public void TerminateAll() { }
 	public event Action<string>? ProcessExited { add { } remove { } }
 }

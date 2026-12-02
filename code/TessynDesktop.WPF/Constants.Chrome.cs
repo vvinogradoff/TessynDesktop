@@ -71,6 +71,9 @@ public static partial class Constants
 		public const string FiveHourResetFormat = "5h: {0:0}%  resets {1:HH:mm}";
 		public const string SevenDayResetFormat = "7d: {0:0}%  resets {1:ddd}";
 		public const string LocalModelSuffix = "local";
+
+		/// <summary>FR.34.18: the status bar's left section for an API model, after its display name.</summary>
+		public const string ApiModelSuffix = "API";
 		public const string UsageUnauthorized = "Usage: sign in again";
 		public const string UsageUnavailable = "Usage unavailable";
 		public const string FiveHourAutomationName = "5-hour usage";

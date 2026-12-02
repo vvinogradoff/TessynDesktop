@@ -138,7 +138,7 @@ public sealed partial class StatusBarViewModel : ObservableObject, IDisposable
 	{
 		var model = _session?.SelectedModel;
 		ModelText = _session is { HasSession: true } && model is { IsSelectable: true }
-			? model.IsCodex ? StatusBarText.GptModel(model.Label) : StatusBarText.Model(model.Id, model.Provider)
+			? model.IsCodex ? StatusBarText.GptModel(model.Label) : StatusBarText.Model(model.Id, model.Provider, model.Label)
 			: string.Empty;
 	}
 

@@ -17,6 +17,10 @@ public static class ModelTierService
 		if (string.IsNullOrEmpty(modelId))
 			return Constants.Agent.DefaultModelTier;
 
+		// FR.34.20: the substring rule never applies to an API id; its tier comes from its definition (see ModelTierResolver). Without the registry: 0.
+		if (modelId.StartsWith(Constants.ApiModels.IdPrefix, System.StringComparison.OrdinalIgnoreCase))
+			return 0;
+
 		var id = modelId.ToLowerInvariant();
 
 		if (id.Contains("fable"))  return 4;
