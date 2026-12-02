@@ -429,3 +429,4 @@ code/Tessyn.Web/ClientApp/*.tsbuildinfo
 
 # Local release output (tools/release/Publish-Release.ps1)
 /.release-out/
+!/tools/release/
