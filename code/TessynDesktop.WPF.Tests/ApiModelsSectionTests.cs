@@ -241,6 +241,18 @@ public sealed class ApiModelsSectionTests
 	// â”€â”€ TC.AM.18 â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 	[Fact]
+	public async Task A_new_row_starts_with_image_input_on_and_sends_it_on()
+	{
+		var env = await Env.CreateAsync(c => c.ApiModels = [Stored()]);
+
+		env.Section.AddModel();
+
+		var row = env.Section.Rows[^1];
+		Assert.True(row.SupportsVision);   // FR.34.2: default on
+		Assert.True(row.ToDto().SupportsVision);
+	}
+
+	[Fact]
 	public async Task TC_AM_18_EditingAddingOrRemovingARow_SetsHasChanges()
 	{
 		var env = await Env.CreateAsync(c => c.ApiModels = [Stored()]);

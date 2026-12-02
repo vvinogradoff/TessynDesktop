@@ -43,6 +43,18 @@ public sealed class ApiModelRegistryTests : IDisposable
 	}
 
 	[Fact]
+	public void A_new_definition_has_image_input_on_by_default_and_keeps_an_explicit_off()
+	{
+		Assert.True(new ApiModelDefinition().SupportsVision);   // FR.34.2: default on
+		Assert.True(_registry.Save(Valid()).SupportsVision);
+		Assert.True(_registry.Find("api:deepseek-flash")!.SupportsVision);
+
+		var off = Valid("Text Only");
+		off.SupportsVision = false;
+		Assert.False(_registry.Save(off).SupportsVision);
+	}
+
+	[Fact]
 	public void Create_AssignsIdFromDisplayName_AndPersists()
 	{
 		var saved = _registry.Save(Valid());

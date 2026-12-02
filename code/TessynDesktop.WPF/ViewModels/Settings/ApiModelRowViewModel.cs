@@ -49,7 +49,7 @@ public sealed partial class ApiModelRowViewModel : ObservableObject
 	private string _maxOutputText = string.Empty;
 
 	[ObservableProperty]
-	private bool _supportsVision;
+	private bool _supportsVision = true;   // FR.34.2: a new model starts with Image input on
 
 	[ObservableProperty]
 	private bool _supportsReasoning = true;

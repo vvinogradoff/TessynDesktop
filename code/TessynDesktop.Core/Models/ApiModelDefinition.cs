@@ -28,7 +28,8 @@ public sealed class ApiModelDefinition
 
 	public int? ContextWindow { get; set; }
 	public int? MaxOutputTokens { get; set; }
-	public bool SupportsVision { get; set; }
+	/// <summary>Image input (FR.34.2): default on. False makes the translator send a text placeholder for every image.</summary>
+	public bool SupportsVision { get; set; } = true;
 	public bool SupportsReasoning { get; set; } = true;
 
 	/// <summary>Only for <see cref="ApiModelType.OpenAI"/> (FR.34.16).</summary>
