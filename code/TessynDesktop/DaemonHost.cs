@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -125,6 +126,16 @@ public sealed class DaemonHost
 		catch (Exception ex)
 		{
 			Log.Error(ex, "Could not start the elevated run service");
+		}
+
+		// FR.34.32: the five-minute poll of the tracked providers' usage while a tracked session runs. Never allowed to break start-up.
+		try
+		{
+			Services.GetRequiredService<TessynDesktop.Services.ApiModels.ProviderUsageService>().Start();
+		}
+		catch (Exception ex)
+		{
+			Log.Error(ex, "Could not start the provider usage poller");
 		}
 
 		// FR.22: the Focus item sound (the host plays it, or a presenting client does). Never allowed to break start-up.
@@ -338,6 +349,13 @@ public sealed class DaemonHost
 		// source of usage.get.
 		services.AddSingleton<TessynDesktop.Codex.CodexUsageService>();
 		services.AddSingleton<IEngineUsageSource>(sp => sp.GetRequiredService<TessynDesktop.Codex.CodexUsageService>());
+		// FR.34.28-FR.34.33: Singleton, the tracked providers' (Venice, OpenRouter) per-model usage source of usage.get.
+		services.AddSingleton<TessynDesktop.Services.ApiModels.ProviderUsageService>(sp => new TessynDesktop.Services.ApiModels.ProviderUsageService(
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiKeyStore>(),
+			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiModelRegistry>(),
+			sp.GetRequiredService<ISessionRegistry>(),
+			sp.GetRequiredService<ISessionModelSettings>()));
+		services.AddSingleton<IEngineUsageSource>(sp => sp.GetRequiredService<TessynDesktop.Services.ApiModels.ProviderUsageService>());
 		// FR.33.14, FR.33.17: stateless.
 		services.AddTransient<IModelTierResolver, ModelTierResolver>();
 		services.AddTransient<TessynDesktop.Codex.CodexSettingsService>();
@@ -523,7 +541,15 @@ public sealed class DaemonHost
 		services.AddTransient<IRemoteRpcModule, DraftRpcModule>();
 		services.AddTransient<IRemoteRpcModule, AutocompleteRpcModule>();
 		services.AddSingleton<IClaudeUsageFetcher, ClaudeUsageFetcher>();
-		services.AddSingleton<IRemoteUsageService, RemoteUsageService>();
+		services.AddSingleton<IRemoteUsageService>(sp => new RemoteUsageService(
+			sp.GetRequiredService<IClaudeUsageFetcher>(),
+			sp.GetRequiredService<IClaudeUsageService>(),
+			sp.GetRequiredService<IClaudeProfileService>(),
+			sp.GetRequiredService<IAppSettingsService>(),
+			sp.GetRequiredService<IProfileLabelService>(),
+			sp.GetRequiredService<IRemoteEventBus>(),
+			apiModels: sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiModelRegistry>(),
+			engineSources: sp.GetRequiredService<IEnumerable<IEngineUsageSource>>()));
 		services.AddTransient<ITurnOptionsResolver, TurnOptionsResolver>();
 		services.AddTransient<IAttentionReplyService, AttentionReplyService>();
 		services.AddTransient<IRemoteRpcModule, SessionRpcModule>();

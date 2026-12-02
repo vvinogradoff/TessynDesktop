@@ -2,6 +2,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using TessynDesktop.Client;
+using TessynDesktop.Models;
 using TessynDesktop.Models.Remote;
 using TessynDesktop.WPF.Infrastructure;
 using TessynDesktop.WPF.Services;
@@ -21,6 +22,7 @@ public sealed partial class StatusBarViewModel : ObservableObject, IDisposable
 	private ITessynClient? _client;
 	private SessionPaneViewModel? _session;
 	private string _profileId = Constants.StatusBar.DefaultProfileId;
+	private string? _apiModelId;
 	private int _generation;
 
 	[ObservableProperty]
@@ -32,6 +34,13 @@ public sealed partial class StatusBarViewModel : ObservableObject, IDisposable
 
 	[ObservableProperty]
 	private bool _hasUsage;
+
+	/// <summary>FR.34.31: the provider's remaining balance as the daemon formatted it; empty when the result has none (a Claude or GPT profile).</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasUsageText))]
+	private string _usageText = string.Empty;
+
+	public bool HasUsageText => !string.IsNullOrEmpty(UsageText);
 
 	[ObservableProperty]
 	private double _fiveHourPercent;
@@ -140,6 +149,14 @@ public sealed partial class StatusBarViewModel : ObservableObject, IDisposable
 		ModelText = _session is { HasSession: true } && model is { IsSelectable: true }
 			? model.IsCodex ? StatusBarText.GptModel(model.Label) : StatusBarText.Model(model.Id, model.Provider, model.Label)
 			: string.Empty;
+
+		// FR.34.31 provider mode: an API model reads the provider's windows; any other model shows the profile bars.
+		var apiId = _session is { HasSession: true } && model is { IsSelectable: true, Provider: ModelProvider.Api } ? model.Id : null;
+		if (apiId == _apiModelId)
+			return;
+
+		_apiModelId = apiId;
+		_ = RefreshAsync();
 	}
 
 	private void UpdateProfile()
@@ -159,7 +176,8 @@ public sealed partial class StatusBarViewModel : ObservableObject, IDisposable
 			return;
 
 		var changed = notification.Params["profileId"]?.GetValue<string>();
-		if (changed == null || changed == _profileId)
+		// A provider reading carries the api:<slug> model id as its profileId (FR.34.31).
+		if (changed == null || changed == _profileId || (_apiModelId != null && changed == _apiModelId))
 			_ = RefreshAsync();
 	}
 
@@ -174,13 +192,14 @@ public sealed partial class StatusBarViewModel : ObservableObject, IDisposable
 
 		var generation = Interlocked.Increment(ref _generation);
 		var profile = _profileId;
+		var modelId = _apiModelId;
 		try
 		{
-			var usage = await client.UsageGetAsync(profile);
+			var usage = await client.UsageGetAsync(profile, default, modelId);
 			_ui.Post(() =>
 			{
-				// A newer request or another profile has taken over while this one was in flight.
-				if (generation == Volatile.Read(ref _generation) && profile == _profileId)
+				// A newer request or another profile / API model has taken over while this one was in flight.
+				if (generation == Volatile.Read(ref _generation) && profile == _profileId && modelId == _apiModelId)
 					Show(usage);
 			});
 		}
@@ -207,17 +226,21 @@ public sealed partial class StatusBarViewModel : ObservableObject, IDisposable
 				FiveHourToolTip = StatusBarText.ExhaustedToolTip(usage.FiveHour, usage.Exhausted);
 				SevenDayToolTip = StatusBarText.ExhaustedToolTip(usage.SevenDay, usage.Exhausted);
 				UsageNote = string.Empty;
+				UsageText = usage.UsageText ?? string.Empty;
 				HasUsage = true;
 				break;
 			case UsageState.Unauthorized:
+				UsageText = string.Empty;
 				HasUsage = false;
 				UsageNote = Constants.StatusBar.UsageUnauthorized;
 				break;
 			case UsageState.Unavailable:
+				UsageText = string.Empty;
 				HasUsage = false;
 				UsageNote = Constants.StatusBar.UsageUnavailable;
 				break;
 			default:   // Pending: the daemon has no reading yet; usage.changed follows
+				UsageText = string.Empty;
 				HasUsage = false;
 				UsageNote = string.Empty;
 				break;

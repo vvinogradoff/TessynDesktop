@@ -18,6 +18,7 @@ public sealed class UsageRpcModule : IRemoteRpcModule
 	private async Task<object?> GetAsync(JsonNode? @params, System.Threading.CancellationToken cancellationToken)
 	{
 		var profileId = TdcpParams.OptionalString(@params, "profileId") ?? Constants.Remote.DefaultOptionId;
-		return await _usage.GetAsync(profileId, cancellationToken);
+		var modelId   = TdcpParams.OptionalString(@params, "modelId");
+		return await _usage.GetAsync(profileId, cancellationToken, modelId);
 	}
 }

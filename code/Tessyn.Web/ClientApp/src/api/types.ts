@@ -220,7 +220,13 @@ export interface UsageWindowDto {
 	durationMinutes?: number;
 	/** The window that ran out of credits: shown in the limits-error colour. */
 	isExhausted?: boolean;
+	/** FR.34.30: the dollars used in this window (an OpenRouter day or month); shown in the label. */
+	usedUsd?: number;
+	/** FR.34.29: a cumulative window (Venice USD) has no reset to show. Absent = false. */
+	isCumulative?: boolean;
 }
+/** `api` is a usage answer only (FR.34.33): a provider's windows for an `api:<slug>` model id; it is never a session engine. */
+export type UsageEngineId = EngineId | 'api';
 export interface UsageResult {
 	profileId: string;
 	profileName: string;
@@ -230,10 +236,12 @@ export interface UsageResult {
 	/** For a ChatGPT profile Codex's secondary window; absent when the plan has none. */
 	sevenDay?: UsageWindowDto;
 	fetchedAtUtc?: string;
-	/** `codex` for a ChatGPT profile; absent for a Claude one. */
-	engine?: EngineId;
+	/** `codex` for a ChatGPT profile, `api` for a provider's windows (FR.34.33); absent for a Claude one. */
+	engine?: UsageEngineId;
 	/** Codex's `rateLimitReachedType` while the plan is out of credits. */
 	exhausted?: string;
+	/** FR.34.31: a tracked provider's remaining-balance line, already formatted by the daemon; shown as given. */
+	usageText?: string;
 }
 
 /** One session touched by `session.switchProfile`. */

@@ -12,6 +12,9 @@ public static partial class Constants
 		/// <summary>The Codex CLI's app-server, GPT models on the ChatGPT plan (FR.33).</summary>
 		public const string Codex = "codex";
 
+		/// <summary>The answer of usage.get for a tracked provider's API model (FR.34.33); not a session engine stored on a node.</summary>
+		public const string Api = "api";
+
 		/// <summary>How each engine is named in the transcript (FR.33.4).</summary>
 		public const string ClaudeDisplayName = "Claude";
 		public const string CodexDisplayName = "Codex (GPT)";

@@ -2,9 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Serilog;
 
 namespace TessynDesktop.Services.ApiModels;
@@ -20,6 +24,7 @@ public sealed class ApiKeyStore : IApiKeyStore
 
 	private readonly string _path;
 	private readonly object _lock = new();
+	private readonly HttpClient _http = CreateHttpClient();
 
 	public ApiKeyStore() : this(Path.Combine(Constants.DataRoot, Constants.ApiModels.KeyFileName))
 	{
@@ -87,6 +92,38 @@ public sealed class ApiKeyStore : IApiKeyStore
 			return true;
 		}
 	}
+
+	/// <inheritdoc />
+	public async Task<ApiKeyStoreResponse> GetAuthorizedAsync(string name, string url, CancellationToken cancellationToken)
+	{
+		var key = Load(name);
+		if (key == null)
+			return new ApiKeyStoreResponse(-1, null);
+
+		try
+		{
+			using var request = new HttpRequestMessage(HttpMethod.Get, url);
+			request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+
+			using var response = await _http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+			var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+			// A 401 means the key was rejected (FR.34.32); the caller stops retrying but keeps the last reading.
+			return new ApiKeyStoreResponse((int)response.StatusCode, body);
+		}
+		catch (Exception) when (!cancellationToken.IsCancellationRequested)
+		{
+			// Network or timeout: "no reading" is the caller's cue to keep the last one. Only the type is logged, never the url/key.
+			_log.Debug("ApiKeyStore: the authorized GET for provider usage failed");
+		}
+
+		return new ApiKeyStoreResponse(-1, null);
+	}
+
+	private static HttpClient CreateHttpClient() =>
+		new(new SocketsHttpHandler { ConnectTimeout = Constants.ApiModels.ConnectTimeout, UseCookies = false, AllowAutoRedirect = true })
+		{
+			Timeout = Constants.ApiModels.Usage.FetchTimeout,
+		};
 
 	/// <summary>Reads the file; must be called under <see cref="_lock"/>. Never throws.</summary>
 	private Dictionary<string, string> ReadAll()

@@ -43,12 +43,20 @@ public static class StatusBarText
 	public static string Window(UsageWindowDto window, string fallbackLabel, int fallbackMinutes)
 	{
 		var label = string.IsNullOrEmpty(window.Label) ? fallbackLabel : window.Label;
-		if (window.IsStale)
-			return string.Format(CultureInfo.CurrentCulture, Constants.Codex.WindowFormat, label, window.Utilization);
+
+		// FR.34.31: a dollar window shows the amount spent instead of the percentage.
+		var amount = window.UsedUsd is { } usd
+			? string.Format(CultureInfo.InvariantCulture, Constants.StatusBar.UsedUsdFormat, label, usd)
+			: string.Format(CultureInfo.CurrentCulture, Constants.Codex.WindowFormat, label, window.Utilization);
+
+		// A stale reading and a cumulative window (no reset, FR.34.31) show no reset.
+		if (window.IsStale || window.IsCumulative == true)
+			return amount;
 
 		var shortWindow = (window.DurationMinutes ?? fallbackMinutes) <= Constants.Codex.ShortWindowMaxMinutes;
-		return string.Format(CultureInfo.CurrentCulture, shortWindow ? Constants.Codex.WindowShortResetFormat : Constants.Codex.WindowLongResetFormat,
-			label, window.Utilization, window.ResetsAtUtc.ToLocalTime());
+		var reset = string.Format(CultureInfo.CurrentCulture, shortWindow ? Constants.StatusBar.ResetShortSuffixFormat : Constants.StatusBar.ResetLongSuffixFormat,
+			window.ResetsAtUtc.ToLocalTime());
+		return amount + reset;
 	}
 
 	/// <summary>FR.33.10: the tooltip of a window that ran out of credits, with Codex's reason; null for any other window.</summary>

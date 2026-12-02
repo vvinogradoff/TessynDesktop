@@ -95,8 +95,8 @@ public partial interface ITessynClient : IAsyncDisposable
 	/// <summary><c>catalog.get</c>: models, efforts and profiles.</summary>
 	Task<CatalogResult> CatalogGetAsync(CancellationToken cancellationToken = default);
 
-	/// <summary><c>usage.get</c>.</summary>
-	Task<UsageResult> UsageGetAsync(string? profileId = null, CancellationToken cancellationToken = default);
+	/// <summary><c>usage.get</c>; a non-null <paramref name="modelId"/> asks a tracked provider's API model instead of a Claude/GPT profile (FR.34.33).</summary>
+	Task<UsageResult> UsageGetAsync(string? profileId = null, CancellationToken cancellationToken = default, string? modelId = null);
 
 	// ── P1.F / P1.G (additive; grouped at the end) ───────────────────────────────────────────
 

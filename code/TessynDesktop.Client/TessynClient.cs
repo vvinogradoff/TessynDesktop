@@ -699,8 +699,8 @@ public sealed partial class TessynClient : ITessynClient
 		CallAsync<CatalogResult>(RemoteProtocol.Methods.CatalogGet, null, cancellationToken);
 
 	/// <inheritdoc />
-	public Task<UsageResult> UsageGetAsync(string? profileId = null, CancellationToken cancellationToken = default) =>
-		CallAsync<UsageResult>(RemoteProtocol.Methods.UsageGet, Params(("profileId", Node(profileId))), cancellationToken);
+	public Task<UsageResult> UsageGetAsync(string? profileId = null, CancellationToken cancellationToken = default, string? modelId = null) =>
+		CallAsync<UsageResult>(RemoteProtocol.Methods.UsageGet, Params(("profileId", Node(profileId)), ("modelId", Node(modelId))), cancellationToken);
 
 	// ── P1.F / P1.G (additive; grouped at the end) ───────────────────────────────────────────
 

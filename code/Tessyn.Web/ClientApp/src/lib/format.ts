@@ -30,7 +30,10 @@ export function formatElapsed(ms: number): string {
 	return `${Math.floor(s / 60)}:${p2(s % 60)}`;
 }
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** FR.34.31: a dollar amount, two decimals ("$1.23"). */
+export const formatUsd = (n: number): string => `$${n.toFixed(2)}`;
+
+const DAYS =['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** "14:20" when the reset is within a day, else the weekday ("Mon"). */
 export function formatReset(iso: string, nowMs: number): string {

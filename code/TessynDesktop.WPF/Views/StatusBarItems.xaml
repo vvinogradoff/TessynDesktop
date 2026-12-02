@@ -40,13 +40,17 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <TextBlock x:Name="ModelLine" Grid.Column="0" Text="{Binding ModelText}" VerticalAlignment="Center" FontSize="11" Margin="4,0" MaxWidth="420"
                    TextTrimming="CharacterEllipsis" Opacity="0.85" ToolTip="{Binding ModelText}" />
         <TextBlock Grid.Column="1" Text="{Binding UsageNote}" VerticalAlignment="Center" FontSize="11" Margin="4,0" Opacity="0.85"
                    Visibility="{Binding HasNote, Converter={StaticResource BoolToVis}}" />
-        <StackPanel x:Name="Meters" Grid.Column="2" Margin="4,0,0,0" VerticalAlignment="Stretch" Visibility="{Binding HasUsage, Converter={StaticResource BoolToVis}}">
+        <!-- FR.34.31: a provider's remaining balance, formatted by the daemon. -->
+        <TextBlock x:Name="UsageTextLine" Grid.Column="2" Text="{Binding UsageText}" VerticalAlignment="Center" FontSize="11" Margin="4,0" Opacity="0.85"
+                   AutomationProperties.Name="Provider balance" Visibility="{Binding HasUsageText, Converter={StaticResource BoolToVis}}" />
+        <StackPanel x:Name="Meters" Grid.Column="3" Margin="4,0,0,0" VerticalAlignment="Stretch" Visibility="{Binding HasUsage, Converter={StaticResource BoolToVis}}">
             <!-- The labels come from the windows themselves (5h, 7d, or a ChatGPT plan's own); a plan without a window hides that bar (FR.33.10). -->
             <Grid Height="13" Visibility="{Binding HasFiveHour, Converter={StaticResource BoolToVis}}" ToolTip="{Binding FiveHourToolTip}">
                 <ProgressBar x:Name="FiveHourMeter" Style="{StaticResource FiveHourMeterStyle}" Value="{Binding FiveHourPercent, Mode=OneWay}"

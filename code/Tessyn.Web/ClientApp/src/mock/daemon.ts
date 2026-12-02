@@ -605,7 +605,7 @@ ${'const veryLongLine = 1; '.repeat(12)}
 				profiles: PROFILES,
 			};
 			case 'session.switchProfile': return this.switchProfile(params);
-			case 'usage.get': return this.usage(String(params.profileId ?? 'default'));
+			case 'usage.get': return this.usage(String(params.profileId ?? 'default'), typeof params.modelId === 'string' ? params.modelId : undefined);
 			default: throw new RpcError(-32601, `Method not found: ${method}`);
 		}
 	}
@@ -887,7 +887,24 @@ ${'const veryLongLine = 1; '.repeat(12)}
 		return result;
 	}
 
-	private usage(profileId: string): UsageResult {
+	private usage(profileId: string, modelId?: string): UsageResult {
+		if (modelId?.startsWith('api:')) {
+			// FR.34.33: a provider's windows. A Venice-like slug gets USD (cumulative) + Credits; any other gets OpenRouter-like Today / Month in dollars.
+			const venice = modelId.includes('venice');
+			const base = { usageText: venice ? 'Credits left 12.5 · USD left $3.00' : 'Limit left $85.50', profileId: modelId, profileName: modelId.slice(4), state: 'ok' as const, fetchedAtUtc: new Date().toISOString(), engine: 'api' as const };
+			if (venice) {
+				return {
+					...base,
+					fiveHour: { utilization: 41, resetsAtUtc: new Date(Date.now() + 6 * 3600_000).toISOString(), isStale: false, label: 'USD', isCumulative: true },
+					sevenDay: { utilization: 78, resetsAtUtc: new Date(Date.now() + 6 * 3600_000).toISOString(), isStale: false, label: 'Credits' },
+				};
+			}
+			return {
+				...base,
+				fiveHour: { utilization: 0, resetsAtUtc: new Date(Date.now() + 6 * 3600_000).toISOString(), isStale: false, label: 'Today', usedUsd: 1.23 },
+				sevenDay: { utilization: 0, resetsAtUtc: new Date(Date.now() + 12 * 24 * 3600_000).toISOString(), isStale: false, label: 'Month', usedUsd: 14.5 },
+			};
+		}
 		if (profileId === 'codex_1') {
 			// FR.33.10: Codex's own windows with their labels; the short one ran out of credits.
 			return {

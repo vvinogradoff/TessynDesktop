@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CatalogResult, HelloResult, UsageResult } from '../api/types';
 import { initialState, reduce } from '../state/appState';
 import {
-	codexStatusLines, effectiveChoice, effortOptions, GROUP_API, GROUP_CLAUDE, GROUP_GPT, GROUP_LOCAL, hasStreaming, modelEngine, modelGroups, modelTitle, profilesFor, usageBars,
+	codexStatusLines, effectiveChoice, effortOptions, GROUP_API, GROUP_CLAUDE, GROUP_GPT, GROUP_LOCAL, hasStreaming, modelEngine, modelGroups, modelTitle, profilesFor, usageBars, usageBarText, usageModelId,
 } from './engines';
 
 const CLAUDE_EFFORTS = [{ id: 'max' }, { id: 'high' }, { id: 'medium' }, { id: 'low' }];
@@ -176,6 +176,48 @@ describe('usage strip (FR.33.10)', () => {
 	it('falls back to 5h / 7d for an older daemon and hides an absent window', () => {
 		expect(usageBars({ profileId: 'default', profileName: 'Default', state: 'ok', fiveHour: window(), sevenDay: window() }).map((b) => b.name)).toEqual(['5h', '7d']);
 		expect(usageBars({ profileId: 'codex_1', profileName: 'P', state: 'ok', engine: 'codex', fiveHour: window({ label: '7d' }) }).map((b) => b.name)).toEqual(['7d']);
+	});
+});
+
+describe('provider usage (FR.34.31, FR.34.33, TC.AM.100)', () => {
+	const w = (extra: object = {}) => ({ utilization: 41, resetsAtUtc: '2099-01-01T14:00:00Z', isStale: false, ...extra });
+	const textOf = (usage: UsageResult, i: number) => { const b = usageBars(usage)[i]; return usageBarText(b, '14:00'); };
+	const api = (fiveHour: object, sevenDay: object): UsageResult => ({ profileId: 'api:x', profileName: 'X', state: 'ok', engine: 'api', fiveHour: w(fiveHour), sevenDay: w(sevenDay) });
+	const apiCatalog: CatalogResult = { ...catalog, models: [...catalog.models, { id: 'api:or-x', displayName: 'OR X', provider: 'api' }] };
+
+	it('shows the dollar amount in the label', () => {
+		const usage = api({ label: 'Today', usedUsd: 1.23, utilization: 0 }, { label: 'Month', usedUsd: 14.5 });
+		expect(textOf(usage, 0)).toBe('Today: $1.23 (used)  resets 14:00');
+		expect(textOf(usage, 1)).toBe('Month: $14.50 (used)  resets 14:00');
+	});
+
+	it('hides the reset of a cumulative window and keeps it on the others', () => {
+		const usage = api({ label: 'USD', isCumulative: true }, { label: 'Credits', utilization: 78 });
+		expect(textOf(usage, 0)).toBe('USD: 41%');
+		expect(textOf(usage, 1)).toBe('Credits: 78%  resets 14:00');
+	});
+
+	it('renders an older result without the new fields as before', () => {
+		const usage: UsageResult = { profileId: 'default', profileName: 'Default', state: 'ok', fiveHour: w(), sevenDay: w({ utilization: 12 }) };
+		expect(textOf(usage, 0)).toBe('5h: 41%  resets 14:00');
+		expect(textOf(usage, 1)).toBe('7d: 12%  resets 14:00');
+	});
+
+	it('carries the remaining-balance line as given, and has none without it (FR.34.31)', () => {
+		const withText: UsageResult = { ...api({ label: 'Today', usedUsd: 1 }, { label: 'Month', usedUsd: 2 }), usageText: 'Limit left $99.58' };
+		expect(withText.usageText).toBe('Limit left $99.58');
+		expect(usageBars(withText)).toHaveLength(2); // the line does not change the bars
+		expect(api({}, {}).usageText).toBeUndefined();
+	});
+
+	it('sends a modelId for an API model and not for a Claude, GPT or local one', () => {
+		expect(usageModelId(apiCatalog, 'api:or-x')).toBe('api:or-x');
+		expect(usageModelId(apiCatalog, 'api:not-in-catalog')).toBe('api:not-in-catalog');
+		expect(usageModelId(apiCatalog, 'claude-opus-5-5')).toBeUndefined();
+		expect(usageModelId(apiCatalog, 'gpt-x-sol')).toBeUndefined();
+		expect(usageModelId(apiCatalog, 'qwen3:8b')).toBeUndefined();
+		expect(usageModelId(apiCatalog, 'default')).toBeUndefined();
+		expect(usageModelId(null, undefined)).toBeUndefined();
 	});
 });
 

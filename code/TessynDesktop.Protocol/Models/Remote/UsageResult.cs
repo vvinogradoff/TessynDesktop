@@ -11,6 +11,7 @@ namespace TessynDesktop.Models.Remote;
 /// <param name="FetchedAtUtc">When the reading was taken.</param>
 /// <param name="Engine"><c>codex</c> for a ChatGPT profile; omitted for a Claude profile.</param>
 /// <param name="Exhausted">A ChatGPT profile's <c>rateLimitReachedType</c> while the plan is out of credits; omitted otherwise.</param>
+/// <param name="UsageText">FR.34.31, A6: a tracked provider's remaining-balance line, formatted by the daemon; omitted for Claude/ChatGPT profiles and untracked models.</param>
 /// <remarks>Created by Claude</remarks>
 public sealed record UsageResult(
 	string ProfileId,
@@ -20,4 +21,5 @@ public sealed record UsageResult(
 	UsageWindowDto? SevenDay,
 	DateTimeOffset? FetchedAtUtc,
 	string? Engine = null,
-	string? Exhausted = null);
+	string? Exhausted = null,
+	string? UsageText = null);
