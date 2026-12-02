@@ -18,5 +18,15 @@ public static partial class Constants
 
 		/// <summary>FR.33.4: the SYSTEM entry of the first turn on a new engine. Arg 0 = the old engine's name, arg 1 = the new one's.</summary>
 		public const string EngineChangedFormat = "Engine changed: {0} -> {1}. The conversation continues from the transcript.";
+
+		/// <summary>FR.33.21: what a send says when Claude Code is not installed and Codex cannot take over.</summary>
+		public static class Texts
+		{
+			public const string NoEngine =
+				"No AI engine found. Install Claude Code (https://docs.claude.com/claude-code) or Codex (https://developers.openai.com/codex) and sign in, then try again.";
+
+			public const string CodexNotSignedIn =
+				"Codex is installed but not signed in to ChatGPT. Open Settings > Profiles, sign in to ChatGPT in Codex, then try again.";
+		}
 	}
 }

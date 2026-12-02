@@ -23,10 +23,13 @@ public sealed class CatalogRpcModule : IRemoteRpcModule
 	private readonly ISessionModelCatalog? _sessionModels;
 	private readonly ICodexProfileService? _codexProfiles;
 	private readonly ISessionEngineAvailability? _engines;
+	private readonly IEngineFallbackPolicy? _fallback;
 
 	public CatalogRpcModule(IClaudeModelService models, IAppSettingsService appSettings, IProfileLabelService labels,
-		ISessionModelCatalog? sessionModels = null, ICodexProfileService? codexProfiles = null, ISessionEngineAvailability? engines = null)
+		ISessionModelCatalog? sessionModels = null, ICodexProfileService? codexProfiles = null, ISessionEngineAvailability? engines = null,
+		IEngineFallbackPolicy? fallback = null)
 	{
+		_fallback      = fallback;
 		_models        = models;
 		_appSettings   = appSettings;
 		_labels        = labels;
@@ -53,9 +56,19 @@ public sealed class CatalogRpcModule : IRemoteRpcModule
 		}
 
 		var claudeEfforts = ClaudeEfforts();
-		var models = new List<ModelOptionDto> { new(Constants.Remote.DefaultOptionId, "Default", null, RemoteProtocol.Engines.Claude, claudeEfforts) };
+
+		// FR.33.21: with no Claude CLI and Codex ready, Default is a Codex entry and the models that could not start are not offered. Presentation only.
+		var codexDefault = _sessionModels != null && _fallback?.Get() is { Mode: EngineFallbackMode.CodexDefault } state
+			? _sessionModels.Find(state.DefaultGptModelId)
+			: null;
+		var models = new List<ModelOptionDto>
+		{
+			codexDefault == null
+				? new(Constants.Remote.DefaultOptionId, "Default", null, RemoteProtocol.Engines.Claude, claudeEfforts)
+				: new(Constants.Remote.DefaultOptionId, "Default", null, RemoteProtocol.Engines.Codex, [.. codexDefault.Efforts.Select(e => new ModelEffortDto(e.Effort, e.Description))]),
+		};
 		if (_sessionModels != null)
-			models.AddRange(_sessionModels.GetModels().Select(ToDto));
+			models.AddRange(_sessionModels.GetModels().Where(m => codexDefault == null || m.EngineId != RemoteProtocol.Engines.Claude).Select(ToDto));
 		else
 			models.AddRange(_models.GetCachedModels().Select(m => new ModelOptionDto(m.Id, m.DisplayName, m.Provider, RemoteProtocol.Engines.Claude, m.SupportsReasoning ? claudeEfforts : [])));
 
