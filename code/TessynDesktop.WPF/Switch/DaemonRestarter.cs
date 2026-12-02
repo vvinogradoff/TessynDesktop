@@ -270,14 +270,18 @@ public sealed class DaemonRestarter
 		if (!await _dialogs.ConfirmAsync(new ConfirmDialogRequest(Constants.Switch.RestartTitle, ConfirmText(activeSessions), Constants.Switch.RestartConfirm, Constants.DialogTexts.Cancel, IsDestructive: activeSessions > 0)))
 			return DaemonRestartOutcome.Cancelled;
 
-		var ended = await EndDaemonAsync(pid, cancellationToken);
-		if (ended != null)
-			return ended.Value;
-
-		if (_launcher != null)
+		// FR.32.17: the start guard is held from the exit request to the new host's start, so the connect loop starts no host in between.
+		using (_launcher?.HoldStart())
 		{
-			var started = await _launcher.StartNowAsync(keep, cancellationToken);
-			_logger.LogInformation("The daemon exited; the new host ({Mode}): {Outcome}", keep, started);
+			var ended = await EndDaemonAsync(pid, cancellationToken);
+			if (ended != null)
+				return ended.Value;
+
+			if (_launcher != null)
+			{
+				var started = await _launcher.StartNowAsync(keep, cancellationToken);
+				_logger.LogInformation("The daemon exited; the new host ({Mode}): {Outcome}", keep, started);
+			}
 		}
 
 		_logger.LogInformation("Restarting the client");
@@ -316,6 +320,8 @@ public sealed class DaemonRestarter
 			return DaemonRestartOutcome.NotSupported;
 		}
 
+		// FR.32.17: held from the exit request to the new host's start (the elevated prompt included).
+		using var hold = _launcher.HoldStart();
 		var ended = await EndDaemonAsync(pid, cancellationToken);
 		if (ended != null)
 			return ended.Value;

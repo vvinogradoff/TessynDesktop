@@ -83,8 +83,7 @@ public sealed class DaemonHost
 		// activation nobody listens to (it could start a second host, which the guard would end at once); the WPF client shows its own toasts when it is connected.
 		Services.GetRequiredService<INotificationService>().RegisterActivationHandler(nodeId => Log.Debug("Toast clicked for {NodeId}; the host has no window to show it in", nodeId));
 
-		var selfUpdate = Services.GetRequiredService<ISelfUpdateService>();
-		selfUpdate.Initialize();
+		// FR.32.17: the host never updates itself. Only the WPF launcher writes the host folder, after the old host has exited.
 
 		// FR.12.13: the local Ollama models are looked up once on each startup, in the background (the Avalonia window used to start this).
 		_ = Services.GetRequiredService<IClaudeModelService>().EnsureModelsLoadedAsync();
@@ -207,18 +206,17 @@ public sealed class DaemonHost
 
 		_exitListener.Dispose();
 		_tray.Dispose();
-		StopServices(appSettings, diagnosticsSettings.Enabled, selfUpdate);
+		StopServices(appSettings, diagnosticsSettings.Enabled);
 		return 0;
 	}
 
-	private static void StopServices(IAppSettingsService appSettings, bool diagnosticsEnabled, ISelfUpdateService selfUpdate)
+	private static void StopServices(IAppSettingsService appSettings, bool diagnosticsEnabled)
 	{
 		if (diagnosticsEnabled)
 		{
 			Services.GetRequiredService<IUiHangWatchdog>().Dispose();
 			Services.GetRequiredService<IProcessMetricsSampler>().Dispose();
 		}
-		selfUpdate.CheckAndTriggerUpdate();
 		Services.GetRequiredService<ISessionIndexUpdater>().Stop();
 		if (appSettings.Settings.AgentToolsEnabled)
 		{
@@ -340,7 +338,6 @@ public sealed class DaemonHost
 		services.AddSingleton<TessynDesktop.Codex.ICodexProfileAdminService, TessynDesktop.Codex.CodexProfileAdminService>();
 		services.AddSingleton<ISessionEngine, CodexSessionEngine>();
 		services.AddSingleton<ISessionEngineRouter, SessionEngineRegistry>();
-		services.AddSingleton<ISelfUpdateService, SelfUpdateService>();
 		services.AddSingleton<IClaudeSessionStatusService, ClaudeSessionStatusService>();
 		services.AddSingleton<ISessionSearchService, SessionSearchService>();
 		services.AddSingleton<IGitOriginService, GitOriginService>();

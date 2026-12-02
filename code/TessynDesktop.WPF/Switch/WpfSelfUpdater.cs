@@ -44,15 +44,19 @@ public interface IUpdateScriptLauncher
 /// <remarks>Created by Claude</remarks>
 public sealed class PowerShellScriptLauncher : IUpdateScriptLauncher
 {
-	public void Start(string scriptPath)
+	public void Start(string scriptPath) => Process.Start(CreateStartInfo(scriptPath))?.Dispose();
+
+	/// <summary>
+	/// No shell start and no console window: under Windows Terminal as the default terminal a shell start shows a console window whatever <c>-WindowStyle</c> says.
+	/// The scripts need no output or input; their result goes to the result file.
+	/// </summary>
+	public static ProcessStartInfo CreateStartInfo(string scriptPath) => new()
 	{
-		Process.Start(new ProcessStartInfo
-		{
-			FileName = "powershell.exe",
-			Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
-			UseShellExecute = true,
-		})?.Dispose();
-	}
+		FileName = "powershell.exe",
+		Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
+		UseShellExecute = false,
+		CreateNoWindow = true,
+	};
 }
 
 /// <summary>
