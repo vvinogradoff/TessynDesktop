@@ -11,7 +11,7 @@ namespace TessynDesktop.WPF.Switch;
 /// or from a build output).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
-public sealed class LiveUpdateService : IDisposable
+public sealed class LiveUpdateService : ILiveUpdate
 {
 	private readonly WpfSelfUpdater _updater;
 	private readonly UpdateNoticeViewModel _notice;

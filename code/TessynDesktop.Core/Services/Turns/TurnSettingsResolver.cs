@@ -24,6 +24,7 @@ public sealed class TurnSettingsResolver : ITurnSettingsResolver
 	private readonly TessynDesktop.Codex.ICodexProfileResolver? _codexProfiles;
 	private readonly TessynDesktop.Codex.CodexProfileNaming _codexNaming = new();
 	private readonly IModelRouteResolver _routes;
+	private readonly IEngineFallbackPolicy? _fallback;
 
 	public TurnSettingsResolver(
 		IAppSettingsService appSettings,
@@ -35,8 +36,10 @@ public sealed class TurnSettingsResolver : ITurnSettingsResolver
 		ISessionModelSettings? modelSettings = null,
 		ISessionEngineRouter? engines = null,
 		TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null,
-		IModelRouteResolver? routes = null)
+		IModelRouteResolver? routes = null,
+		IEngineFallbackPolicy? fallback = null)
 	{
+		_fallback      = fallback;
 		_routes        = routes ?? new ModelRouteResolver(appSettings, models);
 		_engines       = engines;
 		_codexProfiles = codexProfiles;
@@ -70,6 +73,12 @@ public sealed class TurnSettingsResolver : ITurnSettingsResolver
 				return new TurnSettings(gptTurn.ModelId, gptTurn.Effort, null, choice.DisplayName, ModelRoute.Anthropic, false, Chrome: false, null, gptDirectory, choice.Profile);
 			}
 		}
+
+		// FR.33.21: a turn that would start Claude Code when there is none to start, and nothing to take over, fails fast with a setup message
+		// (before the transcript is touched). An explicit Claude model while Codex is ready is not a setup problem: it gets the launch error.
+		if (_fallback?.Get() is { SetupMessage: { } setup } fallback
+			&& (fallback.Mode == EngineFallbackMode.NoEngine || _modelSettings.ResolveTurn(node, options).ModelId == null))
+			throw new TdcpException(setup);
 
 		// ISSUE.013: read-only. A switch queued for this session is applied only under its turn lock (TurnEngine), never here: the
 		// session may still be running its previous turn. The settings already name the queued target so the turn launches on it.

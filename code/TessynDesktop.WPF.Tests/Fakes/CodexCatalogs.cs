@@ -56,6 +56,24 @@ public static class CodexCatalogs
 		};
 	}
 
+	/// <summary>
+	/// FR.33.21: the catalog of a daemon with no Claude CLI and Codex ready: Default is tagged <c>codex</c> and carries the default GPT model's efforts, no
+	/// model of the Claude engine is listed, and the Claude profile is still sent (the picker must filter it out by engine).
+	/// </summary>
+	public static CatalogResult CodexDefault()
+	{
+		var fixture = FixtureC();
+		var sol = fixture.Models.Single(m => m.Id == "gpt-x-sol");
+		return fixture with
+		{
+			Models =
+			[
+				new ModelOptionDto("default", "Default", null, RemoteProtocol.Engines.Codex, sol.Efforts),
+				.. fixture.Models.Where(m => m.Engine == RemoteProtocol.Engines.Codex),
+			],
+		};
+	}
+
 	/// <summary>A Claude-only catalog, as a daemon without Codex sends it.</summary>
 	public static CatalogResult ClaudeOnly() => new(
 		[new ModelOptionDto("default", "Default", null), new ModelOptionDto("claude-opus-4-8", "Opus 4.8", ModelProvider.Anthropic, RemoteProtocol.Engines.Claude, ClaudeEfforts)],

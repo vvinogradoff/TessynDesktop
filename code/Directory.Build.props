@@ -1,0 +1,13 @@
+<Project>
+
+	<!-- Release version (FR.35): 1.2.0.<BuildNumber>. CI passes -p:BuildNumber=<run number>; local builds are 1.2.0.0.
+	     InformationalVersion is left to the SDK: it becomes <Version>+<commit>, which the stale-daemon check (FR.32.9) reads. -->
+	<PropertyGroup>
+		<VersionPrefix>1.2.0</VersionPrefix>
+		<BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
+		<Version>$(VersionPrefix).$(BuildNumber)</Version>
+		<AssemblyVersion>$(VersionPrefix).$(BuildNumber)</AssemblyVersion>
+		<FileVersion>$(VersionPrefix).$(BuildNumber)</FileVersion>
+	</PropertyGroup>
+
+</Project>

@@ -73,7 +73,7 @@ public static class ModelPickerList
 	/// </summary>
 	public static List<SelectorOptionViewModel> EffortsFor(SelectorOptionViewModel? model, IReadOnlyList<SelectorOptionViewModel> global)
 	{
-		if (model is not { IsSelectable: true, Efforts: { } own } || model.Id == Constants.TurnTexts.DefaultOption)
+		if (model is not { IsSelectable: true, Efforts: { } own } || (model.Id == Constants.TurnTexts.DefaultOption && !model.IsCodex))   // FR.33.21: a Default tagged codex offers the default GPT model's efforts
 			return [.. global];
 
 		var defaultOption = global.FirstOrDefault(e => e.Id == Constants.TurnTexts.DefaultOption)

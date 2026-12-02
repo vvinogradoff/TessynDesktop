@@ -234,6 +234,8 @@ The Default profile cannot be removed (the Remove button never appears while Def
 
 **FR.12.36 — The input area height is kept across restarts (WPF).** (Amends the *Splitter* bullet of FR.12.29.) The height the user drags the input area to is stored in the WPF client state (`InputAreaHeight`, one value for the client, like `CommandBarVisible`) when the drag ends, and used from the next start on whenever the area is expanded. Without a stored height the area has the height of its content, as before. A stored height that is not positive is ignored. The collapsed or expanded state itself is not stored (each view applies its default, FR.12.29).
 
+**FR.12.37 — `default` when Claude Code is not installed (v1.2.0).** (Amends the "A turn's model" rule of FR.12.35.) When the Claude CLI cannot be found and Codex can run (state **Codex default**, FR.33.21), a turn whose model resolves to *no flag* (a pick of `default`, a stored `default`, or no model at the session, directory and app levels) runs on the **default GPT model** of the catalog instead. Only the turn's resolution changes: stored model fields and `lastUsed.modelId` (`default`) are not rewritten, the picker's Default entry is tagged `codex` and Claude-engine models are not listed (FR.33.21), and a session pinned to a Claude-engine model keeps its pin and fails with the normal launch error. With neither CLI, a send that would run on Claude fails fast with the setup message (FR.33.21). With both CLIs, or with Claude only, nothing changes. Test cases: TC.CX.46–TC.CX.55 ([TC.CX.01](/docs/testcases/TC.CX.01-Codex-Engine.md)).
+
 ---
 
 ## Amendments (2026-11-19, docked shell)

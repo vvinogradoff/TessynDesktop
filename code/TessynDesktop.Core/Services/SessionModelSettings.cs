@@ -14,24 +14,31 @@ public sealed class SessionModelSettings : ISessionModelSettings
 	private readonly IAppSettingsService _appSettings;
 	private readonly IClaudeModelService? _models;
 	private readonly ISessionModelCatalog? _sessionModels;
+	private readonly IEngineFallbackPolicy? _fallback;
 
 	/// <param name="models">The catalog that decides what a client shows (<see cref="ResolveShown"/>); without it every model counts as listed.</param>
 	/// <param name="sessionModels">
 	/// FR.33.2, FR.33.3: the merged catalog (Claude, GPT, Ollama). With it a GPT model is listed, a shown effort is one the session's model offers
 	/// (a GPT model's own list), and a GPT effort such as <c>xhigh</c> can be stored as a pick. It wins over <paramref name="models"/>.
 	/// </param>
-	public SessionModelSettings(IAppSettingsService appSettings, IClaudeModelService? models = null, ISessionModelCatalog? sessionModels = null)
+	/// <param name="fallback">
+	/// FR.33.21, FR.12.37: when the Claude CLI is missing and Codex can run, a turn whose model resolves to no flag runs on the default GPT model.
+	/// Only what a turn runs with changes (<see cref="ResolveSession"/>, <see cref="ResolveTurn"/>); what clients are shown and what is stored does not.
+	/// </param>
+	public SessionModelSettings(IAppSettingsService appSettings, IClaudeModelService? models = null, ISessionModelCatalog? sessionModels = null,
+		IEngineFallbackPolicy? fallback = null)
 	{
 		_appSettings   = appSettings;
 		_models        = models;
 		_sessionModels = sessionModels;
+		_fallback      = fallback;
 	}
 
 	/// <inheritdoc />
 	public SessionModelSettingsModel ResolveSession(SessionNodeModel node)
 	{
 		lock (_appSettings.SyncRoot)
-			return ResolveSessionLocked(node);
+			return ResolveSessionLocked(node, forTurn: true);
 	}
 
 	/// <inheritdoc />
@@ -42,7 +49,7 @@ public sealed class SessionModelSettings : ISessionModelSettings
 		var session = string.IsNullOrEmpty(pickedModel) || string.IsNullOrEmpty(pickedEffort) ? ResolveSession(node) : null;
 
 		return new SessionModelSettingsModel(
-			string.IsNullOrEmpty(pickedModel) ? session!.ModelId : NoFlagWhenDefault(pickedModel),
+			string.IsNullOrEmpty(pickedModel) ? session!.ModelId : DefaultGptWhenNoFlag(NoFlagWhenDefault(pickedModel)),
 			string.IsNullOrEmpty(pickedEffort) ? session!.Effort : NoFlagWhenDefault(pickedEffort));
 	}
 
@@ -93,7 +100,11 @@ public sealed class SessionModelSettings : ISessionModelSettings
 		}
 	}
 
-	private SessionModelSettingsModel ResolveSessionLocked(SessionNodeModel node)
+	/// <summary>FR.33.21: the model a turn with no flag runs on in the Codex default state, else the model as it is (null = no flag).</summary>
+	private string? DefaultGptWhenNoFlag(string? model) =>
+		model ?? (_fallback?.Get() is { Mode: EngineFallbackMode.CodexDefault } state ? state.DefaultGptModelId : null);
+
+	private SessionModelSettingsModel ResolveSessionLocked(SessionNodeModel node, bool forTurn = false)
 	{
 		var model = node.ModelId;
 		if (string.IsNullOrEmpty(model))
@@ -103,7 +114,8 @@ public sealed class SessionModelSettings : ISessionModelSettings
 			model = !string.IsNullOrEmpty(directory?.SelectedModelId) ? directory.SelectedModelId : _appSettings.Settings.SelectedModelId;
 		}
 
-		return new SessionModelSettingsModel(NoFlagWhenDefault(model), NoFlagWhenDefault(node.Effort));
+		var resolved = NoFlagWhenDefault(model);
+		return new SessionModelSettingsModel(forTurn ? DefaultGptWhenNoFlag(resolved) : resolved, NoFlagWhenDefault(node.Effort));
 	}
 
 	/// <summary>

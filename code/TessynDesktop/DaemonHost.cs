@@ -323,6 +323,9 @@ public sealed class DaemonHost
 		services.AddSingleton<TessynDesktop.Codex.ICodexModelCatalog, TessynDesktop.Codex.CodexModelCatalog>();
 		services.AddTransient<ISessionModelCatalog, SessionModelCatalog>();
 		services.AddTransient<ISessionEngineSelector, ModelEngineSelector>();
+		// FR.33.21: Singleton, it keeps the cached probe of ClaudePath. The policy is stateless.
+		services.AddSingleton<IClaudeCliAvailability, ClaudeCliAvailability>();
+		services.AddTransient<IEngineFallbackPolicy, EngineFallbackPolicy>();
 		// FR.33.10: Singleton, it keeps each ChatGPT profile's last plan reading (merged from the hosts' notifications); it is the Codex usage
 		// source of usage.get.
 		services.AddSingleton<TessynDesktop.Codex.CodexUsageService>();

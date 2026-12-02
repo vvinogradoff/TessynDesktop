@@ -53,6 +53,14 @@ public partial class App : Application
 		var paths = options.DataRoot == null ? new AppPaths() : new AppPaths(options.DataRoot);
 		Log.Logger = new LoggingSetup().CreateLogger(paths);
 
+		// FR.35: no WebView2 runtime means nothing can be shown; explain it with the download link instead of crashing.
+		if (!new WebViewRuntimeCheck().IsInstalled())
+		{
+			ShowMissingWebViewRuntime();
+			Shutdown();
+			return;
+		}
+
 		// A23 Q7: a newer build under SourceCodesLocation is copied over this run folder by a script that waits for this process to exit and starts the client again.
 		if (options.SelfUpdateEnabled && UpdateBeforeStart(options, paths))
 		{
@@ -89,7 +97,7 @@ public partial class App : Application
 		appearanceApplier.ApplyToWindow(window);   // FR.9.14: the window is styled for the stored theme before it is shown ...
 		window.ContentRendered += (_, _) => appearanceApplier.ApplyToWindow(window);   // ... and again once its first frame is up
 		window.Show();
-		var liveUpdate = _host.Services.GetService<LiveUpdateService>();
+		var liveUpdate = _host.Services.GetService<ILiveUpdate>();
 		if (liveUpdate != null)
 			liveUpdate.Checked += _host.Services.GetRequiredService<ConnectionViewModel>().RecheckDaemonBuild; // FR.32.9: the stale-daemon banner follows each check for a newer build
 		liveUpdate?.Start(); // the once-a-minute check for a newer build (real environment only)
@@ -97,6 +105,23 @@ public partial class App : Application
 			ActivateMainWindow(options); // a second start arrived while this one was still starting
 		logger.LogInformation("Startup: host built {Host} ms, state loaded {State} ms, window created {Created} ms, shown {Shown} ms",
 			hostBuilt, stateLoaded, windowCreated, startup.ElapsedMilliseconds);
+	}
+
+	private static void ShowMissingWebViewRuntime()
+	{
+		Log.Warning("WebView2 runtime not found; showing the download message");
+		var answer = MessageBox.Show(Constants.WebViewRuntime.MissingMessage, Constants.WebViewRuntime.MissingTitle, MessageBoxButton.YesNo, MessageBoxImage.Warning);
+		if (answer != MessageBoxResult.Yes)
+			return;
+
+		try
+		{
+			System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Constants.WebViewRuntime.DownloadUrl) { UseShellExecute = true });
+		}
+		catch (Exception ex)
+		{
+			Log.Warning(ex, "Could not open the WebView2 download page");
+		}
 	}
 
 	/// <summary>True when an update was scheduled and this process must exit now (the script restarts it).</summary>
@@ -116,7 +141,7 @@ public partial class App : Application
 			_host.Services.GetService<IDialogService>()?.CancelPending();
 
 			// A newer build made while this client ran is copied by a script that waits for this process to end and starts nothing (the user is closing).
-			_host.Services.GetService<LiveUpdateService>()?.OnExit();
+			_host.Services.GetService<ILiveUpdate>()?.OnExit();
 
 			// Never block the UI thread on work that may need it: run the shutdown on the thread pool with a bounded wait.
 			var host = _host;

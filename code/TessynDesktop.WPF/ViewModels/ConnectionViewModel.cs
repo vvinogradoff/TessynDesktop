@@ -25,6 +25,7 @@ public sealed partial class ConnectionViewModel : ObservableObject, IAsyncDispos
 	private readonly IDaemonHostLauncher _hostLauncher;
 	private readonly DaemonRestarter? _restarter;
 	private readonly IClientSettingsStore? _settings;
+	private readonly Version? _releaseClientVersion;
 	private long _startingSince;
 	private int _daemonPid;
 	private int _daemonCheckRunning;
@@ -48,15 +49,17 @@ public sealed partial class ConnectionViewModel : ObservableObject, IAsyncDispos
 	[ObservableProperty]
 	private string? _detail;
 
-	public ConnectionViewModel(IDaemonLocator locator, ITessynClientFactory factory, IUiDispatcher ui, ILogger<ConnectionViewModel> logger, IDaemonHostLauncher? hostLauncher = null, DaemonRestarter? restarter = null, IClientSettingsStore? settings = null, bool? clientElevated = null)
-		: this(locator, factory, ui, logger, Constants.Timeouts.DaemonDiscoveryRetry, hostLauncher, restarter, settings, clientElevated)
+	public ConnectionViewModel(IDaemonLocator locator, ITessynClientFactory factory, IUiDispatcher ui, ILogger<ConnectionViewModel> logger, IDaemonHostLauncher? hostLauncher = null, DaemonRestarter? restarter = null, IClientSettingsStore? settings = null, bool? clientElevated = null, Version? releaseClientVersion = null)
+		: this(locator, factory, ui, logger, Constants.Timeouts.DaemonDiscoveryRetry, hostLauncher, restarter, settings, clientElevated, releaseClientVersion)
 	{
 	}
 
 	/// <param name="settings">The client settings: "Start daemon elevated" decides the elevation banner (FR.32.12); null = the setting is off.</param>
 	/// <param name="clientElevated">Whether this window runs elevated (FR.32.15, a seam for tests); null = this process's own elevation.</param>
-	public ConnectionViewModel(IDaemonLocator locator, ITessynClientFactory factory, IUiDispatcher ui, ILogger<ConnectionViewModel> logger, TimeSpan retryDelay, IDaemonHostLauncher? hostLauncher = null, DaemonRestarter? restarter = null, IClientSettingsStore? settings = null, bool? clientElevated = null)
+	/// <param name="releaseClientVersion">FR.35: this client's own version on a release install; the stale-daemon banner then also shows when the daemon reports an older version. Null = not a release install.</param>
+	public ConnectionViewModel(IDaemonLocator locator, ITessynClientFactory factory, IUiDispatcher ui, ILogger<ConnectionViewModel> logger, TimeSpan retryDelay, IDaemonHostLauncher? hostLauncher = null, DaemonRestarter? restarter = null, IClientSettingsStore? settings = null, bool? clientElevated = null, Version? releaseClientVersion = null)
 	{
+		_releaseClientVersion = releaseClientVersion == null ? null : AppVersion.Normalize(releaseClientVersion);
 		// FR.32.15: read once (a process cannot change its elevation) and logged, so the start says which way this window runs.
 		IsClientElevated = clientElevated ?? Environment.IsPrivilegedProcess;
 		logger.LogInformation(IsClientElevated ? "This window runs elevated (as administrator)" : "This window runs normally");
@@ -209,7 +212,8 @@ public sealed partial class ConnectionViewModel : ObservableObject, IAsyncDispos
 		try
 		{
 			var stale = await Task.Run(() => _restarter.Check(pid)); // off the UI thread: it reads assemblies and runs git
-			_ui.Post(() => IsDaemonOlder = stale != null);
+			var older = stale != null || IsDaemonVersionOlder();
+			_ui.Post(() => IsDaemonOlder = older);
 		}
 		catch (Exception ex)
 		{
@@ -219,6 +223,20 @@ public sealed partial class ConnectionViewModel : ObservableObject, IAsyncDispos
 		{
 			Volatile.Write(ref _daemonCheckRunning, 0);
 		}
+	}
+
+	/// <summary>
+	/// FR.35: on a release install the daemon is older when the version it reports (client.hello <c>daemonVersion</c>, the <c>+commit</c> dropped) is below this client's own version
+	/// (a client updated while the host ran keeps the old host until it is restarted). False when either version is unknown or this is no release install.
+	/// </summary>
+	private bool IsDaemonVersionOlder()
+	{
+		var daemon = AppVersion.Parse(_client?.ServerInfo?.DaemonVersion);
+		var older = _releaseClientVersion != null && AppVersion.IsOlder(_client?.ServerInfo?.DaemonVersion, _releaseClientVersion);
+		if (_releaseClientVersion != null)
+			_logger.LogInformation("Daemon version check: daemon {Daemon}, client {Client}: {Outcome}", daemon?.ToString() ?? "unknown", _releaseClientVersion, older ? "banner" : "no banner");
+
+		return older;
 	}
 
 	/// <summary>

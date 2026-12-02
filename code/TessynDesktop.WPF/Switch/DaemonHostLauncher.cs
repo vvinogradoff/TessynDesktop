@@ -203,6 +203,7 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 	private readonly Func<string, string, BuildCopyResult> _copier;
 	private readonly Func<bool> _isEnabled;
 	private readonly Func<bool> _isElevated;
+	private readonly PendingReleaseStore? _releaseStore;
 	private IHostProcess? _started;
 	private bool _starting;
 	private bool _elevationRefused;
@@ -210,8 +211,10 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 
 	/// <param name="isEnabled">The setting "Start the background daemon when none is running", read at every call (a change takes effect at once); null = always on.</param>
 	/// <param name="isElevated">The setting "Start daemon elevated" (FR.32.10), read at every start; null = always off.</param>
-	public DaemonHostLauncher(string runFolder, string? sourceLocation, IHostProcessStarter starter, IHostPresence presence, TimeProvider time, TimeSpan cooldown, ILogger logger, Func<string, string, BuildCopyResult>? copier = null, Func<bool>? isEnabled = null, Func<bool>? isElevated = null)
+	/// <param name="releaseStore">The pending-release marker (FR.35); null = no release install, so nothing to refresh the host from.</param>
+	public DaemonHostLauncher(string runFolder, string? sourceLocation, IHostProcessStarter starter, IHostPresence presence, TimeProvider time, TimeSpan cooldown, ILogger logger, Func<string, string, BuildCopyResult>? copier = null, Func<bool>? isEnabled = null, Func<bool>? isElevated = null, PendingReleaseStore? releaseStore = null)
 	{
+		_releaseStore = releaseStore;
 		_isElevated = isElevated ?? (() => false);
 		_isEnabled = isEnabled ?? (() => true);
 		_copier = copier ?? BuildCopier.Copy;
@@ -389,11 +392,17 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 		return null;
 	}
 
-	/// <summary>Copies the newest Avalonia build into the host folder (nothing is running there: the guard was free).</summary>
+	/// <summary>
+	/// Copies the newest Avalonia build into the host folder (nothing is running there: the guard was free). Without a source tree (FR.35) a staged release whose client is
+	/// installed but whose host folder was left out (the host ran, its files were locked) is copied instead; the marker and the staging folder go once that copy is complete.
+	/// </summary>
 	private void UpdateHostFolder()
 	{
 		if (string.IsNullOrWhiteSpace(_sourceLocation))
+		{
+			UpdateHostFolderFromRelease();
 			return;
+		}
 
 		try
 		{
@@ -407,6 +416,35 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
 			_logger.LogWarning(ex, "Could not update the host folder {Folder}", HostFolder);
+		}
+	}
+
+	private void UpdateHostFolderFromRelease()
+	{
+		if (_releaseStore == null)
+			return;
+
+		try
+		{
+			var marker = _releaseStore.Read();
+			if (marker is not { State: PendingReleaseState.HostPending })
+				return;
+
+			var stagedHost = Path.Combine(marker.Staging, Constants.Switch.HostFolderName);
+			if (!Directory.Exists(stagedHost))
+			{
+				_releaseStore.Clear(marker, deleteVersionFolder: true);
+				return;
+			}
+
+			var result = _copier(stagedHost, HostFolder);
+			_logger.LogInformation("Host folder updated from release {Version}: {Copied} copied, {Skipped} skipped, {UpToDate} current", marker.Version, result.Copied, result.Skipped, result.UpToDate);
+			if (result.IsComplete)
+				_releaseStore.Clear(marker, deleteVersionFolder: true);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			_logger.LogWarning(ex, "Could not update the host folder {Folder} from the staged release", HostFolder);
 		}
 	}
 }
