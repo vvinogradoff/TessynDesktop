@@ -89,7 +89,7 @@ public partial class App : Application
 		appearanceApplier.ApplyToWindow(window);   // FR.9.14: the window is styled for the stored theme before it is shown ...
 		window.ContentRendered += (_, _) => appearanceApplier.ApplyToWindow(window);   // ... and again once its first frame is up
 		window.Show();
-		var liveUpdate = _host.Services.GetService<LiveUpdateService>();
+		var liveUpdate = _host.Services.GetService<ILiveUpdate>();
 		if (liveUpdate != null)
 			liveUpdate.Checked += _host.Services.GetRequiredService<ConnectionViewModel>().RecheckDaemonBuild; // FR.32.9: the stale-daemon banner follows each check for a newer build
 		liveUpdate?.Start(); // the once-a-minute check for a newer build (real environment only)
@@ -116,7 +116,7 @@ public partial class App : Application
 			_host.Services.GetService<IDialogService>()?.CancelPending();
 
 			// A newer build made while this client ran is copied by a script that waits for this process to end and starts nothing (the user is closing).
-			_host.Services.GetService<LiveUpdateService>()?.OnExit();
+			_host.Services.GetService<ILiveUpdate>()?.OnExit();
 
 			// Never block the UI thread on work that may need it: run the shutdown on the thread pool with a bounded wait.
 			var host = _host;

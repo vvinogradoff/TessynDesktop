@@ -6,9 +6,13 @@ namespace TessynDesktop.WPF.Infrastructure;
 /// <remarks>Created by Claude</remarks>
 public static class BuildNumber
 {
-	/// <summary>The build number of <paramref name="assembly"/>; empty when its file cannot be found.</summary>
+	/// <summary>The build number of <paramref name="assembly"/>: <c>v1.2.0.N</c> for a release build (FR.35, build number N &gt; 0), otherwise its write time; empty when its file cannot be found.</summary>
 	public static string Read(Assembly assembly)
 	{
+		var version = AppVersion.Read(assembly);
+		if (version is { Revision: > 0 })
+			return Constants.Release.TagPrefix + version;
+
 		try
 		{
 			var location = assembly.Location;
