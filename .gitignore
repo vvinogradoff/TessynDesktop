@@ -426,3 +426,6 @@ FodyWeavers.xsd
 /code/Tessyn.Web/ClientApp/playwright-report/
 code/Tessyn.Web/ClientApp/dist-mock/
 code/Tessyn.Web/ClientApp/*.tsbuildinfo
+
+# Local release output (tools/release/Publish-Release.ps1)
+/.release-out/
