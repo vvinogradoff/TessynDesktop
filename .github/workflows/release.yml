@@ -1,4 +1,4 @@
-﻿name: Release
+name: Release
 
 # Manual release (FR.35): builds the selected ref, tags it v<version> and publishes "Tessyn <version>" with the zip and its SHA-256.
 # The version is 1.2.0.<run number> (VersionPrefix in code/Directory.Build.props + BuildNumber).

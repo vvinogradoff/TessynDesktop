@@ -9,10 +9,10 @@ namespace TessynDesktop.WPF.Infrastructure;
 /// <remarks>Created by Claude</remarks>
 public static class BuildNumber
 {
-	/// <summary>The build number of <paramref name="assembly"/>; empty when it is not a release build and its file cannot be found.</summary>
+	/// <summary>The build number of <paramref name="assembly"/>: <c>v1.2.0.N</c> for a release build (FR.35, build number N &gt; 0), otherwise its write time; empty when its file cannot be found.</summary>
 	public static string Read(Assembly assembly)
 	{
-		var release = FormatRelease(assembly.GetName().Version);
+		var release = FormatRelease(AppVersion.Read(assembly));
 		if (release is not null)
 			return release;
 
@@ -32,6 +32,6 @@ public static class BuildNumber
 	/// <summary><c>v&lt;version&gt;</c> when <paramref name="version"/> carries a build number above zero (its fourth part); otherwise <c>null</c>.</summary>
 	public static string? FormatRelease(Version? version)
 		=> version is { Revision: > 0 }
-			? Constants.TitleBar.ReleasePrefix + version
+			? Constants.Release.TagPrefix + version
 			: null;
 }

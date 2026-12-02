@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Runs the gating test suites (Release) and retries failed tests once; the gate fails only for a test that also fails in the retry (FR.35).
 

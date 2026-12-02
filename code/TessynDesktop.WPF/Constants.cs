@@ -19,6 +19,9 @@ public static partial class Constants
 		public const string TranscriptPageFileName = "transcript.html";
 		public const string PreviewPageFileName = "preview.html";
 		public const string PreviewCacheFolder = "preview-cache";
+
+		/// <summary>FR.35: downloaded releases and the pending-release marker.</summary>
+		public const string UpdatesFolder = "updates";
 	}
 
 	/// <summary>The kinds of copy the transcript page asks the host for (FR.2.13); the page uses the same words.</summary>
@@ -243,7 +246,6 @@ public static partial class Constants
 	{
 		public const string SingleInstanceMutexName = @"Local\TessynDesktop.WPF.SingleInstance";
 		public const string ClientName = "TessynDesktop.WPF";
-		public const string ClientVersion = "0.1.0";
 		public const string AppTitle = "Tessyn";
 	}
 }
