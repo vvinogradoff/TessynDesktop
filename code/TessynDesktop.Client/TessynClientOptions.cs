@@ -7,8 +7,11 @@ public sealed record TessynClientOptions
 	/// <summary>Sent in <c>client.hello</c>.</summary>
 	public string ClientName { get; init; } = "TessynClient";
 
-	/// <summary>Sent in <c>client.hello</c>.</summary>
-	public string ClientVersion { get; init; } = "0.1.0";
+	/// <summary>Sent in <c>client.hello</c>: the host application's four-part assembly version (FR.35, <c>1.2.0.&lt;build&gt;</c>); <see cref="FallbackVersion"/> when there is none.</summary>
+	public string ClientVersion { get; init; } = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? FallbackVersion;
+
+	/// <summary>The version reported when the entry assembly has none.</summary>
+	public const string FallbackVersion = "0.1.0";
 
 	/// <summary>
 	/// Names this client to the daemon (package J2): sent with <c>client.hello</c> and on the notification stream's request, so the daemon can tie

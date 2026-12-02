@@ -83,7 +83,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	// ---- the source rule ----
 
 	[Fact]
-	public void TC_REL_20_NoSourceLocation_OrOneWithoutAWpfBuild_MeansGitHubReleases()
+	public void TC_REL_10_NoSourceLocation_OrOneWithoutAWpfBuild_MeansGitHubReleases()
 	{
 		Assert.Equal(UpdateSource.GitHubReleases, UpdateSourceSelector.Select(null));
 		Assert.Equal(UpdateSource.GitHubReleases, UpdateSourceSelector.Select("  "));
@@ -93,7 +93,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public void TC_REL_20_ASourceTreeWithAWpfBuild_MeansTheSourceTree_NeverBoth()
+	public void TC_REL_10_ASourceTreeWithAWpfBuild_MeansTheSourceTree_NeverBoth()
 	{
 		var build = Path.Combine(_root, "tree", "code", "TessynDesktop.WPF", "bin", "Debug", "net10.0-windows10.0.17763.0");
 		Directory.CreateDirectory(build);
@@ -103,7 +103,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public void TC_REL_20_TheUpdateIsOffInTestEnvironments_LikeTheSourceTreeUpdate()
+	public void TC_REL_10_TheUpdateIsOffInTestEnvironments_LikeTheSourceTreeUpdate()
 	{
 		// ServiceRegistration creates an update source only when options.IsRealEnvironment (and the run folder is no build output); SelfUpdateEnabled adds --no-self-update.
 		Assert.False(Infrastructure.StartupOptions.Parse(["--test-window"]).IsRealEnvironment);
@@ -115,7 +115,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	// ---- the notice ----
 
 	[Fact]
-	public async Task TC_REL_21_ANewerRelease_ShowsTheNoticeWithDownloadAndInstall()
+	public async Task TC_REL_14_ANewerRelease_ShowsTheNoticeWithDownloadAndInstall()
 	{
 		var service = Create();
 
@@ -131,7 +131,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	[Theory]
 	[InlineData("1.2.0.7")]   // the same
 	[InlineData("1.2.0.9")]   // older than this client
-	public async Task TC_REL_21_ASameOrOlderRelease_ShowsNothing(string current)
+	public async Task TC_REL_13_ASameOrOlderRelease_ShowsNothing(string current)
 	{
 		var service = Create(current: current);
 
@@ -141,7 +141,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_21_ALocalBuildIsOlderThanAnyRelease_ButAThreePartVersionIsNormalised()
+	public async Task TC_REL_13_ALocalBuildIsOlderThanAnyRelease_ButAThreePartVersionIsNormalised()
 	{
 		await Create(current: "1.2.0.0").CheckNowAsync(CancellationToken.None);
 		Assert.True(_notice.IsVisible);
@@ -156,7 +156,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_21_AnErrorOrNoNetwork_ShowsNothing_AndRaisesChecked()
+	public async Task TC_REL_11_AnErrorOrNoNetwork_ShowsNothing_AndRaisesChecked()
 	{
 		var service = Create(new FakeHttpHandler(_ => throw new HttpRequestException("offline")));
 		var checks = 0;
@@ -169,7 +169,41 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_21_TheLoopChecksAtStart()
+	public async Task TC_REL_13_TheCompareIsNumeric_1209IsOlderThan12010()
+	{
+		var service = Create(ReleaseFixtures.Server("1.2.0.10", []), current: "1.2.0.9");
+
+		await service.CheckNowAsync(CancellationToken.None);
+
+		Assert.True(_notice.IsVisible);
+		Assert.Equal("A new release is available (1.2.0.10).", _notice.Text);
+	}
+
+	[Fact]
+	public async Task TC_REL_12_TheLoopChecksAtStart_ThenAgainEveryInterval()
+	{
+		var checks = 0;
+		var handler = new FakeHttpHandler(_ =>
+		{
+			Interlocked.Increment(ref checks);
+			return ReleaseFixtures.Json(ReleaseFixtures.ReleaseJson(Version));
+		});
+		var http = new HttpClient(handler);
+		using var service = new ReleaseUpdateService(new GitHubReleaseChecker(http, NullLogger.Instance), new ReleaseStager(http, Store, NullLogger.Instance), Store,
+			new WpfSelfUpdater(RunFolder, null, _launcher, ScriptDir, NullLogger.Instance), new UpdateNoticeViewModel(), new ImmediateUiDispatcher(), [], () => { },
+			TimeSpan.FromMilliseconds(30), 1, new Version(1, 2, 0, 5), NullLogger.Instance);
+
+		service.Start();
+		var deadline = DateTime.UtcNow.AddSeconds(10);
+		while (Volatile.Read(ref checks) < 3 && DateTime.UtcNow < deadline)
+			await Task.Delay(20);
+		service.OnExit();
+
+		Assert.True(Volatile.Read(ref checks) >= 3);
+	}
+
+	[Fact]
+	public async Task TC_REL_12_TheLoopChecksAtStart()
 	{
 		var service = Create();
 
@@ -185,7 +219,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	// ---- download and install ----
 
 	[Fact]
-	public async Task TC_REL_22_DownloadAndInstall_ShowsDownloading_ThenTheReadyNoticeWithRestartNow()
+	public async Task TC_REL_15_DownloadAndInstall_ShowsDownloading_ThenTheReadyNoticeWithRestartNow()
 	{
 		var service = Create();
 		await service.CheckNowAsync(CancellationToken.None);
@@ -208,7 +242,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_22_TheLink_StartsTheDownload_OffTheCallersThread()
+	public async Task TC_REL_14_TheLink_StartsTheDownload_OffTheCallersThread()
 	{
 		var service = Create();
 		await service.CheckNowAsync(CancellationToken.None);
@@ -223,7 +257,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_23_AFailedDownload_ShowsTheReasonWithRetry_AndRetryCanSucceed()
+	public async Task TC_REL_16_AFailedDownload_ShowsTheReasonWithRetry_AndRetryCanSucceed()
 	{
 		var corrupt = true;
 		var zip = ReleaseFixtures.Zip(ReleaseFixtures.ValidEntries);
@@ -247,7 +281,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_24_RestartNow_CopiesTheStagingFolder_WithoutTheTimestampTest_ThenRestarts()
+	public async Task TC_REL_19_RestartNow_CopiesTheStagingFolder_WithoutTheTimestampTest_ThenRestarts()
 	{
 		var service = Create();
 		await service.CheckNowAsync(CancellationToken.None);
@@ -270,7 +304,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_25_WhileTheHostRuns_TheHostFolderIsLeftOutOfTheCopy()
+	public async Task TC_REL_20_WhileTheHostRuns_TheHostFolderIsLeftOutOfTheCopy()
 	{
 		var service = Create(hostRunning: true);
 		await service.CheckNowAsync(CancellationToken.None);
@@ -285,7 +319,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_26_OnExit_AStagedReleaseIsCopiedWithoutRestarting()
+	public async Task TC_REL_19_OnExit_AStagedReleaseIsCopiedWithoutRestarting()
 	{
 		var service = Create();
 		await service.CheckNowAsync(CancellationToken.None);
@@ -301,7 +335,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public void TC_REL_26_OnExit_NothingStaged_StartsNoScript_AndAfterRestartNowNoSecondScriptRuns()
+	public void TC_REL_19_OnExit_NothingStaged_StartsNoScript_AndAfterRestartNowNoSecondScriptRuns()
 	{
 		var service = Create();
 		Assert.Equal(SelfUpdateOutcome.NothingToCopy, service.OnExit());
@@ -316,7 +350,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_27_TheExitScript_CopiesTheClientFiles_AndLeavesTheExcludedHostFolderAlone()
+	public async Task TC_REL_19_TheExitScript_CopiesTheClientFiles_AndLeavesTheExcludedHostFolderAlone()
 	{
 		var staging = Path.Combine(_root, "stage");
 		Directory.CreateDirectory(Path.Combine(staging, "host"));
@@ -336,7 +370,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	// ---- the pending-release marker ----
 
 	[Fact]
-	public void TC_REL_30_AnInstalledRelease_WithTheHostCopied_IsForgotten_AndItsStagingDeleted()
+	public void TC_REL_18_AnInstalledRelease_WithTheHostCopied_IsForgotten_AndItsStagingDeleted()
 	{
 		Stage(PendingReleaseState.Installing, hostIncluded: true);
 		File.WriteAllText(ResultPath, "ok");
@@ -351,7 +385,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public void TC_REL_31_AnInstalledRelease_WhoseHostWasRunning_KeepsItsStagingForTheNextHostStart()
+	public void TC_REL_18_AnInstalledRelease_WhoseHostWasRunning_KeepsItsStagingForTheNextHostStart()
 	{
 		var marker = Stage(PendingReleaseState.Installing, hostIncluded: false);
 		var service = Create(current: Version);
@@ -363,7 +397,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public void TC_REL_32_AFailedCopy_KeepsTheStaging_AndOffersRestartNowAgain()
+	public void TC_REL_18_AFailedCopy_KeepsTheStaging_AndOffersRestartNowAgain()
 	{
 		var marker = Stage(PendingReleaseState.Installing, hostIncluded: true);
 		File.WriteAllText(ResultPath, "failed: robocopy exit code 16");
@@ -379,7 +413,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public void TC_REL_32_AnInstallThatNeverRan_IsOfferedAgain()
+	public void TC_REL_18_AnInstallThatNeverRan_IsOfferedAgain()
 	{
 		Stage(PendingReleaseState.Installing, hostIncluded: true);   // no result file, and the client is still the old one
 		var service = Create(current: "1.2.0.5");
@@ -391,7 +425,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public void TC_REL_33_AStagedReleaseFromAnEarlierRun_ShowsTheReadyNoticeAtStart()
+	public void TC_REL_18_AStagedReleaseFromAnEarlierRun_ShowsTheReadyNoticeAtStart()
 	{
 		Stage();
 		var service = Create(current: "1.2.0.5");
@@ -404,7 +438,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public void TC_REL_33_AStagedReleaseThatIsNoLongerNewer_OrIsIncomplete_IsDeleted()
+	public void TC_REL_18_AStagedReleaseThatIsNoLongerNewer_OrIsIncomplete_IsDeleted()
 	{
 		Stage();
 		Create(current: "1.2.0.9").Reconcile();
@@ -422,7 +456,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	// ---- the notice view model ----
 
 	[Fact]
-	public void TC_REL_34_TheLink_DoesWhatTheStateSays()
+	public void TC_REL_14_TheLink_DoesWhatTheStateSays()
 	{
 		var downloads = 0;
 		var restarts = 0;
@@ -440,7 +474,7 @@ public sealed class ReleaseUpdateServiceTests : IDisposable
 	}
 
 	[Fact]
-	public void TC_REL_34_TheTextAndLinkFollowTheState_AndTheTextRaisesChanged()
+	public void TC_REL_14_TheTextAndLinkFollowTheState_AndTheTextRaisesChanged()
 	{
 		var notice = new UpdateNoticeViewModel();
 		var changed = new List<string?>();

@@ -12,7 +12,7 @@ public sealed class GitHubReleaseCheckerTests
 	private static GitHubReleaseChecker Checker(FakeHttpHandler handler) => new(new HttpClient(handler), NullLogger.Instance);
 
 	[Fact]
-	public async Task TC_REL_01_ANewRelease_IsFound_WithTheGenericUserAgentAndTheGitHubMediaType()
+	public async Task TC_REL_11_ANewRelease_IsFound_WithTheGenericUserAgentAndTheGitHubMediaType()
 	{
 		var handler = new FakeHttpHandler(_ => ReleaseFixtures.Json(ReleaseFixtures.ReleaseJson("1.2.0.7"), "\"e1\""));
 
@@ -30,7 +30,7 @@ public sealed class GitHubReleaseCheckerTests
 	}
 
 	[Fact]
-	public async Task TC_REL_02_TheSecondCheck_SendsTheETag_AndA304IsTheSameRelease()
+	public async Task TC_REL_11_TheSecondCheck_SendsTheETag_AndA304IsTheSameRelease()
 	{
 		var calls = 0;
 		var handler = new FakeHttpHandler(request => ++calls == 1
@@ -50,7 +50,7 @@ public sealed class GitHubReleaseCheckerTests
 	[InlineData(HttpStatusCode.InternalServerError)]
 	[InlineData(HttpStatusCode.Forbidden)]   // the rate limit
 	[InlineData(HttpStatusCode.NotFound)]
-	public async Task TC_REL_03_AnErrorAnswer_IsSilent_NoReleaseNoException(HttpStatusCode status)
+	public async Task TC_REL_11_AnErrorAnswer_IsSilent_NoReleaseNoException(HttpStatusCode status)
 	{
 		var result = await Checker(new FakeHttpHandler(_ => new HttpResponseMessage(status))).CheckAsync(CancellationToken.None);
 
@@ -59,7 +59,7 @@ public sealed class GitHubReleaseCheckerTests
 	}
 
 	[Fact]
-	public async Task TC_REL_03_NoNetwork_IsSilent()
+	public async Task TC_REL_11_NoNetwork_IsSilent()
 	{
 		var result = await Checker(new FakeHttpHandler(_ => throw new HttpRequestException("offline"))).CheckAsync(CancellationToken.None);
 
@@ -67,7 +67,7 @@ public sealed class GitHubReleaseCheckerTests
 	}
 
 	[Fact]
-	public async Task TC_REL_03_TheCallersCancellation_IsNotSwallowed()
+	public async Task TC_REL_11_TheCallersCancellation_IsNotSwallowed()
 	{
 		using var cancelled = new CancellationTokenSource();
 		cancelled.Cancel();
@@ -77,7 +77,7 @@ public sealed class GitHubReleaseCheckerTests
 	}
 
 	[Fact]
-	public async Task TC_REL_04_AReleaseWithoutItsChecksumAsset_IsUnusable()
+	public async Task TC_REL_11_AReleaseWithoutItsChecksumAsset_IsUnusable()
 	{
 		var result = await Checker(new FakeHttpHandler(_ => ReleaseFixtures.Json(ReleaseFixtures.ReleaseJson("1.2.0.7", sha: false)))).CheckAsync(CancellationToken.None);
 
@@ -86,7 +86,7 @@ public sealed class GitHubReleaseCheckerTests
 	}
 
 	[Fact]
-	public async Task TC_REL_04_AReleaseWithoutTheZip_IsUnusable()
+	public async Task TC_REL_11_AReleaseWithoutTheZip_IsUnusable()
 	{
 		var result = await Checker(new FakeHttpHandler(_ => ReleaseFixtures.Json(ReleaseFixtures.ReleaseJson("1.2.0.7", zip: false)))).CheckAsync(CancellationToken.None);
 
@@ -98,7 +98,7 @@ public sealed class GitHubReleaseCheckerTests
 	[InlineData(false, true, null)]
 	[InlineData(false, false, "latest")]
 	[InlineData(false, false, "1.2.0.7")]   // no "v" prefix: not one of our tags
-	public async Task TC_REL_04_ADraftAPreReleaseOrAnUnversionedTag_IsNotOffered(bool draft, bool prerelease, string? tag)
+	public async Task TC_REL_11_ADraftAPreReleaseOrAnUnversionedTag_IsNotOffered(bool draft, bool prerelease, string? tag)
 	{
 		var json = ReleaseFixtures.ReleaseJson("1.2.0.7", draft: draft, prerelease: prerelease, tag: tag);
 
@@ -108,7 +108,7 @@ public sealed class GitHubReleaseCheckerTests
 	}
 
 	[Fact]
-	public async Task TC_REL_04_AssetsFromAnotherRepository_AreRefused_TheRepositoryIsPinned()
+	public async Task TC_REL_11_AssetsFromAnotherRepository_AreRefused_TheRepositoryIsPinned()
 	{
 		var json = ReleaseFixtures.ReleaseJson("1.2.0.7", urlPrefix: "https://github.com/someone-else/Tessyn/releases/download/");
 

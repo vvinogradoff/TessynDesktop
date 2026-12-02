@@ -21,7 +21,7 @@ public sealed class ReleaseStagerTests : IDisposable
 	private ReleaseStager Stager(FakeHttpHandler handler) => new(new HttpClient(handler), Store, NullLogger.Instance);
 
 	[Fact]
-	public async Task TC_REL_10_AGoodRelease_IsStaged_TheZipIsDeleted_AndTheMarkerIsWritten()
+	public async Task TC_REL_15_AGoodRelease_IsStaged_TheZipIsDeleted_AndTheMarkerIsWritten()
 	{
 		var zip = ReleaseFixtures.Zip(ReleaseFixtures.ValidEntries);
 
@@ -38,7 +38,7 @@ public sealed class ReleaseStagerTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_11_AChecksumThatDoesNotMatch_FailsClosed_NothingIsLeftBehind()
+	public async Task TC_REL_16_AChecksumThatDoesNotMatch_FailsClosed_NothingIsLeftBehind()
 	{
 		var zip = ReleaseFixtures.Zip(ReleaseFixtures.ValidEntries);
 
@@ -51,7 +51,7 @@ public sealed class ReleaseStagerTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_11_ACheckSumThatCannotBeRead_FailsClosed()
+	public async Task TC_REL_16_ACheckSumThatCannotBeRead_FailsClosed()
 	{
 		var zip = ReleaseFixtures.Zip(ReleaseFixtures.ValidEntries);
 
@@ -68,7 +68,7 @@ public sealed class ReleaseStagerTests : IDisposable
 	[InlineData("../../escape.txt")]
 	[InlineData("host/../../../escape.txt")]
 	[InlineData("C:/Windows/Temp/escape.txt")]
-	public async Task TC_REL_12_AnEntryThatLeavesTheStagingFolder_RejectsTheWholeRelease(string entryName)
+	public async Task TC_REL_17_AnEntryThatLeavesTheStagingFolder_RejectsTheWholeRelease(string entryName)
 	{
 		var zip = ReleaseFixtures.Zip([.. ReleaseFixtures.ValidEntries, (entryName, "evil")]);
 
@@ -85,7 +85,7 @@ public sealed class ReleaseStagerTests : IDisposable
 	[Theory]
 	[InlineData("TessynDesktop.WPF.exe")]
 	[InlineData("host/TessynDesktop.exe")]
-	public async Task TC_REL_13_AReleaseWithoutAClientOrHostExecutable_IsRejected(string missing)
+	public async Task TC_REL_16_AReleaseWithoutAClientOrHostExecutable_IsRejected(string missing)
 	{
 		var zip = ReleaseFixtures.Zip(ReleaseFixtures.ValidEntries.Where(e => e.Name != missing).ToArray());
 
@@ -99,7 +99,7 @@ public sealed class ReleaseStagerTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_13_ABrokenZip_WhoseChecksumIsRight_IsRejected()
+	public async Task TC_REL_16_ABrokenZip_WhoseChecksumIsRight_IsRejected()
 	{
 		var junk = System.Text.Encoding.ASCII.GetBytes("this is not a zip file");
 
@@ -109,7 +109,7 @@ public sealed class ReleaseStagerTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_14_ADownloadThatFails_ReportsTheNetworkReason_AndNeverThrows()
+	public async Task TC_REL_16_ADownloadThatFails_ReportsTheNetworkReason_AndNeverThrows()
 	{
 		var handler = new FakeHttpHandler(request => request.RequestUri!.ToString().EndsWith(".sha256")
 			? FakeHttpHandler.Ok(System.Text.Encoding.ASCII.GetBytes(new string('a', 64)), "text/plain")
@@ -122,7 +122,7 @@ public sealed class ReleaseStagerTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_14_ARetryStartsFromAFreshFolder_OldLeftoversAreGone()
+	public async Task TC_REL_16_ARetryStartsFromAFreshFolder_OldLeftoversAreGone()
 	{
 		var stale = Path.Combine(_updates, Version, "staging", "old-leftover.txt");
 		Directory.CreateDirectory(Path.GetDirectoryName(stale)!);
@@ -136,7 +136,7 @@ public sealed class ReleaseStagerTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_15_Clear_DeletesTheMarkerAndTheVersionFolder_ButNeverAFolderOutsideTheUpdatesFolder()
+	public async Task TC_REL_18_Clear_DeletesTheMarkerAndTheVersionFolder_ButNeverAFolderOutsideTheUpdatesFolder()
 	{
 		var zip = ReleaseFixtures.Zip(ReleaseFixtures.ValidEntries);
 		await Stager(ReleaseFixtures.Server(Version, zip)).StageAsync(Release, CancellationToken.None);
@@ -161,7 +161,7 @@ public sealed class ReleaseStagerTests : IDisposable
 	}
 
 	[Fact]
-	public void TC_REL_15_ADamagedMarker_IsDeletedAndReadAsNone()
+	public void TC_REL_18_ADamagedMarker_IsDeletedAndReadAsNone()
 	{
 		Directory.CreateDirectory(_updates);
 		File.WriteAllText(Store.MarkerPath, "{ not json");

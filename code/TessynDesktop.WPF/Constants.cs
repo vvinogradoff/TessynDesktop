@@ -246,7 +246,6 @@ public static partial class Constants
 	{
 		public const string SingleInstanceMutexName = @"Local\TessynDesktop.WPF.SingleInstance";
 		public const string ClientName = "TessynDesktop.WPF";
-		public const string ClientVersion = "0.1.0";
 		public const string AppTitle = "Tessyn";
 	}
 }

@@ -23,7 +23,7 @@ public sealed class TessynClientFactory : ITessynClientFactory
 		new TessynClient(endpoint, new TessynClientOptions
 		{
 			ClientName = Constants.Identity.ClientName,
-			ClientVersion = Constants.Identity.ClientVersion,
+			ClientVersion = Infrastructure.AppVersion.Read()?.ToString() ?? TessynClientOptions.FallbackVersion,
 			ClientId = ClientId(),
 			Presents = [Constants.SoundRules.Channel],
 		});

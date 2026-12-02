@@ -65,7 +65,7 @@ public sealed class ReleaseDaemonTests : IDisposable
 	[InlineData("1.2.0.7+abc1234", "1.2.0.7")]
 	[InlineData("1.2.0", "1.2.0.0")]
 	[InlineData("1.0.0+deadbeef", "1.0.0.0")]
-	public void TC_REL_40_VersionsAreParsed_WithoutTheTagPrefixOrTheCommit(string text, string expected) =>
+	public void TC_REL_13_VersionsAreParsed_WithoutTheTagPrefixOrTheCommit(string text, string expected) =>
 		Assert.Equal(new Version(expected), AppVersion.Parse(text));
 
 	[Theory]
@@ -73,7 +73,7 @@ public sealed class ReleaseDaemonTests : IDisposable
 	[InlineData("")]
 	[InlineData("latest")]
 	[InlineData("v")]
-	public void TC_REL_40_NoVersion_IsNull(string? text) => Assert.Null(AppVersion.Parse(text));
+	public void TC_REL_13_NoVersion_IsNull(string? text) => Assert.Null(AppVersion.Parse(text));
 
 	[Theory]
 	[InlineData("1.2.0.5+abc1234", "1.2.0.7", true)]
@@ -84,11 +84,11 @@ public sealed class ReleaseDaemonTests : IDisposable
 	[InlineData("1.2.0.8", "1.2.0.7", false)]
 	[InlineData("t", "1.2.0.7", false)]             // unknown: no banner
 	[InlineData(null, "1.2.0.7", false)]
-	public void TC_REL_41_TheDaemonIsOlder_OnlyWhenItsKnownVersionIsBelowTheClients(string? daemon, string client, bool expected) =>
+	public void TC_REL_22_TheDaemonIsOlder_OnlyWhenItsKnownVersionIsBelowTheClients(string? daemon, string client, bool expected) =>
 		Assert.Equal(expected, AppVersion.IsOlder(daemon, new Version(client)));
 
 	[Fact]
-	public void TC_REL_42_TheTitleBarShowsTheVersion_ForAReleaseBuild_OtherwiseTheBuildStamp()
+	public void TC_REL_02_TheTitleBarShowsTheVersion_ForAReleaseBuild_OtherwiseTheBuildStamp()
 	{
 		// This test assembly is built as 1.2.0.<BuildNumber>; locally that is .0, which keeps the write-time stamp (FR.35).
 		var version = AppVersion.Read(typeof(ReleaseDaemonTests).Assembly);
@@ -124,7 +124,7 @@ public sealed class ReleaseDaemonTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_43_OnAReleaseInstall_AnOlderDaemonShowsTheStaleBanner()
+	public async Task TC_REL_22_OnAReleaseInstall_AnOlderDaemonShowsTheStaleBanner()
 	{
 		var connection = await ConnectAsync("1.2.0.5+abc1234", new Version(1, 2, 0, 7));
 
@@ -132,7 +132,7 @@ public sealed class ReleaseDaemonTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_43_ADaemonOfTheSameVersion_ShowsNoBanner()
+	public async Task TC_REL_22_ADaemonOfTheSameVersion_ShowsNoBanner()
 	{
 		var connection = await ConnectAsync("1.2.0.7+abc1234", new Version(1, 2, 0, 7));
 
@@ -140,7 +140,7 @@ public sealed class ReleaseDaemonTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_43_NotOnAReleaseInstall_TheVersionIsNotLookedAt()
+	public async Task TC_REL_22_NotOnAReleaseInstall_TheVersionIsNotLookedAt()
 	{
 		var connection = await ConnectAsync("1.0.0", releaseClient: null);
 
@@ -167,7 +167,7 @@ public sealed class ReleaseDaemonTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_44_BeforeTheNextHostStart_TheHostFolderIsRefreshedFromTheStagedRelease_AndTheStagingIsDeleted()
+	public async Task TC_REL_21_BeforeTheNextHostStart_TheHostFolderIsRefreshedFromTheStagedRelease_AndTheStagingIsDeleted()
 	{
 		StageHostPending();
 		var starter = new FakeStarter();
@@ -183,7 +183,7 @@ public sealed class ReleaseDaemonTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_44_ARelease_NotYetInstalledByTheClient_LeavesTheHostFolderAlone()
+	public async Task TC_REL_21_ARelease_NotYetInstalledByTheClient_LeavesTheHostFolderAlone()
 	{
 		StageHostPending(PendingReleaseState.Staged);
 
@@ -194,7 +194,7 @@ public sealed class ReleaseDaemonTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_44_WithASourceTree_TheStagedReleaseIsNotUsed_NeverBothSources()
+	public async Task TC_REL_21_WithASourceTree_TheStagedReleaseIsNotUsed_NeverBothSources()
 	{
 		StageHostPending();
 		var tree = Path.Combine(_root, "tree");
@@ -207,7 +207,7 @@ public sealed class ReleaseDaemonTests : IDisposable
 	}
 
 	[Fact]
-	public async Task TC_REL_44_ALockedHostFile_KeepsTheMarker_SoTheNextStartTriesAgain()
+	public async Task TC_REL_21_ALockedHostFile_KeepsTheMarker_SoTheNextStartTriesAgain()
 	{
 		StageHostPending();
 		var locked = Path.Combine(RunFolder, "host", "TessynDesktop.exe");
