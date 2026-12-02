@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading;
 using TessynDesktop.Services;
@@ -17,10 +19,12 @@ public sealed class UserSignalledEventTests
 	private const int KernelObject = 6;               // SE_KERNEL_OBJECT
 	private const uint DaclInformation = 0x00000004;  // DACL_SECURITY_INFORMATION
 	private const uint LabelInformation = 0x00000010; // LABEL_SECURITY_INFORMATION
+	private const int WaitAndSet = 0x00100002;        // SYNCHRONIZE | EVENT_MODIFY_STATE
+	private const byte MandatoryLabelAceType = 0x11;  // SYSTEM_MANDATORY_LABEL_ACE_TYPE
+	private const uint NoWriteUp = 0x1;               // SYSTEM_MANDATORY_LABEL_NO_WRITE_UP
+	private const string MediumLabelSid = "S-1-16-8192";
 
 	private static string NewName() => @"Local\TessynTest.UserSignalledEvent." + Guid.NewGuid().ToString("N");
-
-	private static string CurrentUserSid() => WindowsIdentity.GetCurrent().User!.Value;
 
 	[Fact]
 	public void TheDescriptor_GrantsTheUserWaitAndSet_AndLabelsTheEventMedium()
@@ -37,10 +41,14 @@ public sealed class UserSignalledEventTests
 	{
 		using var handle = new UserSignalledEvent().Create(NewName());
 
-		var sddl = ReadDescriptor(handle);
+		var descriptor = ReadDescriptor(handle);
 
-		Assert.Contains($"(A;;0x100002;;;{CurrentUserSid()})", sddl, StringComparison.OrdinalIgnoreCase);
-		Assert.Contains("(ML;;NW;;;ME)", sddl);
+		// Structural, not SDDL text: SDDL abbreviates well-known SIDs (the built-in Administrator, RID 500, is written "LA"), so a text search for the
+		// user's SID string fails when the user is that account (the GitHub windows-latest runner).
+		var user = WindowsIdentity.GetCurrent().User!;
+		Assert.Contains(descriptor.DiscretionaryAcl!.Cast<GenericAce>(),
+			ace => ace is CommonAce common && common.AceQualifier == AceQualifier.AccessAllowed && common.SecurityIdentifier == user && common.AccessMask == WaitAndSet);
+		Assert.Contains(descriptor.SystemAcl!.Cast<GenericAce>(), ace => IsMediumNoWriteUpLabel(BinaryFormOf(ace)));
 	}
 
 	[Fact]
@@ -69,22 +77,29 @@ public sealed class UserSignalledEventTests
 		Assert.True(requested.Wait(TimeSpan.FromSeconds(5)));
 	}
 
-	private static string ReadDescriptor(WaitHandle handle)
+	private static byte[] BinaryFormOf(GenericAce ace)
+	{
+		var bytes = new byte[ace.BinaryLength];
+		ace.GetBinaryForm(bytes, 0);
+		return bytes;
+	}
+
+	/// <summary>A mandatory-label ACE (type 0x11) is binary: type, flags, size (4 bytes), mask (4), then the label SID. Medium is S-1-16-8192, no-write-up is mask 1.</summary>
+	private static bool IsMediumNoWriteUpLabel(byte[] ace)
+		=> ace[0] == MandatoryLabelAceType
+			&& BitConverter.ToUInt32(ace, 4) == NoWriteUp
+			&& new SecurityIdentifier(ace, 8) == new SecurityIdentifier(MediumLabelSid);
+
+	private static RawSecurityDescriptor ReadDescriptor(WaitHandle handle)
 	{
 		var error = GetSecurityInfo(handle.SafeWaitHandle.DangerousGetHandle(), KernelObject, DaclInformation | LabelInformation,
 			out _, out _, out _, out _, out var descriptor);
 		Assert.Equal(0, error);
 		try
 		{
-			Assert.True(ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, 1, DaclInformation | LabelInformation, out var text, out _));
-			try
-			{
-				return Marshal.PtrToStringUni(text)!;
-			}
-			finally
-			{
-				LocalFree(text);
-			}
+			var bytes = new byte[GetSecurityDescriptorLength(descriptor)];
+			Marshal.Copy(descriptor, bytes, 0, bytes.Length);
+			return new RawSecurityDescriptor(bytes, 0);
 		}
 		finally
 		{
@@ -95,9 +110,8 @@ public sealed class UserSignalledEventTests
 	[DllImport("advapi32.dll", SetLastError = true)]
 	private static extern int GetSecurityInfo(IntPtr handle, int objectType, uint securityInfo, out IntPtr owner, out IntPtr group, out IntPtr dacl, out IntPtr sacl, out IntPtr securityDescriptor);
 
-	[DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-	[return: MarshalAs(UnmanagedType.Bool)]
-	private static extern bool ConvertSecurityDescriptorToStringSecurityDescriptorW(IntPtr securityDescriptor, uint revision, uint securityInfo, out IntPtr text, out uint length);
+	[DllImport("advapi32.dll")]
+	private static extern uint GetSecurityDescriptorLength(IntPtr securityDescriptor);
 
 	[DllImport("kernel32.dll")]
 	private static extern IntPtr LocalFree(IntPtr memory);
