@@ -44,8 +44,25 @@ public interface IDaemonHostLauncher
 	/// </summary>
 	Task<HostLaunchOutcome> StartNowAsync(HostStartMode mode, CancellationToken cancellationToken);
 
+	/// <summary>
+	/// Holds the start guard (FR.32.17): while the returned scope is alive, <see cref="EnsureStartedAsync"/> starts nothing (it answers <see cref="HostLaunchOutcome.AlreadyStarting"/>),
+	/// so the connect loop cannot start a host between the old host's exit and the restart's own <see cref="StartNowAsync"/>, which is not held back. Dispose the scope to release it.
+	/// </summary>
+	IDisposable HoldStart() => NoHold.Instance;
+
 	/// <summary>An elevated start was declined or failed, and the host was started normally instead (FR.32.13). Raised on the thread that started the host.</summary>
 	event Action<ElevationRefusal>? ElevationRefused;
+}
+
+/// <summary>A start-guard scope that holds nothing.</summary>
+/// <remarks>Created by Claude</remarks>
+internal sealed class NoHold : IDisposable
+{
+	public static readonly NoHold Instance = new();
+
+	public void Dispose()
+	{
+	}
 }
 
 /// <summary>Never starts anything (a custom environment, and the default of code that does not need a host).</summary>
@@ -206,6 +223,7 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 	private readonly PendingReleaseStore? _releaseStore;
 	private IHostProcess? _started;
 	private bool _starting;
+	private int _holds;
 	private bool _elevationRefused;
 	private DateTimeOffset _lastAttempt = DateTimeOffset.MinValue;
 
@@ -250,7 +268,7 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 
 		lock (_gate)
 		{
-			if (_starting || _started is { HasExited: false })
+			if (_holds > 0 || _starting || _started is { HasExited: false })
 				return HostLaunchOutcome.AlreadyStarting;
 
 			var now = _time.GetUtcNow();
@@ -271,6 +289,30 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 		}
 
 		return await CopyAndStartAsync(null, cancellationToken);
+	}
+
+	public IDisposable HoldStart()
+	{
+		lock (_gate)
+			_holds++;
+		return new HoldScope(this);
+	}
+
+	private void ReleaseHold()
+	{
+		lock (_gate)
+			_holds--;
+	}
+
+	private sealed class HoldScope(DaemonHostLauncher owner) : IDisposable
+	{
+		private int _released;
+
+		public void Dispose()
+		{
+			if (Interlocked.Exchange(ref _released, 1) == 0)
+				owner.ReleaseHold();
+		}
 	}
 
 	public async Task<HostLaunchOutcome> StartNowAsync(HostStartMode mode, CancellationToken cancellationToken)
@@ -412,6 +454,8 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 
 			var result = _copier(buildDir, HostFolder);
 			_logger.LogInformation("Host folder updated from {Build}: {Copied} copied, {Skipped} skipped, {UpToDate} current", buildDir, result.Copied, result.Skipped, result.UpToDate);
+			if (result.Skipped > 0)
+				_logger.LogWarning("{Skipped} file(s) of the host folder {Folder} were locked and not updated; the host starts with a mix of builds. Something else holds a file there", result.Skipped, HostFolder);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
@@ -439,6 +483,8 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 
 			var result = _copier(stagedHost, HostFolder);
 			_logger.LogInformation("Host folder updated from release {Version}: {Copied} copied, {Skipped} skipped, {UpToDate} current", marker.Version, result.Copied, result.Skipped, result.UpToDate);
+			if (result.Skipped > 0)
+				_logger.LogWarning("{Skipped} file(s) of the host folder {Folder} were locked and not updated from the staged release", result.Skipped, HostFolder);
 			if (result.IsComplete)
 				_releaseStore.Clear(marker, deleteVersionFolder: true);
 		}
