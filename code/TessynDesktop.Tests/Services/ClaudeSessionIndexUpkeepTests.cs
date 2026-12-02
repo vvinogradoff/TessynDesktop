@@ -791,7 +791,11 @@ public sealed class ClaudeSessionIndexUpkeepTests : IDisposable
 	public async Task X6_DeferredPasses_RetryTheLiveFile_AreBounded_AndNeverOverlap()
 	{
 		var path = WriteSession("-p-a", "live-1", "still being written");
-		var service = NewService(TimeSpan.FromMilliseconds(150));
+		// The quiet period sets the time scale of the whole test: a chain of DeferredPassLimit passes lasts at least DeferredPassLimit x 2 x quiet period, and
+		// the two upkeeps must both finish inside that, or the second one legitimately starts a second chain and more passes than the limit are counted. At
+		// 150 ms that was under a second, which a loaded runner exceeds; 500 ms keeps the margin at about three seconds.
+		var quiet = TimeSpan.FromMilliseconds(500);
+		var service = NewService(quiet);
 
 		using var touching = new System.Threading.CancellationTokenSource();
 		var toucher = Task.Run(async () =>
@@ -806,10 +810,10 @@ public sealed class ClaudeSessionIndexUpkeepTests : IDisposable
 		// Two upkeeps at once both end with a deferred file: still one chain of at most DeferredPassLimit passes.
 		var runs = await Task.WhenAll(service.RunUpkeepAsync(), service.RunUpkeepAsync());
 		Assert.All(runs, r => Assert.Equal(1, r.Deferred));
-		var deadline = DateTime.UtcNow.AddSeconds(15);
+		var deadline = DateTime.UtcNow.AddSeconds(30);
 		while (service.DeferredPassesRun < Constants.SessionIndex.DeferredPassLimit && DateTime.UtcNow < deadline)
 			await Task.Delay(50);
-		await Task.Delay(800);
+		await Task.Delay(quiet * 3); // longer than one more pass would need (2 x quiet period): none may come
 		touching.Cancel();
 		await toucher;
 
@@ -824,13 +828,18 @@ public sealed class ClaudeSessionIndexUpkeepTests : IDisposable
 	[Fact]
 	public async Task X6_DeferredPass_IndexesAFileOnceItIsQuiet()
 	{
-		WriteSession("-p-a", "settling-1", "settles shortly");
-		var service = NewService(TimeSpan.FromMilliseconds(150));
+		// The product compares the file's last-write time with the real clock (DateTime.UtcNow) and a quiet period, so the file must still be younger than
+		// the quiet period when the first upkeep reaches it. With a 150 ms period that depended on the machine being fast: on a cold or loaded runner the
+		// first upkeep (database creation, JIT) alone took longer, the file was already quiet, and it was indexed at once (Deferred 0, not 1). So: warm
+		// the service up on an empty directory first, then write the file, and use a quiet period far above what the scan of one file can take.
+		var service = NewService(TimeSpan.FromSeconds(1));
+		await service.RunUpkeepAsync();
 
+		WriteSession("-p-a", "settling-1", "settles shortly");
 		var first = await service.RunUpkeepAsync();
 		Assert.Equal(1, first.Deferred);
 
-		var deadline = DateTime.UtcNow.AddSeconds(15);
+		var deadline = DateTime.UtcNow.AddSeconds(30);
 		while (DateTime.UtcNow < deadline && (await service.SearchAsync("settles shortly")).Count == 0)
 			await Task.Delay(50);
 		Assert.Single(await service.SearchAsync("settles shortly"));
