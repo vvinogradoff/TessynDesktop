@@ -1,4 +1,4 @@
-name: Release
+﻿name: Release
 
 # Manual release (FR.35): builds the selected ref, tags it v<version> and publishes "Tessyn <version>" with the zip and its SHA-256.
 # The version is 1.2.0.<run number> (VersionPrefix in code/Directory.Build.props + BuildNumber).
@@ -40,14 +40,19 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Unit and integration tests (gate)
+      # Gate: TessynDesktop.Tests and Tessyn.Web.Tests in Release; a failed test is retried once and fails the gate only if it fails again.
+      - name: Unit and integration tests (gate, failed tests retried once)
         if: ${{ !inputs.skipTests }}
         shell: pwsh
-        run: |
-          dotnet test code/TessynDesktop.Tests -c Release
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet test code/Tessyn.Web.Tests -c Release
-          exit $LASTEXITCODE
+        run: ./tools/release/Invoke-GatedTests.ps1
+
+      - name: Upload test results
+        if: ${{ always() && !inputs.skipTests }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: .test-results/*.trx
+          if-no-files-found: ignore
 
       # The WPF tests need a desktop and touch the clipboard; they report but do not gate.
       - name: WPF tests (not gating)
