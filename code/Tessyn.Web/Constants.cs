@@ -29,6 +29,7 @@ public static class Constants
 		public const string Logout = "/api/auth/logout";
 		public const string Me = "/api/auth/me";
 		public const string Rpc = "/api/rpc";
+		public const string Requests = "/api/requests/{requestId}";
 		public const string Events = "/api/events";
 		public const string Attachments = "/api/attachments";
 		public const string LinkStream = "/link/stream";
@@ -126,6 +127,28 @@ public static class Constants
 		public const double GlobalWindowMinutes = 60;
 	}
 
+	/// <summary>Two-phase delivery of mutating browser calls (accepted at once, delivered to the desktop in the background with retries).</summary>
+	public static class Delivery
+	{
+		public const string RequestIdField = "requestId";
+		public const int MaxRequestIdLength = 64;
+		public const int DefaultMaxAttempts = 5;
+		public const double DefaultOutcomeMinutes = 10;
+
+		/// <summary>Wait before attempt 1, 2, 3, 4 and 5 (seconds).</summary>
+		public static readonly double[] DefaultBackoffSeconds = [0, 2, 5, 10, 20];
+
+		public const string StateAccepted = "accepted";
+		public const string StateForwarding = "forwarding";
+		public const string StateRetrying = "retrying";
+		public const string StateDone = "done";
+		public const string StateFailed = "failed";
+
+		public const string InvalidRequestIdMessage = "requestId must be 1 to 64 letters, digits, dashes or underscores";
+		public const string UnknownRequestMessage = "Unknown request";
+		public const string ShuttingDownMessage = "The server is shutting down";
+	}
+
 	public static class Limits
 	{
 		public const int SubscriberQueue = 2000;
@@ -193,6 +216,9 @@ public static class Constants
 	{
 		public const string LinkStatus = "link.status";
 		public const string Resync = "resync";
+
+		/// <summary>Server-made progress of one mutating request (see <see cref="Delivery"/>); fanned out to browsers on the event stream.</summary>
+		public const string RequestProgress = "request.progress";
 
 		/// <summary>A new Focus item was created in a session (daemon notification); the relay turns it into a Web Push.</summary>
 		public const string AttentionPosted = "attention.posted";

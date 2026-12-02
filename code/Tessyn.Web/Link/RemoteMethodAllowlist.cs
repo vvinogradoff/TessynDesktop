@@ -44,14 +44,37 @@ public sealed class RemoteMethodAllowlist
 		Constants.Remote.Methods.SessionSwitchProfile,
 	];
 
+	/// <summary>Methods that change something on the desktop: delivered in two phases (accepted, then forwarded with retries) and never run twice.</summary>
+	private static readonly string[] MutatingMethods =
+	[
+		Constants.Remote.Methods.TreeCreateSession,
+		Constants.Remote.Methods.RecentHide,
+		Constants.Remote.Methods.SessionSend,
+		Constants.Remote.Methods.SessionStop,
+		Constants.Remote.Methods.SessionCompact,
+		Constants.Remote.Methods.SessionSetFavorite,
+		Constants.Remote.Methods.SessionSetStreaming,
+		Constants.Remote.Methods.SessionSwitchProfile,
+		Constants.Remote.Methods.AttentionReply,
+		Constants.Remote.Methods.AttentionDismiss,
+	];
+
 	private readonly HashSet<string> _allowed = new(AllowedMethods, StringComparer.Ordinal);
 	private readonly HashSet<string> _long = new(LongMethods, StringComparer.Ordinal);
+	private readonly HashSet<string> _mutating = new(MutatingMethods, StringComparer.Ordinal);
 
 	public IReadOnlyCollection<string> Methods => AllowedMethods;
 
 	public bool IsAllowed(string method)
 	{
 		return _allowed.Contains(method);
+	}
+
+	public IReadOnlyCollection<string> MutatingMethodNames => MutatingMethods;
+
+	public bool IsMutating(string method)
+	{
+		return _mutating.Contains(method);
 	}
 
 	/// <summary>Content-heavy methods get the longer server timeout.</summary>

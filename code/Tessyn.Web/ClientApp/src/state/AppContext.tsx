@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { EventStream } from '../api/events';
+import { BusyError, deliver, setDeliveryWarning } from '../api/delivery';
 import { getTransport, RpcError, rpc, setUnauthorizedHandler } from '../api/rpc';
 import type {
 	AttentionAnswer, AttentionChangedParams, AttentionListResult, AttentionReplyResult, CatalogResult, CreateSessionResult,
@@ -8,6 +9,7 @@ import type {
 	AttentionEntryRefDto, AttentionFileRefDto, FilePreviewResult,
 	SessionEntriesResult, SessionEntryDto, SessionSendResult, SwitchProfileResult, TreeSnapshotResult, TreeWorkersResult, TurnCompletedParams, TurnOptions,
 } from '../api/types';
+import { actionKeys } from '../lib/delivery';
 import { effectiveChoice } from '../lib/engines';
 import { anchorEntryId, emptyTranscript, indexOfEntryId, planAppended, staleAnchor } from '../lib/transcript';
 import { keepNavTarget, takeNavTarget, topFrame } from '../lib/navStack';
@@ -42,7 +44,8 @@ export interface Actions {
 	resync(): Promise<void>;
 	send(text: string): Promise<boolean>;
 	stop(): Promise<void>;
-	compact(): Promise<void>;
+	/** True when the desktop took the compaction (the error is a toast). */
+	compact(): Promise<boolean>;
 	loadEarlier(): Promise<void>;
 	loadFullEntry(entry: SessionEntryDto): Promise<void>;
 	/** Loads the entries after the loaded window while it is an anchored window around a referenced entry. */
@@ -69,7 +72,7 @@ export interface Actions {
 	setTurnSettings(patch: Partial<TurnSettings>): void;
 	createSession(anchorId: string, name: string): Promise<boolean>;
 	hideRecent(id: string): Promise<void>;
-	toast(text: string, kind?: 'error' | 'info'): void;
+	toast(text: string, kind?: 'error' | 'info' | 'warning'): void;
 	dispatch: React.Dispatch<import('./appState').Action>;
 }
 
@@ -103,16 +106,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
 	const navTarget = useRef<NavTarget | null>(null);
 	const focusSeq = useRef(1);
 
-	const toast = useCallback((text: string, kind: 'error' | 'info' = 'error') => {
+	const toast = useCallback((text: string, kind: 'error' | 'info' | 'warning' = 'error') => {
 		const id = toastSeq++;
 		dispatch({ type: 'toast', toast: { id, text, kind } });
 		window.setTimeout(() => dispatch({ type: 'toastDismiss', id }), 5000);
 	}, []);
 
 	const fail = useCallback((e: unknown) => {
-		if (e instanceof RpcError && e.code === 401) return;
+		if (e instanceof BusyError || (e instanceof RpcError && e.code === 401)) return;
 		toast(e instanceof Error ? e.message : String(e));
 	}, [toast]);
+
+	// The first retry of a delivered action is told as a warning (the button shows the count).
+	useEffect(() => { setDeliveryWarning((text) => toast(text, 'warning')); return () => setDeliveryWarning(() => {}); }, [toast]);
 
 	const openId = () => stateRef.current.session?.id ?? null;
 
@@ -470,7 +476,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 			const id = `p${pendingSeq++}`;
 			dispatch({ type: 'pendingAdd', nodeId: s.id, msg: { id, text, queued: false, baseIndex: last, createdAt: Date.now() } });
 			try {
-				const r = await rpc<SessionSendResult>('session.send', { nodeId: s.id, text, ...turnOpts() });
+				const r = await deliver<SessionSendResult>(actionKeys.send(s.id), 'session.send', { nodeId: s.id, text, ...turnOpts() });
 				if (r.queued) dispatch({ type: 'pendingQueued', nodeId: s.id, id });
 				return true;
 			} catch (e) {
@@ -482,15 +488,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		async stop() {
 			const id = openId();
 			if (!id) return;
-			try { await rpc('session.stop', { nodeId: id }); } catch (e) { fail(e); }
+			try { await deliver(actionKeys.stop(id), 'session.stop', { nodeId: id }); } catch (e) { fail(e); }
 		},
 		async compact() {
 			const id = openId();
-			if (!id) return;
+			if (!id) return false;
 			try {
-				await rpc('session.compact', { nodeId: id, ...turnOpts() });
+				await deliver(actionKeys.compact(id), 'session.compact', { nodeId: id, ...turnOpts() });
 				toast('Compacting the session…', 'info');
-			} catch (e) { fail(e); }
+				return true;
+			} catch (e) { fail(e); return false; }
 		},
 		async loadEarlier() {
 			const s = stateRef.current.session;
@@ -560,7 +567,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 			const id = openId();
 			if (!id || answers.length === 0) return false;
 			try {
-				const r = await rpc<AttentionReplyResult>('attention.reply', { nodeId: id, answers, ...turnOpts() });
+				const r = await deliver<AttentionReplyResult>(actionKeys.reply(id), 'attention.reply', { nodeId: id, answers, ...turnOpts() });
 				for (const itemId of r.answeredIds) removeKey(`reply.${id}.${itemId}`);
 				if (r.skippedIds.length > 0) toast(`${r.skippedIds.length} card(s) were already closed`, 'info');
 				await fetchAttention(id);
@@ -571,7 +578,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 			const id = openId();
 			if (!id) return;
 			try {
-				await rpc('attention.dismiss', { nodeId: id, itemId });
+				await deliver(actionKeys.dismiss(id, itemId), 'attention.dismiss', { nodeId: id, itemId });
 				removeKey(`reply.${id}.${itemId}`);
 				await fetchAttention(id);
 			} catch (e) { fail(e); }
@@ -581,14 +588,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 			if (!s?.detail) return;
 			const before = s.detail.state;
 			dispatch({ type: 'sessionChanged', state: { ...before, favorite: value } });
-			try { await rpc('session.setFavorite', { nodeId: s.id, value }); }
+			try { await deliver(actionKeys.favorite(s.id), 'session.setFavorite', { nodeId: s.id, value }); }
 			catch (e) { dispatch({ type: 'sessionChanged', state: before }); fail(e); }
 		},
 		async setStreaming(enabled, force) {
 			const id = openId();
 			if (!id) return false;
 			try {
-				const r = await rpc<{ enabled: boolean; needsConfirm: boolean }>('session.setStreaming', { nodeId: id, enabled, ...(force ? { force: true } : {}) });
+				const r = await deliver<{ enabled: boolean; needsConfirm: boolean }>(actionKeys.streaming(id), 'session.setStreaming', { nodeId: id, enabled, ...(force ? { force: true } : {}) });
 				if (r.needsConfirm) return true;
 				dispatch({ type: 'detailPatch', nodeId: id, patch: { isStreamingMode: r.enabled } });
 				return false;
@@ -599,7 +606,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 			if (!s?.detail) return { error: 'No session is open' };
 			const before = s.detail.state;
 			try {
-				const result = await rpc<SwitchProfileResult>('session.switchProfile', { nodeId: s.id, profileId, ...(includeDescendants ? { includeDescendants: true } : {}) });
+				const result = await deliver<SwitchProfileResult>(actionKeys.switchProfile(s.id), 'session.switchProfile', { nodeId: s.id, profileId, ...(includeDescendants ? { includeDescendants: true } : {}) });
 				// The daemon's session.changed follows; this shows the result at once.
 				const queued = result.queued.some((q) => q.nodeId === s.id);
 				if (result.nodeMoved) dispatch({ type: 'sessionChanged', state: { ...before, pinnedProfileId: result.profileId, pinnedProfileName: result.profileName, switchingToProfileName: undefined } });
@@ -617,7 +624,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		},
 		async createSession(anchorId, name) {
 			try {
-				const r = await rpc<CreateSessionResult>('tree.createSession', { anchorId, name });
+				const r = await deliver<CreateSessionResult>(actionKeys.createSession(anchorId), 'tree.createSession', { anchorId, name });
 				setExpanded(r.directoryId, true);
 				if (r.groupId) setExpanded(r.groupId, true);
 				await refreshTree();
@@ -628,7 +635,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		},
 		async hideRecent(id) {
 			try {
-				await rpc('recent.hide', { nodeId: id });
+				await deliver(actionKeys.hideRecent(id), 'recent.hide', { nodeId: id });
 				dispatch({ type: 'bumpLists' });
 			} catch (e) { fail(e); }
 		},

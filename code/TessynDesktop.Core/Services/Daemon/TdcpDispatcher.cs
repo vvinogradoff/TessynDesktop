@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -28,10 +28,14 @@ public sealed class TdcpDispatcher
 
 	private static readonly ILogger _log = Log.ForContext<TdcpDispatcher>();
 
-	private readonly TdcpMethodRegistry _registry = new();
+	private static readonly HashSet<string> IdempotentMethods = new(Constants.Remote.Idempotency.Methods, StringComparer.Ordinal);
 
-	public TdcpDispatcher(IEnumerable<IRemoteRpcModule> modules)
+	private readonly TdcpMethodRegistry _registry = new();
+	private readonly RequestOutcomeCache _outcomes;
+
+	public TdcpDispatcher(IEnumerable<IRemoteRpcModule> modules, RequestOutcomeCache? outcomes = null)
 	{
+		_outcomes = outcomes ?? new RequestOutcomeCache();
 		foreach (var module in modules)
 		{
 			try
@@ -105,6 +109,26 @@ public sealed class TdcpDispatcher
 			if (!_registry.TryGet(method, out var entry) || (transport == TdcpTransport.Relay && !entry.RemoteCallable))
 				throw new TdcpMethodNotFoundException(method);
 
+			var requestId = transport == TdcpTransport.Relay && IdempotentMethods.Contains(method) ? ReadRequestId(obj) : null;
+			if (requestId is null)
+				return await InvokeAsync(id, entry, @params, transport, ct).ConfigureAwait(false);
+
+			// A repeat of the same id gets the first outcome, re-addressed to this call's JSON-RPC id.
+			var shared = await _outcomes.RunAsync(method + "|" + requestId, () => InvokeAsync(id, entry, @params, transport, ct), ct).ConfigureAwait(false);
+			var copy = shared.DeepClone();
+			copy["id"] = id?.DeepClone();
+			return copy;
+		}
+		catch (Exception ex)
+		{
+			return ErrorFor(id, ex);
+		}
+	}
+
+	private async Task<JsonNode> InvokeAsync(JsonNode? id, TdcpMethodEntry entry, JsonNode? @params, TdcpTransport transport, CancellationToken ct)
+	{
+		try
+		{
 			TdcpCallContext.Set(transport);
 			object? result;
 			try
@@ -118,29 +142,37 @@ public sealed class TdcpDispatcher
 
 			return Result(id, Serialize(result));
 		}
-		catch (TdcpMethodNotFoundException ex)
-		{
-			return Error(id, MethodNotFound, $"Method not found: {ex.Message}");
-		}
-		catch (TdcpTimeoutException ex)
-		{
-			return Error(id, TessynDesktop.Models.Remote.RemoteProtocol.ErrorCodes.DaemonTimeout, ex.Message);
-		}
-		catch (TdcpInvalidParamsException ex)
-		{
-			return Error(id, InvalidParams, ex.Message);
-		}
-		catch (TdcpException ex)
-		{
-			return Error(id, DaemonError, ex.Message);
-		}
 		catch (Exception ex)
 		{
-			_log.Error(ex, "TdcpDispatcher: unhandled error in a method handler");
-			return Error(id, InternalError, InternalErrorMessage);
+			return ErrorFor(id, ex);
 		}
 	}
 
+	private static string? ReadRequestId(JsonObject request)
+	{
+		if (request[Constants.Remote.Idempotency.RequestIdField] is not JsonValue value || !value.TryGetValue<string>(out var requestId))
+			return null;
+
+		return requestId.Length is > 0 and <= Constants.Remote.Idempotency.MaxRequestIdLength ? requestId : null;
+	}
+
+	private JsonNode ErrorFor(JsonNode? id, Exception exception)
+	{
+		switch (exception)
+		{
+			case TdcpMethodNotFoundException ex:
+				return Error(id, MethodNotFound, $"Method not found: {ex.Message}");
+			case TdcpTimeoutException ex:
+				return Error(id, TessynDesktop.Models.Remote.RemoteProtocol.ErrorCodes.DaemonTimeout, ex.Message);
+			case TdcpInvalidParamsException ex:
+				return Error(id, InvalidParams, ex.Message);
+			case TdcpException ex:
+				return Error(id, DaemonError, ex.Message);
+			default:
+				_log.Error(exception, "TdcpDispatcher: unhandled error in a method handler");
+				return Error(id, InternalError, InternalErrorMessage);
+		}
+	}
 	private static JsonNode? Serialize(object? result) =>
 		result == null ? null : JsonSerializer.SerializeToNode(result, result.GetType(), TdcpJsonOptions.Default);
 

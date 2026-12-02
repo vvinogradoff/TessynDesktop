@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Tessyn.Web.Link;
+using Tessyn.Web.Models;
 
 namespace Tessyn.Web.Endpoints;
 
@@ -10,12 +11,14 @@ public static class RpcEndpoints
 	public static void MapRpcEndpoints(this IEndpointRouteBuilder routes)
 	{
 		routes.MapPost(Constants.Paths.Rpc, (Delegate)RelayAsync).RequireAuthorization();
+		routes.MapGet(Constants.Paths.Requests, (Delegate)StatusAsync).RequireAuthorization();
 	}
 
 	private static async Task<IResult> RelayAsync(
 		HttpContext context,
 		DaemonLinkHub hub,
 		RemoteMethodAllowlist allowlist,
+		RequestDeliveryService delivery,
 		WireJson json)
 	{
 		JsonDocument document;
@@ -60,9 +63,28 @@ public static class RpcEndpoints
 				paramsElement = p;
 			}
 
+			// A mutating call that carries a requestId is delivered in two phases: answered at once with 202, then forwarded in
+			// the background with retries; the outcome arrives as a request.progress event (and at GET /api/requests/{id}).
+			if (allowlist.IsMutating(method) && root.TryGetProperty(Constants.Delivery.RequestIdField, out var requestIdElement))
+			{
+				var requestId = requestIdElement.ValueKind == JsonValueKind.String ? requestIdElement.GetString() : null;
+				if (!RequestDeliveryService.IsValidRequestId(requestId))
+					return Reply(json.BuildResponseFrame(id, json.ErrorOutcome(Constants.JsonRpc.InvalidParams, Constants.Delivery.InvalidRequestIdMessage)));
+
+				return Results.Text(json.Serialize(delivery.Accept(requestId!, method, paramsElement)), Constants.ContentTypes.Json, null, StatusCodes.Status202Accepted);
+			}
+
 			var outcome = await hub.SendAsync(method, paramsElement, context.RequestAborted);
 			return Reply(json.BuildResponseFrame(id, outcome));
 		}
+	}
+
+	private static IResult StatusAsync(string requestId, RequestDeliveryService delivery, WireJson json)
+	{
+		var progress = delivery.Find(requestId);
+		return progress is null
+			? Results.Text(json.Serialize(new ErrorResponse(Constants.Delivery.UnknownRequestMessage)), Constants.ContentTypes.Json, null, StatusCodes.Status404NotFound)
+			: Results.Text(json.Serialize(progress), Constants.ContentTypes.Json);
 	}
 
 	private static IResult Reply(string body)

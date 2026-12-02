@@ -5,6 +5,7 @@ import type {
 	AttachmentResult, AttentionItemDto, AttentionKind, AttentionQuestionAnswer, AttentionQuestionDto, AttentionSummaryDto, EventFrame, SessionEntryDto, SessionStateDto, SessionTagDto, TagKind, TagRefDto,
 	TreeDirectoryDto, TreeGroupDto, TreeSessionDto, UsageResult, EffortId, ProfileOptionDto, SwitchProfileResult,
 } from '../api/types';
+import { MockDelivery } from './delivery';
 import { buildMockFiles, readChunk, sizeOf } from './files';
 import type { MockFile } from './files';
 import { ago, LONG_ENTRY_FULL, LONG_ENTRY_PREVIEW, LONG_MARKDOWN, makeAssistantEntry, makeUserEntry, SHORT_REPLIES, USER_PROMPTS, WIDE_TABLE } from './samples';
@@ -908,13 +909,16 @@ ${'const veryLongLine = 1; '.repeat(12)}
 
 const AUTH_KEY = 'tessyn.mock.auth';
 
-export function createMockTransport(): { transport: Transport; daemon: MockDaemon } {
+export function createMockTransport(): { transport: Transport; daemon: MockDaemon; delivery: MockDelivery } {
 	const daemon = new MockDaemon();
+	const delivery = new MockDelivery(daemon);
 	const delay = <T,>(f: () => T): Promise<T> => new Promise((resolve, reject) => {
 		window.setTimeout(() => { try { resolve(f()); } catch (e) { reject(e); } }, LATENCY_MS);
 	});
 	const transport: Transport = {
 		rpc: (method, params) => delay(() => daemon.handle(method, (params ?? {}) as Record<string, unknown>)),
+		submit: (method, params, requestId) => delivery.submit(method, params, requestId),
+		requestStatus: (requestId) => delivery.requestStatus(requestId),
 		login: (email, password) => delay<LoginResult>(() => {
 			if (password === 'throttle') throw new LoginError(429, 'Too many attempts', 120);
 			if (password === 'wrong' || !email) throw new LoginError(401, 'Invalid email or password');
@@ -951,5 +955,5 @@ export function createMockTransport(): { transport: Transport; daemon: MockDaemo
 			return { close: () => { closed = true; off(); }, get closed() { return closed; } };
 		},
 	};
-	return { transport, daemon };
+	return { transport, daemon, delivery };
 }

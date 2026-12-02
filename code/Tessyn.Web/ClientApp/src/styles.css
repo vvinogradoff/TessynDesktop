@@ -75,6 +75,8 @@ input, textarea, select { font: inherit; font-size: 16px; color: var(--fg); }
 .btn.stop { background: #b91c1c; border-color: #b91c1c; color: #fff; }
 .btn.full { width: 100%; margin-top: 12px; }
 .btn:disabled { opacity: 0.45; cursor: default; }
+/* An action the server has accepted and the desktop has not taken yet (ActionButton): dark grey, whatever the button's own colours are. */
+.btn[data-delivery]:disabled { opacity: 1; background: #4b5563; border-color: #4b5563; color: #e5e7eb; white-space: nowrap; }
 .link-btn { background: none; border: 0; color: var(--accent); padding: 4px 0; text-decoration: underline; }
 .icon-btn { background: none; border: 0; width: 44px; height: 44px; font-size: 22px; display: grid; place-items: center; border-radius: 10px; }
 .icon-btn[aria-pressed='true'] { background: var(--sel); }
@@ -297,6 +299,7 @@ input.switch:checked::after { left: 23px; }
 .toasts { position: fixed; left: 12px; right: 12px; grid-template-columns: minmax(0, 1fr); bottom: calc(40px + var(--sab)); z-index: 200; display: grid; gap: 6px; justify-items: center; pointer-events: none; }
 .toast { background: #1f2937; color: #fff; padding: 9px 14px; border-radius: 12px; font-size: 14px; box-shadow: var(--shadow); pointer-events: auto; max-width: min(480px, 100%); overflow-wrap: anywhere; }
 .toast.error { background: #991b1b; }
+.toast.warning { background: #92400e; }
 
 /* ---------- usage strip ---------- */
 .usage { min-width: 0; overflow: hidden; display: flex; gap: 8px; height: calc(28px + var(--sab)); padding: 5px 10px var(--sab); background: var(--surface); border-top: 1px solid var(--border); }

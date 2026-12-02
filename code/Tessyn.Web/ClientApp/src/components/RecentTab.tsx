@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../api/rpc';
 import type { RecentListResult } from '../api/types';
 import { useEventTrigger } from '../lib/hooks';
+import { actionKeys } from '../lib/delivery';
 import { effectiveState } from '../state/appState';
 import { useApp } from '../state/AppContext';
+import { ActionButton } from './ActionButton';
 import { SessionRow } from './SessionRow';
 
 export function RecentTab({ active, nowMs }: { active: boolean; nowMs: number }) {
@@ -25,7 +27,7 @@ export function RecentTab({ active, nowMs }: { active: boolean; nowMs: number })
 				{data?.sessions.map((r) => {
 					const st = effectiveState(state, r.state);
 					const trailing = r.canHide
-						? <button type="button" className="hide-btn" aria-label="Hide from Recent" onClick={(e) => { e.stopPropagation(); void actions.hideRecent(r.id); }}>✕</button>
+						? <ActionButton actionKey={actionKeys.hideRecent(r.id)} label="✕" className="hide-btn" aria-label="Hide from Recent" onClick={(e) => { e.stopPropagation(); void actions.hideRecent(r.id); }} />
 						: (st.favorite ? <span className="star">★</span> : null);
 					return (
 						<SessionRow key={r.id} name={r.name} state={st} nowMs={nowMs} label={r.directoryLabel} hasSchedules={r.hasSchedules}
