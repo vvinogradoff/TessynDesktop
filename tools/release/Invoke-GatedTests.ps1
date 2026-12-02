@@ -45,6 +45,20 @@ function Get-FailedTests([string]$TrxPath) {
 	@($failed | Where-Object { $_ } | Sort-Object -Unique)
 }
 
+# The distinct test methods a TRX actually executed (passed or failed; not skipped/not executed), same naming as Get-FailedTests.
+function Get-ExecutedTests([string]$TrxPath) {
+	if (-not (Test-Path $TrxPath)) { return @() }
+	$trx = [xml](Get-Content $TrxPath -Raw)
+	$methods = @{}
+	foreach ($definition in $trx.TestRun.TestDefinitions.UnitTest) {
+		$methods[$definition.id] = "$($definition.TestMethod.className).$($definition.TestMethod.name)"
+	}
+	$executed = foreach ($result in $trx.TestRun.Results.UnitTestResult) {
+		if ($result.outcome -ne 'NotExecuted') { $methods[$result.testId] }
+	}
+	@($executed | Where-Object { $_ } | Sort-Object -Unique)
+}
+
 $summary = New-Object System.Collections.Generic.List[string]
 $gateFailed = $false
 
@@ -59,7 +73,8 @@ foreach ($suite in $Suites) {
 		continue
 	}
 
-	$failed = Get-FailedTests (Join-Path $ResultsDir $trxName)
+	# @(...) everywhere: a function result with exactly one element is unrolled to a bare string, whose .Count is $null and whose [0..0] slice is its first character.
+	$failed = @(Get-FailedTests (Join-Path $ResultsDir $trxName))
 	if ($failed.Count -eq 0) {
 		$summary.Add("$name : FAILED without a failed test in the results (build error or crashed test host), not retried")
 		$gateFailed = $true
@@ -73,10 +88,18 @@ foreach ($suite in $Suites) {
 		$filter = ($batch | ForEach-Object { 'FullyQualifiedName=' + (ConvertTo-FilterValue $_) }) -join '|'
 		$retryTrx = "$name.retry$([int]($i / $BatchSize) + 1).trx"
 		dotnet test $suitePath -c $Configuration --no-build --filter $filter --logger "trx;LogFileName=$retryTrx" --results-directory $ResultsDir
-		$retryFailed = Get-FailedTests (Join-Path $ResultsDir $retryTrx)
-		if ($LASTEXITCODE -ne 0 -and $retryFailed.Count -eq 0) {
+		$retryExit = $LASTEXITCODE
+		$retryFailed = @(Get-FailedTests (Join-Path $ResultsDir $retryTrx))
+		$retryExecuted = @(Get-ExecutedTests (Join-Path $ResultsDir $retryTrx))
+		if ($retryExit -ne 0 -and $retryFailed.Count -eq 0) {
 			# The retry itself broke (no results): every test of the batch counts as failing.
 			$retryFailed = $batch
+		}
+		# A retry that did not execute a test it was asked to retry (a filter that matches nothing exits 0) proves nothing: that test counts as failing.
+		$notRun = @($batch | Where-Object { $retryExecuted -notcontains $_ })
+		if ($notRun.Count -gt 0) {
+			Write-Host "=== $name : the retry executed $($retryExecuted.Count) of $($batch.Count) retried test(s); not executed: $($notRun -join ', ') ==="
+			$retryFailed = @($retryFailed + $notRun | Sort-Object -Unique)
 		}
 		foreach ($test in $retryFailed) { $stillFailing.Add($test) }
 	}
