@@ -1,0 +1,102 @@
+Tessyn third-party notices
+=========================
+
+Tessyn itself is released under the MIT License (see LICENSE). The release package also contains the
+third-party components listed below, each under its own license. The .NET runtime (MIT, (c) .NET Foundation
+and Contributors) is bundled because the release is self-contained.
+
+
+Dirkster.AvalonDock 5.0.2 and Dirkster.AvalonDock.Themes.VS2013 5.0.2
+  https://github.com/Dirkster99/AvalonDock
+  License: Microsoft Public License (Ms-PL)
+
+  Microsoft Public License (Ms-PL)
+
+  This license governs use of the accompanying software. If you use the software, you accept this license.
+  If you do not accept the license, do not use the software.
+
+  1. Definitions
+  The terms "reproduce," "reproduction," "derivative works," and "distribution" have the same meaning here as
+  under U.S. copyright law. A "contribution" is the original software, or any additions or changes to the
+  software. A "contributor" is any person that distributes its contribution under this license. "Licensed
+  patents" are a contributor's patent claims that read directly on its contribution.
+
+  2. Grant of Rights
+  (A) Copyright Grant- Subject to the terms of this license, including the license conditions and limitations
+  in section 3, each contributor grants you a non-exclusive, worldwide, royalty-free copyright license to
+  reproduce its contribution, prepare derivative works of its contribution, and distribute its contribution
+  or any derivative works that you create.
+  (B) Patent Grant- Subject to the terms of this license, including the license conditions and limitations in
+  section 3, each contributor grants you a non-exclusive, worldwide, royalty-free license under its licensed
+  patents to make, have made, use, sell, offer for sale, import, and/or otherwise dispose of its contribution
+  in the software or derivative works of the contribution in the software.
+
+  3. Conditions and Limitations
+  (A) No Trademark License- This license does not grant you rights to use any contributors' name, logo, or
+  trademarks.
+  (B) If you bring a patent claim against any contributor over patents that you claim are infringed by the
+  software, your patent license from such contributor to the software ends automatically.
+  (C) If you distribute any portion of the software, you must retain all copyright, patent, trademark, and
+  attribution notices that are present in the software.
+  (D) If you distribute any portion of the software in source code form, you may do so only under this license
+  by including a complete copy of this license with your distribution. If you distribute any portion of the
+  software in compiled or object code form, you may only do so under a license that complies with this
+  license.
+  (E) The software is licensed "as-is." You bear the risk of using it. The contributors give no express
+  warranties, guarantees or conditions. You may have additional consumer rights under your local laws which
+  this license cannot change. To the extent permitted under your local laws, the contributors exclude the
+  implied warranties of merchantability, fitness for a particular purpose and non-infringement.
+
+
+Microsoft.Web.WebView2 1.0.2792.45
+  https://aka.ms/webview2
+  License: Microsoft WebView2 SDK license terms (LICENSE.txt in the NuGet package). The WebView2 runtime
+  itself is not part of this package; it is installed separately (Microsoft Edge WebView2 Evergreen runtime).
+
+
+MIT License components
+  Each is (c) its authors and is licensed under the MIT License: permission is granted, free of charge, to
+  any person obtaining a copy of the software and associated documentation files, to deal in the software
+  without restriction, including without limitation the rights to use, copy, modify, merge, publish,
+  distribute, sublicense, and/or sell copies, subject to the above copyright notice and this permission
+  notice being included in all copies or substantial portions. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT
+  WARRANTY OF ANY KIND.
+
+  AngleSharp 1.5.0                                      https://github.com/AngleSharp/AngleSharp
+  CommunityToolkit.Mvvm 8.4.0                           https://github.com/CommunityToolkit/dotnet
+  JsonSchema.Net 8.0.0                                  https://github.com/json-everything/json-everything
+  Microsoft.CodeAnalysis.CSharp 4.12.0 (Roslyn)         https://github.com/dotnet/roslyn
+  Microsoft.Data.Sqlite 10.0.15                         https://github.com/dotnet/efcore
+  Microsoft.Diagnostics.NETCore.Client 0.2.750501       https://github.com/dotnet/diagnostics
+  Microsoft.Diagnostics.Runtime (ClrMD) 3.1.512801      https://github.com/microsoft/clrmd
+  Microsoft.Extensions.DependencyInjection 10.0.15      https://github.com/dotnet/runtime
+  Microsoft.Extensions.Hosting 10.0.0                   https://github.com/dotnet/runtime
+  Microsoft.Toolkit.Uwp.Notifications 7.1.3             https://github.com/CommunityToolkit/WindowsCommunityToolkit
+  System.Drawing.Common 10.0.15                         https://github.com/dotnet/winforms
+  System.Reactive 6.0.1                                 https://github.com/dotnet/reactive
+  System.Security.Cryptography.ProtectedData 10.0.15    https://github.com/dotnet/runtime
+
+
+BSD 2-Clause License components
+  Markdig 0.40.0 and 1.1.2 - (c) Alexandre Mutel - https://github.com/xoofx/markdig
+  Redistribution and use in source and binary forms, with or without modification, are permitted provided
+  that the following conditions are met: (1) redistributions of source code must retain the copyright
+  notice, this list of conditions and the following disclaimer; (2) redistributions in binary form must
+  reproduce the copyright notice, this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution. THIS SOFTWARE IS PROVIDED "AS IS" WITHOUT WARRANTY
+  OF ANY KIND.
+
+
+Apache License 2.0 components
+  Serilog 4.2.0, Serilog.Sinks.File 6.0.0 - (c) Serilog Contributors - https://github.com/serilog/serilog
+  Serilog.Extensions.Hosting 9.0.0 - (c) Serilog Contributors - https://github.com/serilog/serilog-extensions-hosting
+  Licensed under the Apache License, Version 2.0; you may not use these files except in compliance with the
+  License. You may obtain a copy at https://www.apache.org/licenses/LICENSE-2.0. Unless required by
+  applicable law or agreed to in writing, software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND.
+
+
+Transitive components
+  The packages above bring their own dependencies (for example SQLitePCLRaw, Apache-2.0, and the SQLite
+  library, public domain, through Microsoft.Data.Sqlite; Microsoft.Extensions.* and System.* libraries, MIT;
+  Roslyn's dependencies, MIT / Apache-2.0). Their license files are in the respective NuGet packages.
