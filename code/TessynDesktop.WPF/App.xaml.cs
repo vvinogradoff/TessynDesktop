@@ -53,6 +53,14 @@ public partial class App : Application
 		var paths = options.DataRoot == null ? new AppPaths() : new AppPaths(options.DataRoot);
 		Log.Logger = new LoggingSetup().CreateLogger(paths);
 
+		// FR.35: no WebView2 runtime means nothing can be shown; explain it with the download link instead of crashing.
+		if (!new WebViewRuntimeCheck().IsInstalled())
+		{
+			ShowMissingWebViewRuntime();
+			Shutdown();
+			return;
+		}
+
 		// A23 Q7: a newer build under SourceCodesLocation is copied over this run folder by a script that waits for this process to exit and starts the client again.
 		if (options.SelfUpdateEnabled && UpdateBeforeStart(options, paths))
 		{
@@ -97,6 +105,23 @@ public partial class App : Application
 			ActivateMainWindow(options); // a second start arrived while this one was still starting
 		logger.LogInformation("Startup: host built {Host} ms, state loaded {State} ms, window created {Created} ms, shown {Shown} ms",
 			hostBuilt, stateLoaded, windowCreated, startup.ElapsedMilliseconds);
+	}
+
+	private static void ShowMissingWebViewRuntime()
+	{
+		Log.Warning("WebView2 runtime not found; showing the download message");
+		var answer = MessageBox.Show(Constants.WebViewRuntime.MissingMessage, Constants.WebViewRuntime.MissingTitle, MessageBoxButton.YesNo, MessageBoxImage.Warning);
+		if (answer != MessageBoxResult.Yes)
+			return;
+
+		try
+		{
+			System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Constants.WebViewRuntime.DownloadUrl) { UseShellExecute = true });
+		}
+		catch (Exception ex)
+		{
+			Log.Warning(ex, "Could not open the WebView2 download page");
+		}
 	}
 
 	/// <summary>True when an update was scheduled and this process must exit now (the script restarts it).</summary>
