@@ -172,7 +172,7 @@ public sealed class WpfApiModelsE2ETests : IDisposable
 			await FillNewRowAsync(process);
 			Assert.True(await _clicker.ClickAsync(process, "Save settings", StepTimeout));
 
-			await WaitForAsync(() => _app.ReadLog().Contains("dialog 'New API key' (Key) answered with key:or-test", StringComparison.Ordinal), "The key dialog was not answered");
+			await WaitForAsync(() => _app.ReadLog().Contains("dialog 'New API key' (\"Key\") answered with key:or-test", StringComparison.Ordinal), "The key dialog was not answered");
 			await WaitForAsync(() => _keys.Load("or-test") == KeyValue && _registry.Find("api:flash") != null, "The key and the model did not reach the daemon");
 			var stored = _registry.Find("api:flash")!;
 			Assert.Equal(("Flash", "https://openrouter.ai/api/v1", "deepseek/flash", "or-test", 1), (stored.DisplayName, stored.EndpointUrl, stored.ModelName, stored.ApiKeyName, stored.Tier));
@@ -212,7 +212,7 @@ public sealed class WpfApiModelsE2ETests : IDisposable
 			await FillNewRowAsync(process);
 			Assert.True(await _clicker.ClickAsync(process, "Save settings", StepTimeout));
 
-			await WaitForAsync(() => _app.ReadLog().Contains("dialog 'New API key' (Key) answered with cancel", StringComparison.Ordinal), "The key dialog was not cancelled");
+			await WaitForAsync(() => _app.ReadLog().Contains("dialog 'New API key' (\"Key\") answered with cancel", StringComparison.Ordinal), "The key dialog was not cancelled");
 			await Task.Delay(500);
 			Assert.Empty(_keys.ListNames());
 			Assert.Empty(_registry.GetAll());
