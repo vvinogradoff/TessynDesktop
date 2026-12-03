@@ -45,7 +45,7 @@ internal sealed class CodexE2EDaemon : IAsyncDisposable
 		ClaudeProfiles.SetEmail(null, "system.account@example.com");
 		var labels = new ProfileLabelService(ClaudeProfiles, Settings);
 
-		Sections     = new SettingsSectionService(Settings, [new GeneralSettingsSection(new CodexSettingsService(Settings, new CodexExecutableLocator(LocatorEnvironment)))], Bus);
+		Sections     = new SettingsSectionService(Settings, [new GeneralSettingsSection(new OrchestrationReachTable(Settings), new CodexSettingsService(Settings, new CodexExecutableLocator(LocatorEnvironment)))], Bus);
 		var profileAdmin = new ProfileAdminService(ClaudeProfiles, Settings, Bus);
 		var codexAdmin   = new CodexProfileAdminService(Codex.Profiles, Settings, Bus);
 		var usage        = new RemoteUsageService(new StubUsageFetcher(), new StubDesktopUsage(), ClaudeProfiles, Settings, labels, Bus, Codex.Clock, engineSources: [Codex.Usage]);

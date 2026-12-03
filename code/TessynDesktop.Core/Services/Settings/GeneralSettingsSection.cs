@@ -26,10 +26,13 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 	private static partial Regex HostPattern();
 
 	private readonly CodexSettingsService? _codex;
+	private readonly IOrchestrationReachTable _reach;
 
+	/// <param name="reach">FR.16.16: normalises the reach table for <c>orchestrationReach</c> and for a write.</param>
 	/// <param name="codex">Reads the Codex status for <c>codexStatus</c>; without it the member is omitted (a daemon with no Codex engine).</param>
-	public GeneralSettingsSection(CodexSettingsService? codex = null)
+	public GeneralSettingsSection(IOrchestrationReachTable reach, CodexSettingsService? codex = null)
 	{
+		_reach = reach;
 		_codex = codex;
 	}
 
@@ -56,7 +59,9 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 			CodexStatus: null,
 			string.IsNullOrEmpty(settings.CodexCatalogProfileId) ? null : settings.CodexCatalogProfileId,
 			[.. (settings.CodexModelTiers?.Select(r => (r.Match, r.Tier)) ?? Constants.Codex.Tiers.Defaults).Select(r => new CodexModelTierDto(r.Match, r.Tier))],
-			settings.CodexModelTiers == null);
+			settings.CodexModelTiers == null,
+			[.. _reach.Normalise(settings.OrchestrationReach).Select(ToDto)],
+			_reach.AreDefaults(settings.OrchestrationReach));
 	}
 
 	/// <inheritdoc />
@@ -77,6 +82,7 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 	{
 		var (proxy, ollama, agentTools, codeRefs, hosts) = (settings.HttpsProxy, settings.OllamaBaseUrl, settings.AgentToolsEnabled, settings.CodeReferencesEnabled, settings.MediaPreviewHosts);
 		var (codexPath, catalogProfile, tiers) = (settings.CodexPath, settings.CodexCatalogProfileId, settings.CodexModelTiers);
+		var reach = settings.OrchestrationReach;
 		var hadAccess = settings.FileAccess;
 		var access = hadAccess == null ? ((FileAccessMode, int, long, long, long, long)?)null
 			: (hadAccess.Mode, hadAccess.MaxRelayChunkBytes, hadAccess.MaxTextFileBytes, hadAccess.MaxImageFileBytes, hadAccess.MaxPdfFileBytes, hadAccess.MaxVideoFileBytes);
@@ -84,6 +90,7 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 		{
 			(settings.HttpsProxy, settings.OllamaBaseUrl, settings.AgentToolsEnabled, settings.CodeReferencesEnabled, settings.MediaPreviewHosts) = (proxy, ollama, agentTools, codeRefs, hosts);
 			(settings.CodexPath, settings.CodexCatalogProfileId, settings.CodexModelTiers) = (codexPath, catalogProfile, tiers);
+			settings.OrchestrationReach = reach;
 			settings.FileAccess = hadAccess;
 			if (hadAccess != null && access is { } v)
 				(hadAccess.Mode, hadAccess.MaxRelayChunkBytes, hadAccess.MaxTextFileBytes, hadAccess.MaxImageFileBytes, hadAccess.MaxPdfFileBytes, hadAccess.MaxVideoFileBytes) = v;
@@ -105,6 +112,9 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 		var tiers            = p.CodexModelTiers == null ? null : ReadTiers(p.CodexModelTiers);
 		if (tiers != null && p.ResetCodexModelTiers == true)
 			throw new TdcpInvalidParamsException($"'{nameof(GeneralSettingsPatch.CodexModelTiers)}' and '{nameof(GeneralSettingsPatch.ResetCodexModelTiers)}' cannot be combined");
+		var reach            = p.OrchestrationReach == null ? null : ReadReach(p.OrchestrationReach);
+		if (reach != null && p.ResetOrchestrationReach == true)
+			throw new TdcpInvalidParamsException($"'{nameof(GeneralSettingsPatch.OrchestrationReach)}' and '{nameof(GeneralSettingsPatch.ResetOrchestrationReach)}' cannot be combined");
 
 		if (proxy != null)            settings.HttpsProxy = proxy;
 		if (ollama != null)           settings.OllamaBaseUrl = ollama;
@@ -117,7 +127,35 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 		if (catalogProfile != null)   settings.CodexCatalogProfileId = catalogProfile.Length == 0 ? null : catalogProfile;
 		if (tiers != null)            settings.CodexModelTiers = tiers;
 		if (p.ResetCodexModelTiers == true) settings.CodexModelTiers = null;
+		if (reach != null)            settings.OrchestrationReach = reach;
+		if (p.ResetOrchestrationReach == true) settings.OrchestrationReach = null;
 	}
+
+	/// <summary>
+	/// FR.16.16: the edited reach table, normalised (4 rows, the "always" cells on, the "n/a" cells off, a missing row filled with its defaults). Like the
+	/// GPT tier table, an edit that equals the defaults is stored as written: only a reset leaves the setting null.
+	/// </summary>
+	private System.Collections.Generic.List<OrchestrationReachRowModel> ReadReach(System.Collections.Generic.IReadOnlyList<OrchestrationReachRowDto> rows)
+	{
+		SettingsPatchReader.LimitedList(nameof(GeneralSettingsPatch.OrchestrationReach), rows);
+		var name = nameof(GeneralSettingsPatch.OrchestrationReach);
+		var models = rows.Select(r =>
+		{
+			if (r == null || !Enum.IsDefined(r.Caller) || r.Targets == null || r.Targets.Any(t => !Enum.IsDefined(t)))
+				throw new TdcpInvalidParamsException($"'{name}' holds an unknown caller or target");
+
+			return new OrchestrationReachRowModel
+			{
+				Caller  = Enum.Parse<ModelDomainKind>(r.Caller.ToString()),
+				Targets = [.. r.Targets.Select(t => Enum.Parse<ReachTarget>(t.ToString()))],
+			};
+		}).ToList();
+
+		return [.. _reach.Normalise(models)];
+	}
+
+	private static OrchestrationReachRowDto ToDto(OrchestrationReachRowModel row) =>
+		new(Enum.Parse<ReachCallerDto>(row.Caller.ToString()), [.. row.Targets.Select(t => Enum.Parse<ReachTargetDto>(t.ToString()))]);
 
 	/// <summary>FR.33.17: empty (find Codex) or a fully qualified local path to a native <c>.exe</c>; whether it exists shows in <c>codexStatus</c>.</summary>
 	private static string ReadCodexPath(string value)

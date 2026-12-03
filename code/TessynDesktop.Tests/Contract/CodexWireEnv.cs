@@ -38,7 +38,7 @@ internal sealed class CodexWireEnv : IAsyncDisposable
 		var labels = new ProfileLabelService(ClaudeProfiles, Settings);
 
 		CodexSettings = new CodexSettingsService(Settings, new CodexExecutableLocator(LocatorEnvironment));
-		Sections     = new SettingsSectionService(Settings, [new GeneralSettingsSection(CodexSettings)], Bus);
+		Sections     = new SettingsSectionService(Settings, [new GeneralSettingsSection(new OrchestrationReachTable(Settings), CodexSettings)], Bus);
 		ProfileAdmin = new ProfileAdminService(ClaudeProfiles, Settings, Bus);
 		CodexAdmin   = new CodexProfileAdminService(Codex.Profiles, Settings, Bus);
 		Registry     = new SessionRegistry(Settings, new FakeSessionFileService(), new FakeDirectoryLabelService(), new FakeClaudeSessionStatusService());
