@@ -18,6 +18,12 @@ public sealed class OllamaModelService : IOllamaModelService
 
     public async Task<IReadOnlyList<ClaudeModelInfo>> GetModelsAsync(
         string baseUrl,
+        CancellationToken cancellationToken = default) =>
+        (await DiscoverAsync(baseUrl, cancellationToken)).Models;
+
+    /// <inheritdoc />
+    public async Task<OllamaDiscoveryResult> DiscoverAsync(
+        string baseUrl,
         CancellationToken cancellationToken = default)
     {
         try
@@ -31,7 +37,7 @@ public sealed class OllamaModelService : IOllamaModelService
             var json = await http.GetStringAsync(tagsUrl, cancellationToken);
             var models = ParseModels(json);
             if (models.Count == 0)
-                return models;
+                return new OllamaDiscoveryResult(true, models);
 
             _log.Debug("OllamaModelService: found {Count} models at {Url}", models.Count, tagsUrl);
 
@@ -39,12 +45,12 @@ public sealed class OllamaModelService : IOllamaModelService
             var showUrl = trimmedBase + Constants.Ollama.ShowPath;
             var tasks = models.Select(m => CheckToolsSupportAsync(http, showUrl, m, cancellationToken));
             var results = await Task.WhenAll(tasks);
-            return results;
+            return new OllamaDiscoveryResult(true, results);
         }
         catch (Exception ex)
         {
             _log.Debug("OllamaModelService: discovery failed (Ollama not running?): {Error}", ex.Message);
-            return [];
+            return new OllamaDiscoveryResult(false, []);
         }
     }
 

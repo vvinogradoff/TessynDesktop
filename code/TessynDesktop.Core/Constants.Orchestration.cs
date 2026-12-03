@@ -34,6 +34,9 @@ public static partial class Constants
 		public const string LogKeyLocal     = "local";
 		public const string LogKeyApiFormat = "api:{0}#{1}";
 
+		/// <summary>Log key of an <c>api:</c> id the registry does not know.</summary>
+		public const string LogKeyApiUnregistered = "api:unregistered";
+
 		/// <summary>FR.16.15 tier role names, by tier 4 down to 0.</summary>
 		public const string RoleMastermind   = "mastermind";
 		public const string RoleOrchestrator = "orchestrator";

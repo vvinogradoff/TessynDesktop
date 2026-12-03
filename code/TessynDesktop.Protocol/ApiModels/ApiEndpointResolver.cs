@@ -153,6 +153,42 @@ public static class ApiEndpointResolver
 		return rest.Length > 0 && rest.IndexOfAny(PathStarts) < 0;
 	}
 
+	/// <summary>
+	/// The host of the pasted URL, lower case, without scheme, user info, port or path (FR.16.7): <c>OpenRouter.ai:443/v1</c> and
+	/// <c>https://openrouter.ai</c> give <c>openrouter.ai</c>. String-based like <see cref="Origin"/>; an empty string when there is no host.
+	/// </summary>
+	public static string Host(string pastedUrl)
+	{
+		var origin = Origin(Normalize(pastedUrl));
+		var i      = origin.IndexOf("://", StringComparison.Ordinal);
+		var host   = i < 0 ? origin : origin[(i + 3)..];
+
+		// Without a scheme Origin keeps the whole string: cut the path here.
+		var pathStart = host.IndexOfAny(PathStarts);
+		if (pathStart >= 0)
+			host = host[..pathStart];
+
+		var at = host.LastIndexOf('@');
+		if (at >= 0)
+			host = host[(at + 1)..];
+
+		if (host.StartsWith('['))
+		{
+			// An IPv6 literal keeps its brackets; the port, if any, follows the closing one.
+			var close = host.IndexOf(']');
+			if (close >= 0)
+				host = host[..(close + 1)];
+		}
+		else
+		{
+			var colon = host.IndexOf(':');
+			if (colon >= 0)
+				host = host[..colon];
+		}
+
+		return host.ToLowerInvariant();
+	}
+
 	private static string Origin(string url)
 	{
 		var i = url.IndexOf("://", StringComparison.Ordinal);

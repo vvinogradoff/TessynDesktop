@@ -35,6 +35,7 @@ public sealed class SessionTurnService : ISessionTurnService
 	private readonly TessynDesktop.Codex.ICodexProfileResolver? _codexProfiles;
 	private readonly UserEntryIdLocator _userEntries;
 	private readonly IModelRouteResolver _routes;
+	private readonly ITurnModelRegistry? _turnModels;
 
 	// Per-node SemaphoreSlim(1,1): prevents concurrent --resume on the same ClaudeSessionId.
 	private readonly ConcurrentDictionary<string, SemaphoreSlim> _turnLocks = new();
@@ -59,8 +60,10 @@ public sealed class SessionTurnService : ISessionTurnService
 		ISessionModelSettings? modelSettings = null,
 		TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null,
 		ISessionEntryReader? entries = null,
-		IModelRouteResolver? routes = null)
+		IModelRouteResolver? routes = null,
+		ITurnModelRegistry? turnModels = null)
 	{
+		_turnModels       = turnModels;
 		_routes           = routes ?? new ModelRouteResolver(appSettings, modelService);
 		_codexProfiles    = codexProfiles;
 		_userEntries      = new UserEntryIdLocator(entries);
@@ -171,6 +174,9 @@ public sealed class SessionTurnService : ISessionTurnService
 
 		try
 		{
+			// FR.16.10: the model this turn runs on, for the orchestration policy; cleared when the turn ends, however it ends.
+			using var trackedModel = _turnModels?.Track(node.NodeId, turnModel.ModelId);
+
 			// FR.21.2 — lazily ensure a Telegram topic exists for this session on its first activity
 			// since the bridge was enabled. Fire-and-forget: EnsureTopicForSessionAsync never throws
 			// and must never delay or fail the turn it was piggybacked on. Inside the try so that a failing
@@ -248,6 +254,8 @@ public sealed class SessionTurnService : ISessionTurnService
 				if (turnOptions != null && (turnOptions.ModelId != null || turnOptions.Effort != null || turnOptions.ProfileName != null))
 					_log.Information("Turn for node {NodeId} is redirected into the live streaming process: per-turn model/effort/profile options are ignored", node.NodeId);
 
+				// FR.16.10: the live process keeps its own model and ignores the per-turn pick, so the session's resolved model governs.
+				using var redirectedModel = _turnModels?.Track(node.NodeId, _modelSettings.ResolveSession(node).ModelId);
 				var streamed  = await RunTurnViaStreamingAsync(engine, node, prompt, source, progress, ct);
 				turnErrorText = streamed.IsError ? streamed.ErrorMessage : null;
 				return streamed;

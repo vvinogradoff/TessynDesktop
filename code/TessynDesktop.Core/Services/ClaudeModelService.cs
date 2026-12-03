@@ -32,11 +32,16 @@ public sealed class ClaudeModelService : IClaudeModelService
     private IReadOnlyList<ClaudeModelInfo> _ollamaModels = [];
     private IReadOnlyList<ClaudeModelInfo> _cachedModels;
     private Task? _fetchTask;
+    private readonly TimeProvider _clock;
+    private readonly SemaphoreSlim _rereadGate = new(1, 1);
+    private OllamaAvailabilityModel? _availability;
 
     public event EventHandler? ModelsUpdated;
 
-    public ClaudeModelService(IOllamaModelService ollamaService, IAppSettingsService appSettings, IUiDispatcher uiDispatcher, IApiModelRegistry? apiModels = null)
+    public ClaudeModelService(IOllamaModelService ollamaService, IAppSettingsService appSettings, IUiDispatcher uiDispatcher, IApiModelRegistry? apiModels = null,
+        TimeProvider? clock = null)
     {
+        _clock         = clock ?? TimeProvider.System;
         _ollamaService = ollamaService;
         _appSettings   = appSettings;
         _uiDispatcher  = uiDispatcher;
@@ -76,22 +81,64 @@ public sealed class ClaudeModelService : IClaudeModelService
 
     private async Task DiscoverOllamaAndMergeAsync(CancellationToken cancellationToken = default)
     {
+        await DiscoverCoreAsync(cancellationToken);
+        _uiDispatcher.Post(() => ModelsUpdated?.Invoke(this, EventArgs.Empty));
+    }
+
+    /// <summary>
+    /// FR.16.12: re-reads Ollama when the last discovery (any path) is older than <paramref name="maxAge"/>; concurrent callers share one read.
+    /// A failed read empties the list, as discovery does. <see cref="ModelsUpdated"/> is raised only when the list of ids changed.
+    /// </summary>
+    public async Task<OllamaAvailabilityModel> RefreshOllamaAsync(TimeSpan maxAge, CancellationToken cancellationToken = default)
+    {
+        if (FreshAvailability(maxAge) is { } fresh)
+            return fresh;
+
+        await _rereadGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (FreshAvailability(maxAge) is { } readMeanwhile)
+                return readMeanwhile;
+
+            var (availability, changed) = await DiscoverCoreAsync(cancellationToken);
+            if (changed)
+                _uiDispatcher.Post(() => ModelsUpdated?.Invoke(this, EventArgs.Empty));
+            return availability;
+        }
+        finally
+        {
+            _rereadGate.Release();
+        }
+    }
+
+    private OllamaAvailabilityModel? FreshAvailability(TimeSpan maxAge)
+    {
+        lock (_listGate)
+            return _availability is { } a && _clock.GetUtcNow() - a.CheckedAt <= maxAge ? a : null;
+    }
+
+    private async Task<(OllamaAvailabilityModel Availability, bool Changed)> DiscoverCoreAsync(CancellationToken cancellationToken)
+    {
         string ollamaBaseUrl;
         lock (_appSettings.SyncRoot)
             ollamaBaseUrl = _appSettings.Settings.OllamaBaseUrl;
 
-        var ollamaModels  = await _ollamaService.GetModelsAsync(ollamaBaseUrl, cancellationToken);
+        var result = await _ollamaService.DiscoverAsync(ollamaBaseUrl, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested(); // the lookup swallows a cancel and answers "none": do not replace the list with that
 
-        if (ollamaModels.Count > 0)
-            _log.Information("Discovered {Count} Ollama models", ollamaModels.Count);
+        if (result.Models.Count > 0)
+            _log.Information("Discovered {Count} Ollama models", result.Models.Count);
 
+        var availability = new OllamaAvailabilityModel(result.Reachable, ollamaBaseUrl, result.Models.ToList(), _clock.GetUtcNow());
+        bool changed;
         lock (_listGate)
         {
-            _ollamaModels = ollamaModels.ToList();
+            changed       = !_ollamaModels.Select(m => m.Id).SequenceEqual(availability.Models.Select(m => m.Id));
+            _ollamaModels = availability.Models;
             _cachedModels = BuildList();
+            _availability = availability;
         }
-        _uiDispatcher.Post(() => ModelsUpdated?.Invoke(this, EventArgs.Empty));
+        return (availability, changed);
     }
 
     /// <summary>An API model was saved or deleted (FR.34.9): re-merge synchronously, so the next turn already sees it, then tell the listeners.</summary>

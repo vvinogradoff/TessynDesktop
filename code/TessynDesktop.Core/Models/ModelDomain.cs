@@ -28,6 +28,9 @@ public sealed class ModelDomain : IEquatable<ModelDomain>
 		IsAvailable = isAvailable;
 	}
 
+	/// <summary>An <c>api:</c> id the registry does not know: it has no endpoint and no reach row (FR.16.7, TC.DOM.03). Never equal to a registered endpoint.</summary>
+	public static ModelDomain ApiUnregistered { get; } = new(ModelDomainKind.Api, null, null, true);
+
 	/// <summary>An API domain; <paramref name="host"/> is lower-cased here, without the port.</summary>
 	public static ModelDomain Api(string host, string keyName) =>
 		new(ModelDomainKind.Api, host.ToLowerInvariant(), keyName, true);
@@ -49,6 +52,7 @@ public sealed class ModelDomain : IEquatable<ModelDomain>
 		ModelDomainKind.Claude => Constants.Orchestration.LabelClaude,
 		ModelDomainKind.Gpt    => Constants.Orchestration.LabelGpt,
 		ModelDomainKind.Local  => Constants.Orchestration.LabelLocal,
+		_ when Host is null    => Constants.Orchestration.LabelApiAny,
 		_                      => string.Format(CultureInfo.InvariantCulture, Constants.Orchestration.LabelApiFormat, Host, KeyName),
 	};
 
@@ -58,6 +62,7 @@ public sealed class ModelDomain : IEquatable<ModelDomain>
 		ModelDomainKind.Claude => Constants.Orchestration.LogKeyClaude,
 		ModelDomainKind.Gpt    => Constants.Orchestration.LogKeyGpt,
 		ModelDomainKind.Local  => Constants.Orchestration.LogKeyLocal,
+		_ when Host is null    => Constants.Orchestration.LogKeyApiUnregistered,
 		_                      => string.Format(CultureInfo.InvariantCulture, Constants.Orchestration.LogKeyApiFormat, Host, KeyName),
 	};
 

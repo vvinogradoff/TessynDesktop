@@ -65,6 +65,6 @@ public sealed class OrchestrationReachTable : IOrchestrationReachTable
 		ModelDomainKind.Claude => ReachTarget.Claude,
 		ModelDomainKind.Gpt    => ReachTarget.Gpt,
 		ModelDomainKind.Local  => ReachTarget.Local,
-		_                      => caller.Kind == ModelDomainKind.Api && caller.Equals(target) ? ReachTarget.ApiSameEndpoint : ReachTarget.ApiOtherEndpoints,
+		_                      => caller.Kind == ModelDomainKind.Api && caller.Host is not null && caller.Equals(target) ? ReachTarget.ApiSameEndpoint : ReachTarget.ApiOtherEndpoints,
 	};
 }

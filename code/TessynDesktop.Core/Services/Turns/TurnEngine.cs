@@ -34,6 +34,7 @@ public sealed class TurnEngine : ITurnEngine
 	private readonly IProfileSwitchService? _profileSwitch;
 	private readonly ISessionCompactionService? _compaction;
 	private readonly ISessionAuthErrorTracker? _authErrors;
+	private readonly ITurnModelRegistry? _turnModels;
 
 	private readonly ConcurrentDictionary<string, TurnNodeContext> _nodes = new();
 	private readonly UserEntryIdLocator _userEntries;
@@ -51,8 +52,10 @@ public sealed class TurnEngine : ITurnEngine
 		IProfileSwitchService? profileSwitch = null,
 		ISessionCompactionService? compaction = null,
 		ISessionAuthErrorTracker? authErrors = null,
-		ISessionEntryReader? entries = null)
+		ISessionEntryReader? entries = null,
+		ITurnModelRegistry? turnModels = null)
 	{
+		_turnModels       = turnModels;
 		_userEntries      = new UserEntryIdLocator(entries);
 		_files            = files;
 		_registry         = registry;
@@ -116,6 +119,7 @@ public sealed class TurnEngine : ITurnEngine
 
 		SemaphoreSlim? turnLock = null;
 		var lockAcquired  = false;
+		IDisposable? trackedModel = null;
 		var sendCancelled = false;
 		string? sendErrorText = null;
 
@@ -163,6 +167,10 @@ public sealed class TurnEngine : ITurnEngine
 
 					lockAcquired = true;
 				}
+
+				// FR.16.10: the model this turn runs on, for the orchestration policy. Tracked once the turn really runs (a queued send does not
+				// govern the running one) and cleared in the finally below, however the turn ends.
+				trackedModel = _turnModels?.Track(nodeId, settings.ModelId);
 
 				// ISSUE.013: the turn runs on the profile of its settings. A session that was on another profile is switched (no
 				// cascade; transcript and session folder move, a live streaming process stops) and the ProfileId pin is recorded - the
@@ -235,6 +243,8 @@ public sealed class TurnEngine : ITurnEngine
 			}
 			finally
 			{
+				trackedModel?.Dispose();
+
 				// From here on the process's output belongs to no turn.
 				context.Active = null;
 
