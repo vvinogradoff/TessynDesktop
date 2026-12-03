@@ -58,8 +58,8 @@
                     Visibility="{Binding UpdateNotice.IsVisible, Converter={StaticResource BoolToVis}}" AutomationProperties.Name="Update notice">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding UpdateNotice.Text}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                    <TextBlock Margin="10,0,0,0" VerticalAlignment="Center">
-                        <Hyperlink Command="{Binding UpdateNotice.RestartNowCommand}" AutomationProperties.Name="Restart now"><Run Text="{Binding UpdateNotice.RestartNowText, Mode=OneWay}" /></Hyperlink>
+                    <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" Visibility="{Binding UpdateNotice.IsLinkVisible, Converter={StaticResource BoolToVis}}">
+                        <Hyperlink Command="{Binding UpdateNotice.LinkCommand}" AutomationProperties.Name="{Binding UpdateNotice.LinkText}"><Run Text="{Binding UpdateNotice.LinkText, Mode=OneWay}" /></Hyperlink>
                     </TextBlock>
                 </StackPanel>
             </Border>

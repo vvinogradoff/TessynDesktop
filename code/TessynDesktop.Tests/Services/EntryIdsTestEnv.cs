@@ -163,7 +163,7 @@ internal sealed class EntryIdsEnv : IDisposable
 		Epochs.Dispose();
 		try
 		{
-			System.IO.Directory.Delete(Root, recursive: true);
+			TessynDesktop.Tests.Support.TestTree.Delete(Root);
 		}
 		catch (IOException)
 		{

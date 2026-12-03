@@ -32,13 +32,18 @@ public sealed class ServiceRegistration
 		services.AddSingleton<IDaemonHostLauncher>(sp => CreateHostLauncher(sp, paths, options));
 		services.AddSingleton<DaemonRestarter>(sp => CreateRestarter(sp, paths, options));
 		services.AddSingleton<UpdateNoticeViewModel>();
-		if (options.IsRealEnvironment && !SourceBuilds.IsBuildOutput(AppContext.BaseDirectory))
-			services.AddSingleton<LiveUpdateService>(sp => CreateLiveUpdate(sp, paths, options));
+		// FR.35: the update source is chosen once, at start: the source tree when SourceCodesLocation holds a WPF build, otherwise GitHub releases; never both.
+		var updateSource = options.IsRealEnvironment && !SourceBuilds.IsBuildOutput(AppContext.BaseDirectory)
+			? UpdateSourceSelector.Select(new SourceBuilds(Path.Combine(paths.DataRoot, Constants.Switch.AppSettingsFileName)).ReadSourceLocation())
+			: (UpdateSource?)null;
+		if (updateSource != null)
+			services.AddSingleton<ILiveUpdate>(sp => CreateLiveUpdate(sp, paths, options, updateSource.Value));
+		var releaseVersion = updateSource == UpdateSource.GitHubReleases ? AppVersion.Read() : null;
 		services.AddSingleton<ConnectionViewModel>(sp => new ConnectionViewModel(
 			sp.GetRequiredService<IDaemonLocator>(), sp.GetRequiredService<ITessynClientFactory>(), sp.GetRequiredService<IUiDispatcher>(),
 			sp.GetRequiredService<ILogger<ConnectionViewModel>>(), sp.GetRequiredService<IDaemonHostLauncher>(),
 			RestarterFor(sp.GetRequiredService<IDaemonHostLauncher>(), () => sp.GetRequiredService<DaemonRestarter>()),
-			sp.GetRequiredService<IClientSettingsStore>()));
+			sp.GetRequiredService<IClientSettingsStore>(), releaseClientVersion: releaseVersion));
 
 		services.AddSingleton<TreeContext>();
 		services.AddSingleton<IShellModule, TreeShellModule>();
@@ -261,7 +266,7 @@ public sealed class ServiceRegistration
 		var restarter = new ScriptClientRestarter(new PowerShellScriptLauncher(), scriptDirectory, exe, options.Arguments, Environment.ProcessId,
 			() =>
 			{
-				sp.GetService<LiveUpdateService>()?.MarkRestarting(); // a restart script is waiting: the exit must not start a copy-only script beside it
+				sp.GetService<ILiveUpdate>()?.MarkRestarting(); // a restart script is waiting: the exit must not start a copy-only script beside it
 				System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() => System.Windows.Application.Current.Shutdown()));
 			});
 		return new DaemonRestarter(sourceLocation, new ProcessDaemonBuildProbe(), sp.GetRequiredService<IDialogService>(), new NamedEventHostExitSignal(),
@@ -272,14 +277,25 @@ public sealed class ServiceRegistration
 	}
 
 	/// <summary>The running client's update check, notice and copy-on-exit: only in the real environment and from the run folder.</summary>
-	private static LiveUpdateService CreateLiveUpdate(IServiceProvider sp, AppPaths paths, StartupOptions options)
+	private static ILiveUpdate CreateLiveUpdate(IServiceProvider sp, AppPaths paths, StartupOptions options, UpdateSource source)
 	{
 		var sourceLocation = new SourceBuilds(Path.Combine(paths.DataRoot, Constants.Switch.AppSettingsFileName)).ReadSourceLocation();
 		var loggers = sp.GetRequiredService<ILoggerFactory>();
-		var updater = new WpfSelfUpdater(AppContext.BaseDirectory, sourceLocation, new PowerShellScriptLauncher(), Path.GetTempPath(), loggers.CreateLogger<WpfSelfUpdater>(), new MutexHostPresence());
-		return new LiveUpdateService(updater, sp.GetRequiredService<UpdateNoticeViewModel>(), sp.GetRequiredService<IUiDispatcher>(), options.Arguments,
-			() => System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() => System.Windows.Application.Current.Shutdown())),
-			Constants.Switch.UpdateCheckInterval, Environment.ProcessId, loggers.CreateLogger<LiveUpdateService>());
+		Action shutdown = () => System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() => System.Windows.Application.Current.Shutdown()));
+		if (source == UpdateSource.SourceTree)
+		{
+			var updater = new WpfSelfUpdater(AppContext.BaseDirectory, sourceLocation, new PowerShellScriptLauncher(), Path.GetTempPath(), loggers.CreateLogger<WpfSelfUpdater>(), new MutexHostPresence());
+			return new LiveUpdateService(updater, sp.GetRequiredService<UpdateNoticeViewModel>(), sp.GetRequiredService<IUiDispatcher>(), options.Arguments,
+				shutdown, Constants.Switch.UpdateCheckInterval, Environment.ProcessId, loggers.CreateLogger<LiveUpdateService>());
+		}
+
+		// FR.35: no source tree, so releases. The source-tree updater is not even created here.
+		var releaseUpdater = new WpfSelfUpdater(AppContext.BaseDirectory, null, new PowerShellScriptLauncher(), Path.GetTempPath(), loggers.CreateLogger<WpfSelfUpdater>(), new MutexHostPresence());
+		var http = new HttpClient { Timeout = Constants.Release.DownloadTimeout };
+		var store = new PendingReleaseStore(paths.UpdatesDirectory, loggers.CreateLogger<PendingReleaseStore>());
+		return new ReleaseUpdateService(new GitHubReleaseChecker(http, loggers.CreateLogger<GitHubReleaseChecker>()), new ReleaseStager(http, store, loggers.CreateLogger<ReleaseStager>()), store,
+			releaseUpdater, sp.GetRequiredService<UpdateNoticeViewModel>(), sp.GetRequiredService<IUiDispatcher>(), options.Arguments, shutdown, Constants.Release.CheckInterval,
+			Environment.ProcessId, AppVersion.Read() ?? new Version(), loggers.CreateLogger<ReleaseUpdateService>());
 	}
 
 	/// <summary>The launcher of the Avalonia background host (A23 Q6): real only in the real environment and only when running from the run folder (rule A15).</summary>
@@ -293,7 +309,8 @@ public sealed class ServiceRegistration
 		return new DaemonHostLauncher(runFolder, sourceLocation, new ProcessHostStarter(), new MutexHostPresence(), TimeProvider.System,
 			Constants.Switch.HostStartCooldown, sp.GetRequiredService<ILoggerFactory>().CreateLogger<DaemonHostLauncher>(),
 			isEnabled: IsHostStartEnabled(sp.GetRequiredService<IClientSettingsStore>()),
-			isElevated: IsHostStartElevated(sp.GetRequiredService<IClientSettingsStore>()));
+			isElevated: IsHostStartElevated(sp.GetRequiredService<IClientSettingsStore>()),
+			releaseStore: new PendingReleaseStore(paths.UpdatesDirectory, sp.GetRequiredService<ILoggerFactory>().CreateLogger<PendingReleaseStore>()));
 	}
 
 	/// <summary>The setting "Start the background daemon when none is running", read at every call so a change in Settings counts at once (off by default).</summary>

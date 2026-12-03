@@ -44,15 +44,19 @@ public interface IUpdateScriptLauncher
 /// <remarks>Created by Claude</remarks>
 public sealed class PowerShellScriptLauncher : IUpdateScriptLauncher
 {
-	public void Start(string scriptPath)
+	public void Start(string scriptPath) => Process.Start(CreateStartInfo(scriptPath))?.Dispose();
+
+	/// <summary>
+	/// No shell start and no console window: under Windows Terminal as the default terminal a shell start shows a console window whatever <c>-WindowStyle</c> says.
+	/// The scripts need no output or input; their result goes to the result file.
+	/// </summary>
+	public static ProcessStartInfo CreateStartInfo(string scriptPath) => new()
 	{
-		Process.Start(new ProcessStartInfo
-		{
-			FileName = "powershell.exe",
-			Arguments = $"-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
-			UseShellExecute = true,
-		})?.Dispose();
-	}
+		FileName = "powershell.exe",
+		Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{scriptPath}\"",
+		UseShellExecute = false,
+		CreateNoWindow = true,
+	};
 }
 
 /// <summary>
@@ -214,13 +218,62 @@ public sealed class WpfSelfUpdater
 		}
 	}
 
+	/// <summary>True when a daemon host runs (FR.35: its folder is then left out of the copy of a release, its files are locked).</summary>
+	public bool IsHostRunning() => _hostPresence.IsHostRunning();
+
+	/// <summary>
+	/// FR.35 "Restart now": starts the script that waits for this process, copies the staged release over the run folder (<c>host\</c> only when <paramref name="includeHost"/>;
+	/// nothing is deleted) and starts the client again with <c>--no-self-update</c>. The timestamp test of the source-tree update does not apply: a release is newer by its version.
+	/// </summary>
+	public SelfUpdateOutcome ScheduleReleaseRestart(string stagingDir, bool includeHost, int processId, IReadOnlyList<string> restartArguments)
+	{
+		try
+		{
+			var arguments = new List<string> { Constants.Switch.NoSelfUpdateArgument };
+			arguments.AddRange(restartArguments.Where(a => !string.Equals(a, Constants.Switch.NoSelfUpdateArgument, StringComparison.OrdinalIgnoreCase)));
+			var scriptPath = Path.Combine(_scriptDirectory, string.Format(Constants.Switch.UpdateScriptFileFormat, processId));
+			File.WriteAllText(scriptPath, BuildScript(stagingDir, _runFolder, Path.Combine(_runFolder, Constants.Switch.WpfExeName), arguments, processId, ResultPath, excludeDirectories: ReleaseExclusions(stagingDir, includeHost)), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+			_launcher.Start(scriptPath);
+			_logger.LogInformation("Release install: copying {Staging} after exit, then restarting (host included: {HostIncluded})", stagingDir, includeHost);
+			return SelfUpdateOutcome.RestartScheduled;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+		{
+			_logger.LogError(ex, "The release install script could not be started");
+			return SelfUpdateOutcome.ScriptFailed;
+		}
+	}
+
+	/// <summary>FR.35 install on exit: the same copy as <see cref="ScheduleReleaseRestart"/>, but nothing is started afterwards (the user is closing).</summary>
+	public SelfUpdateOutcome ScheduleReleaseCopyOnExit(string stagingDir, bool includeHost, int processId)
+	{
+		try
+		{
+			var scriptPath = Path.Combine(_scriptDirectory, string.Format(Constants.Switch.ExitUpdateScriptFileFormat, processId));
+			File.WriteAllText(scriptPath, BuildExitScript([(stagingDir, _runFolder)], processId, ResultPath, excludeDirectories: ReleaseExclusions(stagingDir, includeHost)), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+			_launcher.Start(scriptPath);
+			_logger.LogInformation("Release install: copying {Staging} after exit (host included: {HostIncluded})", stagingDir, includeHost);
+			return SelfUpdateOutcome.CopyScheduledOnExit;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+		{
+			_logger.LogError(ex, "The release install script on exit could not be started");
+			return SelfUpdateOutcome.ScriptFailed;
+		}
+	}
+
+	/// <summary>The staged <c>host</c> folder is left out of the copy while a host runs.</summary>
+	private static IReadOnlyList<string>? ReleaseExclusions(string stagingDir, bool includeHost) =>
+		includeHost ? null : [Path.Combine(stagingDir, Constants.Switch.HostFolderName)];
+
 	/// <summary>
 	/// The exit script: wait for the process, then copy each (source, destination) pair with retries (robocopy, nothing deleted) and record the worst result; nothing is started.
 	/// Paths are literal PowerShell strings, so a run folder named <c>[Publish-WPF]</c> is no wildcard problem.
 	/// </summary>
-	public static string BuildExitScript(IReadOnlyList<(string Source, string Destination)> copies, int processId, string resultPath, IReadOnlyList<int>? retryDelays = null)
+	public static string BuildExitScript(IReadOnlyList<(string Source, string Destination)> copies, int processId, string resultPath, IReadOnlyList<int>? retryDelays = null, IReadOnlyList<string>? excludeDirectories = null)
 	{
 		var delays = string.Join(", ", retryDelays ?? Constants.Switch.ScriptRetryDelaysSeconds);
+		var exclude = ExcludeArguments(excludeDirectories);
 		var calls = string.Join("\n", copies.Select(c => $"$code = Copy-Build {Quote(c.Source)} {Quote(c.Destination)}\nif ($code -gt $worst) {{ $worst = $code }}"));
 		return
 $@"$result = {Quote(resultPath)}
@@ -228,7 +281,7 @@ $delays = @({delays})
 function Copy-Build($source, $dest) {{
     $code = 16
     foreach ($delay in $delays) {{
-        robocopy $source $dest /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+        robocopy $source $dest /E {exclude}/R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
         $code = $LASTEXITCODE
         if ($code -lt 8) {{ break }}
         Start-Sleep -Seconds $delay
@@ -295,9 +348,10 @@ try {{
 	/// The script text: wait for the process, copy with retries (robocopy, nothing deleted), write the result, start the client again. The client is started with
 	/// <c>Process.Start</c>: <c>Start-Process</c> takes its path as a wildcard pattern, and <c>[Publish-WPF]</c> is an invalid one.
 	/// </summary>
-	public static string BuildScript(string sourceDir, string destinationDir, string exePath, IReadOnlyList<string> arguments, int processId, string resultPath, IReadOnlyList<int>? retryDelays = null)
+	public static string BuildScript(string sourceDir, string destinationDir, string exePath, IReadOnlyList<string> arguments, int processId, string resultPath, IReadOnlyList<int>? retryDelays = null, IReadOnlyList<string>? excludeDirectories = null)
 	{
 		var delays = string.Join(", ", retryDelays ?? Constants.Switch.ScriptRetryDelaysSeconds);
+		var exclude = ExcludeArguments(excludeDirectories);
 		return
 $@"$source = {Quote(sourceDir)}
 $dest = {Quote(destinationDir)}
@@ -306,7 +360,7 @@ $delays = @({delays})
 try {{ Wait-Process -Id {processId} -Timeout {Constants.Switch.ScriptWaitForExitSeconds} -ErrorAction SilentlyContinue }} catch {{ }}
 $code = 16
 foreach ($delay in $delays) {{
-    robocopy $source $dest /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+    robocopy $source $dest /E {exclude}/R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
     $code = $LASTEXITCODE
     if ($code -lt 8) {{ break }}
     Start-Sleep -Seconds $delay
@@ -330,6 +384,10 @@ $psi.WorkingDirectory = {workingDirectoryExpression}
 $psi.UseShellExecute = $false
 [System.Diagnostics.Process]::Start($psi) | Out-Null
 ";
+
+	/// <summary>The robocopy switch that leaves folders out of a copy (<c>/XD 'a' 'b' </c>, with its trailing space); empty without any, so the script text of the source-tree update is unchanged.</summary>
+	private static string ExcludeArguments(IReadOnlyList<string>? directories) =>
+		directories is { Count: > 0 } ? "/XD " + string.Join(' ', directories.Select(Quote)) + " " : string.Empty;
 
 	private static string Quote(string value) => "'" + value.Replace("'", "''") + "'";
 

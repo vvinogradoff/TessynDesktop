@@ -27,7 +27,7 @@ Tessyn starts its background daemon (`host\TessynDesktop.exe --background`) by i
 ## Prerequisites
 
 - Windows 10 or 11, x64.
-- The [WebView2 Evergreen runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (already present on current Windows 11 and updated Windows 10).
+- The [WebView2 Evergreen runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (already present on current Windows 11 and updated Windows 10). If it is missing, Tessyn shows a message with the download link instead of starting.
 - At least one engine, signed in. Either is enough:
   - the [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code), or
   - Codex, signed in with a ChatGPT plan.

@@ -44,8 +44,25 @@ public interface IDaemonHostLauncher
 	/// </summary>
 	Task<HostLaunchOutcome> StartNowAsync(HostStartMode mode, CancellationToken cancellationToken);
 
+	/// <summary>
+	/// Holds the start guard (FR.32.17): while the returned scope is alive, <see cref="EnsureStartedAsync"/> starts nothing (it answers <see cref="HostLaunchOutcome.AlreadyStarting"/>),
+	/// so the connect loop cannot start a host between the old host's exit and the restart's own <see cref="StartNowAsync"/>, which is not held back. Dispose the scope to release it.
+	/// </summary>
+	IDisposable HoldStart() => NoHold.Instance;
+
 	/// <summary>An elevated start was declined or failed, and the host was started normally instead (FR.32.13). Raised on the thread that started the host.</summary>
 	event Action<ElevationRefusal>? ElevationRefused;
+}
+
+/// <summary>A start-guard scope that holds nothing.</summary>
+/// <remarks>Created by Claude</remarks>
+internal sealed class NoHold : IDisposable
+{
+	public static readonly NoHold Instance = new();
+
+	public void Dispose()
+	{
+	}
 }
 
 /// <summary>Never starts anything (a custom environment, and the default of code that does not need a host).</summary>
@@ -203,15 +220,19 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 	private readonly Func<string, string, BuildCopyResult> _copier;
 	private readonly Func<bool> _isEnabled;
 	private readonly Func<bool> _isElevated;
+	private readonly PendingReleaseStore? _releaseStore;
 	private IHostProcess? _started;
 	private bool _starting;
+	private int _holds;
 	private bool _elevationRefused;
 	private DateTimeOffset _lastAttempt = DateTimeOffset.MinValue;
 
 	/// <param name="isEnabled">The setting "Start the background daemon when none is running", read at every call (a change takes effect at once); null = always on.</param>
 	/// <param name="isElevated">The setting "Start daemon elevated" (FR.32.10), read at every start; null = always off.</param>
-	public DaemonHostLauncher(string runFolder, string? sourceLocation, IHostProcessStarter starter, IHostPresence presence, TimeProvider time, TimeSpan cooldown, ILogger logger, Func<string, string, BuildCopyResult>? copier = null, Func<bool>? isEnabled = null, Func<bool>? isElevated = null)
+	/// <param name="releaseStore">The pending-release marker (FR.35); null = no release install, so nothing to refresh the host from.</param>
+	public DaemonHostLauncher(string runFolder, string? sourceLocation, IHostProcessStarter starter, IHostPresence presence, TimeProvider time, TimeSpan cooldown, ILogger logger, Func<string, string, BuildCopyResult>? copier = null, Func<bool>? isEnabled = null, Func<bool>? isElevated = null, PendingReleaseStore? releaseStore = null)
 	{
+		_releaseStore = releaseStore;
 		_isElevated = isElevated ?? (() => false);
 		_isEnabled = isEnabled ?? (() => true);
 		_copier = copier ?? BuildCopier.Copy;
@@ -247,7 +268,7 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 
 		lock (_gate)
 		{
-			if (_starting || _started is { HasExited: false })
+			if (_holds > 0 || _starting || _started is { HasExited: false })
 				return HostLaunchOutcome.AlreadyStarting;
 
 			var now = _time.GetUtcNow();
@@ -268,6 +289,30 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 		}
 
 		return await CopyAndStartAsync(null, cancellationToken);
+	}
+
+	public IDisposable HoldStart()
+	{
+		lock (_gate)
+			_holds++;
+		return new HoldScope(this);
+	}
+
+	private void ReleaseHold()
+	{
+		lock (_gate)
+			_holds--;
+	}
+
+	private sealed class HoldScope(DaemonHostLauncher owner) : IDisposable
+	{
+		private int _released;
+
+		public void Dispose()
+		{
+			if (Interlocked.Exchange(ref _released, 1) == 0)
+				owner.ReleaseHold();
+		}
 	}
 
 	public async Task<HostLaunchOutcome> StartNowAsync(HostStartMode mode, CancellationToken cancellationToken)
@@ -389,11 +434,17 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 		return null;
 	}
 
-	/// <summary>Copies the newest Avalonia build into the host folder (nothing is running there: the guard was free).</summary>
+	/// <summary>
+	/// Copies the newest Avalonia build into the host folder (nothing is running there: the guard was free). Without a source tree (FR.35) a staged release whose client is
+	/// installed but whose host folder was left out (the host ran, its files were locked) is copied instead; the marker and the staging folder go once that copy is complete.
+	/// </summary>
 	private void UpdateHostFolder()
 	{
 		if (string.IsNullOrWhiteSpace(_sourceLocation))
+		{
+			UpdateHostFolderFromRelease();
 			return;
+		}
 
 		try
 		{
@@ -403,10 +454,43 @@ public sealed class DaemonHostLauncher : IDaemonHostLauncher
 
 			var result = _copier(buildDir, HostFolder);
 			_logger.LogInformation("Host folder updated from {Build}: {Copied} copied, {Skipped} skipped, {UpToDate} current", buildDir, result.Copied, result.Skipped, result.UpToDate);
+			if (result.Skipped > 0)
+				_logger.LogWarning("{Skipped} file(s) of the host folder {Folder} were locked and not updated; the host starts with a mix of builds. Something else holds a file there", result.Skipped, HostFolder);
 		}
 		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
 			_logger.LogWarning(ex, "Could not update the host folder {Folder}", HostFolder);
+		}
+	}
+
+	private void UpdateHostFolderFromRelease()
+	{
+		if (_releaseStore == null)
+			return;
+
+		try
+		{
+			var marker = _releaseStore.Read();
+			if (marker is not { State: PendingReleaseState.HostPending })
+				return;
+
+			var stagedHost = Path.Combine(marker.Staging, Constants.Switch.HostFolderName);
+			if (!Directory.Exists(stagedHost))
+			{
+				_releaseStore.Clear(marker, deleteVersionFolder: true);
+				return;
+			}
+
+			var result = _copier(stagedHost, HostFolder);
+			_logger.LogInformation("Host folder updated from release {Version}: {Copied} copied, {Skipped} skipped, {UpToDate} current", marker.Version, result.Copied, result.Skipped, result.UpToDate);
+			if (result.Skipped > 0)
+				_logger.LogWarning("{Skipped} file(s) of the host folder {Folder} were locked and not updated from the staged release", result.Skipped, HostFolder);
+			if (result.IsComplete)
+				_releaseStore.Clear(marker, deleteVersionFolder: true);
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			_logger.LogWarning(ex, "Could not update the host folder {Folder} from the staged release", HostFolder);
 		}
 	}
 }

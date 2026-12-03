@@ -427,5 +427,9 @@ FodyWeavers.xsd
 code/Tessyn.Web/ClientApp/dist-mock/
 code/Tessyn.Web/ClientApp/*.tsbuildinfo
 
+# Local release output (tools/release/Publish-Release.ps1)
+/.release-out/
+!/tools/release/
+/.test-results/
 # Local credentials (API keys); never commit
 /docs/credentials.md

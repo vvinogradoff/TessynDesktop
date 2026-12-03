@@ -38,6 +38,11 @@ Related requirements: FR.32.1–FR.32.15. Use cases: [UC.HS.01](/docs/usecases/U
 | TC.HS.30 | Real elevation (the administrator prompt cannot be scripted): from a normal WPF, Restart daemon elevated shows the prompt; after approval a session's `whoami /groups` shows `High Mandatory Level`; files dropped from Explorer are accepted; the stale banner appears for an elevated host; the tray icon and *Exit Tessyn daemon* work; Restart daemon normal returns `Medium Mandatory Level`; declining the prompt gives the notice and a normal daemon | MANUAL | UC.HS.08 | FR.32.10–FR.32.14 |
 | TC.HS.31 | An elevated WPF shows the banner "This window runs as administrator. …" for the whole run and a normal one never does (an elevation seam); the start is logged with the elevation | AUTOMATED | UC.HS.08 | FR.32.15 |
 | TC.HS.32 | Real: WPF started from a shortcut with *Run as administrator* shows the banner; started normally, it does not | MANUAL | UC.HS.08 | FR.32.15 |
+| TC.HS.33 | The restart holds the start guard from the exit request to the new host's start: a connect-loop `EnsureStartedAsync` during the restart starts nothing (AlreadyStarting), also with the stale banner's restart, both switch buttons, and after a failed or cancelled restart the guard is released | AUTOMATED | UC.HS.04 | FR.32.17 |
+| TC.HS.34 | The launcher copies the host folder only after the old process has ended, then starts the host (copy, then start; nothing is copied while the exit has not been confirmed) | AUTOMATED | UC.HS.04 | FR.32.17 |
+| TC.HS.35 | The host project and Core carry no legacy self-update: no `SelfUpdateService`/`ISelfUpdateService` type, none registered, and the host's exit path starts no process or script | AUTOMATED | UC.HS.04 | FR.32.17 |
+| TC.HS.36 | The WPF update scripts start without a window: `powershell.exe` with `UseShellExecute=false`, `CreateNoWindow=true` and `-WindowStyle Hidden`; a real hidden run still writes the result file | AUTOMATED | UC.HS.04 | FR.32.17 |
+| TC.HS.37 | A copy that skips locked files logs a warning with the count and still starts the host | AUTOMATED | UC.HS.04 | FR.32.17 |
 
 ## FR → TC coverage
 | FR | Test cases |
@@ -57,3 +62,4 @@ Related requirements: FR.32.1–FR.32.15. Use cases: [UC.HS.01](/docs/usecases/U
 | FR.32.13 | TC.HS.25, 30 |
 | FR.32.14 | TC.HS.29, 30 |
 | FR.32.15 | TC.HS.31, 32 |
+| FR.32.17 | TC.HS.33–37 |
