@@ -16,8 +16,7 @@ namespace TessynDesktop.Services;
 /// </remarks>
 public sealed class OrchestrationPolicy : IOrchestrationPolicy
 {
-	private static readonly ILogger _log = Log.ForContext<OrchestrationPolicy>();
-
+	private readonly ILogger _log;
 	private readonly ISessionModelCatalog _catalog;
 	private readonly IModelTierResolver _tiers;
 	private readonly IOrchestrationReachTable _reach;
@@ -28,8 +27,10 @@ public sealed class OrchestrationPolicy : IOrchestrationPolicy
 	private readonly TimeProvider _clock;
 
 	public OrchestrationPolicy(ISessionModelCatalog catalog, IModelTierResolver tiers, IOrchestrationReachTable reach, ITurnModelRegistry turnModels,
-		ISessionModelSettings modelSettings, IClaudeModelService models, IApiModelRegistry? apiModels = null, TimeProvider? clock = null)
+		ISessionModelSettings modelSettings, IClaudeModelService models, IApiModelRegistry? apiModels = null, TimeProvider? clock = null,
+		ILogger? log = null)
 	{
+		_log           = log ?? Log.ForContext<OrchestrationPolicy>();
 		_catalog       = catalog;
 		_tiers         = tiers;
 		_reach         = reach;

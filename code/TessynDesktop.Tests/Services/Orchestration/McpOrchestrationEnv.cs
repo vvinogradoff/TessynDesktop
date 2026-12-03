@@ -34,7 +34,8 @@ internal sealed class McpOrchestrationEnv : IDisposable
 			sessionModels: F.Catalog,
 			tiers: F.Tiers,
 			apiModels: F.Registry,
-			orchestrationPolicy: F.Policy);
+			orchestrationPolicy: McpPolicyHelper.Create(F.Settings, F.Models, F.Catalog, F.Tiers, F.Registry, F.Clock, F.Turns,
+				new Serilog.LoggerConfiguration().MinimumLevel.Debug().WriteTo.Sink(Sink).CreateLogger()));
 		Dir = Registry.AddDirectory(Path.Combine(Path.GetTempPath(), "alpha-" + Guid.NewGuid().ToString("N")));
 		Cl  = Caller("Cl", OrchestrationFixture.Opus);
 		ClS = Caller("ClS", OrchestrationFixture.Sonnet);
@@ -42,6 +43,9 @@ internal sealed class McpOrchestrationEnv : IDisposable
 		Ap  = Caller("Ap", "api:kimi-k3");
 		Lo  = Caller("Lo", OrchestrationFixture.Qwen);
 	}
+
+	/// <summary>The lines the policy logged (TC.DOM.28).</summary>
+	public TessynDesktop.Tests.Services.ElevatedRuns.CollectingSink Sink { get; } = new();
 
 	public OrchestrationFixture F { get; }
 	public FakeSessionFileService Files { get; } = new();

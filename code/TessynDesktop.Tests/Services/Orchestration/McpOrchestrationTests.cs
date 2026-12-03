@@ -310,15 +310,17 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 		await ErrorOf(() => _e.Spawn(_e.Cl, "A", "gpt-x-sol"));
 		await ErrorOf(() => _e.Spawn(_e.Ap, "B", "api:other-key"));
 
-		var lines = OrchestrationLogCapture.LinesWith(_e.Cl.NodeId);
+		var all   = _e.Sink.Lines(Serilog.Events.LogEventLevel.Information);
+		var lines = all.Where(l => l.Contains(_e.Cl.NodeId)).ToList();
 		var line  = Assert.Single(lines);
+		Assert.Equal(2, all.Count);   // one line per refusal, nothing else at Information
 		Assert.Contains("claude-opus-5-5", line);
 		Assert.Contains("claude", line);
 		Assert.Contains("gpt-x-sol", line);
 		Assert.Contains("gpt", line);
 		Assert.Contains("Domain", line);
 
-		var api = Assert.Single(OrchestrationLogCapture.LinesWith(_e.Ap.NodeId));
+		var api = Assert.Single(all.Where(l => l.Contains(_e.Ap.NodeId)));
 		Assert.Contains("api:openrouter.ai#openrouter", api);   // the caller's log key carries the host and key name
 		Assert.Contains("api:other-key", api);
 		Assert.Contains("api:openrouter.ai#deepseek", api);
