@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using TessynDesktop.Models;
+using TessynDesktop.Services;
 using Xunit;
 using static TessynDesktop.Tests.Services.Orchestration.OrchestrationFixture;
 
@@ -110,6 +111,93 @@ public sealed class OrchestrationPolicyTests : IAsyncLifetime
 
 		using var turn = _f.Turns.Track("n3", null);
 		Assert.Null(_f.Policy.ResolveCallerModel(node));
+	}
+
+	[Fact]
+	public async Task TC_DOM_18_In_the_Codex_default_state_a_default_caller_is_gpt_with_the_gpt_tier()
+	{
+		_f.Fallback.State = new EngineFallbackModel(EngineFallbackMode.CodexDefault, "gpt-x-astra");
+		var node = Node("n4", "default");
+
+		Assert.Equal("gpt-x-astra", _f.Policy.ResolveCallerModel(node));
+		Assert.Equal(ModelDomainKind.Gpt, _f.Policy.CallerDomain(node).Kind);
+		Assert.Equal(_f.Tiers.GetTier("gpt-x-astra"), _f.Tiers.GetTier(_f.Policy.ResolveCallerModel(node)));
+		Assert.NotEqual(Constants.Agent.DefaultModelTier, _f.Tiers.GetTier("gpt-x-astra"));
+
+		var list = await _f.Policy.BuildModelListAsync(node, all: false, CancellationToken.None);
+		Assert.StartsWith("You: gpt-x-astra (GPT-X-ASTRA), ", list);
+
+		// Back in the normal state the same node is Claude with the default tier.
+		_f.Fallback.State = EngineFallbackModel.Normal;
+		Assert.Null(_f.Policy.ResolveCallerModel(node));
+		Assert.Equal(ModelDomainKind.Claude, _f.Policy.CallerDomain(node).Kind);
+		Assert.Equal(Constants.Agent.DefaultModelTier, _f.Tiers.GetTier(_f.Policy.ResolveCallerModel(node)));
+	}
+
+	[Fact]
+	public void TC_DOM_18_The_turn_hooks_record_the_turn_resolved_model_in_each_state()
+	{
+		var node    = Node("n5", "default");
+		var settings = new SessionModelSettings(_f.Settings, _f.Models, _f.Catalog, _f.Fallback);
+
+		// Normal: the hooks record null (no flag), the policy sees Claude with the default tier.
+		using (_f.Turns.Track("n5", settings.ResolveTurn(node, null).ModelId))
+		{
+			Assert.Null(_f.Policy.ResolveCallerModel(node));
+			Assert.Equal(ModelDomainKind.Claude, _f.Policy.CallerDomain(node).Kind);
+		}
+
+		// Codex default: the hooks record the substituted GPT model, so the running turn is gpt.
+		_f.Fallback.State = new EngineFallbackModel(EngineFallbackMode.CodexDefault, "gpt-x-astra");
+		using (_f.Turns.Track("n5", settings.ResolveTurn(node, null).ModelId))
+		{
+			Assert.Equal("gpt-x-astra", _f.Policy.ResolveCallerModel(node));
+			Assert.Equal(ModelDomainKind.Gpt, _f.Policy.CallerDomain(node).Kind);
+		}
+	}
+
+	[Fact]
+	public async Task TC_DOM_24_Without_Claude_Code_a_named_local_model_is_refused_before_Ollama_is_read()
+	{
+		_f.Cli.Available = false;
+		_f.Clock.Advance(TimeSpan.FromSeconds(31));
+		var reads = _f.Ollama.Calls;
+
+		var check = await _f.Worker(_f.Cl, Qwen);
+		Assert.Equal(ReachRefusal.LocalUnavailable, check.Refusal);
+		Assert.Equal("Local model 'qwen3-coder:30b' is not available: local models run through Claude Code, which is not installed.", check.Message);
+		Assert.Equal(reads, _f.Ollama.Calls);
+
+		// A Claude model is not affected.
+		Assert.True((await _f.Worker(_f.Cl, Sonnet)).Allowed);
+
+		_f.Cli.Available = true;
+		Assert.True((await _f.Worker(_f.Cl, Qwen)).Allowed);
+	}
+
+	[Fact]
+	public async Task TC_DOM_24_Without_Claude_Code_the_roster_and_list_models_show_no_local_models_and_Ollama_is_not_read()
+	{
+		_f.Cli.Available = false;
+		_f.Clock.Advance(TimeSpan.FromSeconds(31));
+		var reads = _f.Ollama.Calls;
+
+		var excerpt = await _f.Policy.RosterExcerptAsync(_f.Cl, CancellationToken.None);
+		Assert.DoesNotContain("qwen3", excerpt);
+		Assert.DoesNotContain("gemma3", excerpt);
+		Assert.Contains("claude-opus-5-5", excerpt);
+
+		var list = await _f.Policy.BuildModelListAsync(_f.Cl, all: false, CancellationToken.None);
+		var lines = list.Split('\n');
+		Assert.DoesNotContain("qwen3", list);
+		Assert.DoesNotContain("Ollama:", list);
+		Assert.Contains("Local models: not available, because Claude Code is not installed.", lines);
+		Assert.Equal(reads, _f.Ollama.Calls);
+
+		_f.Cli.Available = true;
+		var normal = await _f.Policy.BuildModelListAsync(_f.Cl, all: false, CancellationToken.None);
+		Assert.Contains("qwen3-coder:30b", normal);
+		Assert.DoesNotContain("Local models: not available", normal);
 	}
 
 	[Fact]
@@ -298,5 +386,20 @@ public sealed class OrchestrationPolicyTests : IAsyncLifetime
 		Assert.Equal(2, raised);
 		Assert.False(_f.Catalog.DomainOf(Qwen).IsAvailable);
 		Assert.Empty(_f.Models.GetCachedModels().Where(m => m.Provider == ModelProvider.Ollama));
+	}
+
+	[Fact]
+	public async Task TC_DOM_22_A_successful_read_that_returns_the_same_list_does_not_raise_the_update()
+	{
+		var raised = 0;
+		_f.Models.ModelsUpdated += (_, _) => raised++;
+		_f.Ui.RunPending();
+		raised = 0;
+
+		_f.Clock.Advance(TimeSpan.FromSeconds(31));
+		await _f.Worker(_f.Cl, Qwen);
+		_f.Ui.RunPending();
+		Assert.Equal(2, _f.Ollama.Calls);   // it did read
+		Assert.Equal(0, raised);            // the list is the same
 	}
 }

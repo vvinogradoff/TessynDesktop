@@ -1419,7 +1419,8 @@ Architect decisions A1 (Q1–Q12) of 2026-12-03 are in the docs: FR.16.7–FR.16
 - [DONE] Guidance texts: tool descriptions (`Constants.Agent.ProviderGuidance`) and both `cmx-orchestration` skills (FR.16.15).
 - [DONE] WPF Settings grid, Settings > General > Orchestration (FR.16.16).
 - [DONE] TDCP settings wire: `orchestrationReach`, `orchestrationReachAreDefaults`, `resetOrchestrationReach` (FR.16.16).
-- [DONE] Unit, integration and E2E tests (FR.16.17, TC.DOM.01; TC.DOM.24 pending until FR.33.21 is built, TC.DOM.10 has no code path to test).
+- [DONE] Unit, integration and E2E tests (FR.16.17, TC.DOM.01; TC.DOM.24 covered after the FR.33.21 follow-up, TC.DOM.10 has no code path to test).
   - Unit, integration and Web E2E suites pass on `feat/orch-domains` (baseline failures only).
   - WPF E2E: full run 8d077dd4 211/217 (TC.DOM.42 passed); the 6 failures (load and timing) all passed on rerun 1470299b, and on the unchanged baseline too.
+- [DONE] FR.33.21 follow-up: default resolved like a turn, local models need Claude Code (TC.DOM.18, TC.DOM.24); A6 doc wordings (FR.16.10, FR.16.12, FR.16.14, FR.16.16)
 - [ ] Manual checks of FR.16.17.

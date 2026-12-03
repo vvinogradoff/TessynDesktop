@@ -118,7 +118,7 @@ Matching is case-insensitive substring search on the model ID string. If multipl
 **FR.16.10 — The caller's model.** (Amends FR.16.4.)
 - **The caller's domain and tier come from the model of its running turn.** Both turn paths record the resolved model of a turn when it starts and clear it when it ends, in memory only: the interactive path, and the headless path including the streaming redirect, FR.19.13. A schedule's model pick (FR.14.13) is therefore honoured: an API-model turn on a session stored as Opus is governed as an API caller.
 - **Without a running turn,** they come from the session's resolved model (FR.12.35).
-- **`default`** belongs to the domain of its engine's default (`claude` today; `gpt` in the FR.33.21 Codex default state). Its tier stays `DefaultModelTier` (FR.16.4).
+- **`default`** is resolved as its turn would be. In the FR.33.21 Codex default state that is the default GPT model (domain gpt, its tier from the GPT table, FR.33.14). Otherwise `default` is domain claude with tier `DefaultModelTier` (FR.16.4).
 
 **FR.16.11 — Every worker needs a model.** (Amends FR.15.1 and FR.15.8; A1.Q8, S2.)
 - `model` is **required** for `spawn_session`, `orchestrate_parallel` and `orchestrate_pipeline`.
@@ -131,11 +131,14 @@ Matching is case-insensitive substring search on the model ID string. If multipl
 
 **FR.16.12 — Local models must be available.** (Amends FR.12.13; A1.Q10.)
 - **On-demand re-read.** When a tool of FR.16.9 names a local model, or an id with an Ollama tag, or when `list_models` runs, the daemon re-reads the Ollama list if the last discovery is older than **30 s** (`Constants.Ollama.AvailabilityMaxAgeSeconds`).
-  - A successful read replaces the list, and the pickers update (`catalog.changed`).
+  - A successful read replaces the list; when the list of local models changed, the pickers update (`catalog.changed`).
   - A failed read empties the list, as discovery does today.
   - There is no timer: idle CPU and network stay as they are (ISSUE.016).
 - **Refusal.** A local model that is still not in the list is refused: `Local model '<id>' is not available: Ollama does not answer at <url>, or the model is not pulled. Local models now: <ids, or none>.`
-- **The claude CLI is needed too.** Local models run on the claude CLI (FR.12.14). Once the Claude CLI check of FR.33.21 is built, a missing Claude CLI also makes local models unavailable. Note: FR.33.21 is specified but not built.
+- **The claude CLI is needed too.** Local models run on the claude CLI (FR.12.14). When the Claude CLI is not installed (the probe of FR.33.21, `IClaudeCliAvailability`, cached for 15 s), no local model can run:
+  - a named local model is refused, before any Ollama read: `Local model '<id>' is not available: local models run through Claude Code, which is not installed.` (`Constants.Orchestration.LocalNeedsClaudeFormat`);
+  - the roster excerpt and `list_models` list no local models;
+  - line 3 of `list_models` is `Local models: not available, because Claude Code is not installed.` (`Constants.Orchestration.ListLocalNeedsClaude`). Ollama is not read.
 
 **FR.16.13 — Refusals and their order.** (S6.)
 - **Order of the checks:**
@@ -152,7 +155,7 @@ Matching is case-insensitive substring search on the model ID string. If multipl
 - **Arguments.** None are required. `all` is an optional boolean, default false.
 - **Description:** `List the models you may give your workers, with their tier and role. Your own provider's models and local models come first; all=true adds the models of other providers you may start - use those only when the user named one.`
 - **The result is markdown:**
-  1. `You: <model id> (<display name>), <domain label>, tier <n> (<role>).`
+  1. `You: <model id> (<display name>), <domain label>, tier <n> (<role>).` A caller with no model of its own (it runs on `default` in the normal state): `You: default, <domain label>, tier <n> (<role>).`
   2. A table `| Model | Name | Provider | Tier and role | Notes |` listing:
      - the caller's own-domain models up to its tier, highest tier first;
      - then the local models.
@@ -161,7 +164,7 @@ Matching is case-insensitive substring search on the model ID string. If multipl
      - for API and GPT models: the context window, `vision` and `reasoning` when the definition or catalog says so;
      - for local models: `free`, and `tools` or `no tools: put everything in the prompt`;
      - for API models: `bills your <host> key '<key name>'`.
-  3. `Ollama: running, <n> models (checked <s> s ago).` or `Ollama: not answering at <url>.`
+  3. `Ollama: running, <n> models (checked <s> s ago).` or `Ollama: not answering at <url>.` or, when Claude Code is not installed (FR.16.12), `Local models: not available, because Claude Code is not installed.`
   4. One line naming the other domains the reach table allows for the caller, without their models: `You may also start <labels> models when the user names the exact model for the task (list_models all=true lists them).` When there are none: `Other providers: none allowed for you.`
   5. With `all=true`, a second table with those other domains' models up to the caller's tier. A domain the table refuses is never listed.
 - **Example** (API session, illustrative ids):
@@ -210,7 +213,7 @@ Every worker needs a model: call `list_models` and pick from it.
 - **Where.** Settings > General, section **Orchestration**, after **GPT model tiers**.
 - **The grid.** One row per domain of the calling session (Claude, GPT, API, Local); one column per target (Claude, GPT, API same endpoint, API other endpoints, Local); a check box in each cell.
   - The "always" cells are checked and disabled.
-  - The "n/a" cells are empty and disabled.
+  - The "n/a" cells are hidden and disabled.
 - **Reset to defaults** restores the table of FR.16.8.
 - **Save.** It is an `ISettingsEditor` of the window's Save: it counts in `HasChanges`, and the unsaved-changes guard (FR.4.7) names it, `Unsaved changes in Orchestration.`
 - **UI Automation names:**

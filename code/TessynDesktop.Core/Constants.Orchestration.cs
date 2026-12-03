@@ -86,6 +86,9 @@ public static partial class Constants
 		/// <summary>FR.16.12: {0} model id, {1} Ollama base URL, {2} the local model ids or <see cref="NoLocalModels"/>.</summary>
 		public const string LocalUnavailableFormat = "Local model '{0}' is not available: Ollama does not answer at {1}, or the model is not pulled. Local models now: {2}.";
 
+		/// <summary>FR.16.12 (FR.33.21): {0} model id. Local models run through the Claude CLI.</summary>
+		public const string LocalNeedsClaudeFormat = "Local model '{0}' is not available: local models run through Claude Code, which is not installed.";
+
 		/// <summary>FR.16.13: {0} caller model, {1} caller domain label, {2} requested id, {3} its domain label, {4} the roster excerpt.</summary>
 		public const string DomainRefusalFormat = "Not allowed: a session on '{0}' ({1}) may not start '{2}' ({3}). The reach table in Settings > General > Orchestration decides which providers a session's workers may use. You may use: {4}. If only another provider's model can do the task, ask the user to decide and to name the model.";
 
@@ -116,6 +119,9 @@ public static partial class Constants
 
 		/// <summary>FR.16.14 line 3: {0} Ollama base URL.</summary>
 		public const string ListOllamaDownFormat = "Ollama: not answering at {0}.";
+
+		/// <summary>FR.16.14 line 3 when Claude Code is not installed (FR.16.12); Ollama is not read.</summary>
+		public const string ListLocalNeedsClaude = "Local models: not available, because Claude Code is not installed.";
 
 		/// <summary>FR.16.14 line 4: {0} the labels of the other domains, joined by <see cref="ListLabelSeparator"/>.</summary>
 		public const string ListAlsoFormat = "You may also start {0} models when the user names the exact model for the task (list_models all=true lists them).";

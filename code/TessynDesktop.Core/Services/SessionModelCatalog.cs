@@ -30,7 +30,8 @@ public sealed partial class SessionModelCatalog : ISessionModelCatalog
 	/// <inheritdoc />
 	public ModelDomain DomainOf(string? modelId)
 	{
-		// FR.33.21 is not built: default (and no model) runs on the Claude engine.
+		// Default and no model are Claude here. FR.33.21's Codex default state is the caller's concern: the orchestration policy resolves
+		// default like a turn before calling this (the fallback policy depends on this catalog, so it cannot be read here).
 		if (string.IsNullOrWhiteSpace(modelId) || string.Equals(modelId, Constants.Remote.DefaultOptionId, StringComparison.OrdinalIgnoreCase))
 			return ModelDomain.Claude;
 

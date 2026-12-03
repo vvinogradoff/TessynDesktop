@@ -48,7 +48,7 @@ internal sealed class OrchestrationFixture : IDisposable
 		Tiers   = new ModelTierResolver(Settings, Catalog, Registry);
 		Reach   = new OrchestrationReachTable(Settings);
 		Turns   = new TurnModelRegistry();
-		Policy  = new OrchestrationPolicy(Catalog, Tiers, Reach, Turns, new SessionModelSettings(Settings, Models, Catalog), Models, Registry, Clock);
+		Policy  = new OrchestrationPolicy(Catalog, Tiers, Reach, Turns, new SessionModelSettings(Settings, Models, Catalog, Fallback), Models, Registry, Clock, claudeCli: Cli);
 
 		Cl  = Caller("cl", Opus);
 		ClS = Caller("cls", Sonnet);
@@ -69,6 +69,10 @@ internal sealed class OrchestrationFixture : IDisposable
 	public OrchestrationReachTable Reach { get; }
 	public TurnModelRegistry Turns { get; }
 	public OrchestrationPolicy Policy { get; }
+
+	/// <summary>FR.33.21 fakes: Claude Code installed and the Normal state until a test changes them.</summary>
+	public FakeClaudeCli Cli { get; } = new();
+	public FakeFallbackPolicy Fallback { get; } = new();
 
 	public SessionNodeModel Cl { get; }
 	public SessionNodeModel ClS { get; }
@@ -104,6 +108,24 @@ internal sealed class OrchestrationFixture : IDisposable
 	{
 		try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
 	}
+}
+
+/// <summary>A switchable <see cref="IClaudeCliAvailability"/> (installed by default).</summary>
+/// <remarks>Created by Claude</remarks>
+internal sealed class FakeClaudeCli : IClaudeCliAvailability
+{
+	public bool Available { get; set; } = true;
+
+	public bool IsAvailable() => Available;
+}
+
+/// <summary>A settable <see cref="IEngineFallbackPolicy"/> (Normal by default).</summary>
+/// <remarks>Created by Claude</remarks>
+internal sealed class FakeFallbackPolicy : IEngineFallbackPolicy
+{
+	public EngineFallbackModel State { get; set; } = EngineFallbackModel.Normal;
+
+	public EngineFallbackModel Get() => State;
 }
 
 /// <summary>A controllable Ollama discovery: the list, an answers / does-not-answer switch and a call counter (FR.16.12).</summary>

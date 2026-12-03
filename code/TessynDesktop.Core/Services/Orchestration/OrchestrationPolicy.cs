@@ -25,11 +25,14 @@ public sealed class OrchestrationPolicy : IOrchestrationPolicy
 	private readonly IClaudeModelService _models;
 	private readonly IApiModelRegistry? _apiModels;
 	private readonly TimeProvider _clock;
+	private readonly IClaudeCliAvailability? _claudeCli;
 
+	/// <param name="claudeCli">FR.16.12, FR.33.21: local models run through Claude Code; null means it is available.</param>
 	public OrchestrationPolicy(ISessionModelCatalog catalog, IModelTierResolver tiers, IOrchestrationReachTable reach, ITurnModelRegistry turnModels,
 		ISessionModelSettings modelSettings, IClaudeModelService models, IApiModelRegistry? apiModels = null, TimeProvider? clock = null,
-		ILogger? log = null)
+		ILogger? log = null, IClaudeCliAvailability? claudeCli = null)
 	{
+		_claudeCli     = claudeCli;
 		_log           = log ?? Log.ForContext<OrchestrationPolicy>();
 		_catalog       = catalog;
 		_tiers         = tiers;
@@ -44,9 +47,13 @@ public sealed class OrchestrationPolicy : IOrchestrationPolicy
 	/// <inheritdoc />
 	public string? ResolveCallerModel(SessionNodeModel caller)
 	{
-		var model = _turnModels.TryGetRunning(caller.NodeId, out var running) ? running : _modelSettings.ResolveSession(caller).ModelId;
+		// FR.16.10: with no running turn the caller is resolved as its turn would be, so FR.33.21's default GPT model applies.
+		var model = _turnModels.TryGetRunning(caller.NodeId, out var running) ? running : _modelSettings.ResolveTurn(caller, null).ModelId;
 		return IsDefaultOrBlank(model) ? null : model;
 	}
+
+	/// <summary>FR.16.12: false when Claude Code, which runs every local model, is not installed.</summary>
+	private bool LocalModelsRunnable => _claudeCli?.IsAvailable() ?? true;
 
 	/// <inheritdoc />
 	public ModelDomain CallerDomain(SessionNodeModel caller) => _catalog.DomainOf(ResolveCallerModel(caller));
@@ -71,6 +78,9 @@ public sealed class OrchestrationPolicy : IOrchestrationPolicy
 		// 1. Local availability (FR.16.12): a local model, or an id with an Ollama tag, re-reads the list when it is older than 30 s.
 		if (target.Kind == ModelDomainKind.Local)
 		{
+			if (!LocalModelsRunnable)
+				return Refuse(caller, model, target, ReachRefusal.LocalUnavailable, string.Format(CultureInfo.InvariantCulture, Constants.Orchestration.LocalNeedsClaudeFormat, model));
+
 			var availability = await _models.RefreshOllamaAsync(TimeSpan.FromSeconds(Constants.Ollama.AvailabilityMaxAgeSeconds), ct);
 			target = _catalog.DomainOf(model);
 			if (!target.IsAvailable)
@@ -119,7 +129,7 @@ public sealed class OrchestrationPolicy : IOrchestrationPolicy
 		var callerTier   = _tiers.GetTier(ResolveCallerModel(caller));
 
 		var rows = OwnDomainRows(callerDomain, callerTier).ToList();
-		if (callerDomain.Kind != ModelDomainKind.Local && _reach.Allows(callerDomain, ModelDomain.Local))
+		if (callerDomain.Kind != ModelDomainKind.Local && _reach.Allows(callerDomain, ModelDomain.Local) && LocalModelsRunnable)
 			rows.AddRange(LocalRows(_models.GetCachedModels().Where(m => m.Provider == ModelProvider.Ollama)));
 
 		if (rows.Count == 0)
@@ -137,7 +147,10 @@ public sealed class OrchestrationPolicy : IOrchestrationPolicy
 	/// <inheritdoc />
 	public async Task<string> BuildModelListAsync(SessionNodeModel caller, bool all, CancellationToken ct)
 	{
-		var availability = await _models.RefreshOllamaAsync(TimeSpan.FromSeconds(Constants.Ollama.AvailabilityMaxAgeSeconds), ct);
+		// FR.16.12: without Claude Code no local model can run, so Ollama is not read.
+		var availability = LocalModelsRunnable
+			? await _models.RefreshOllamaAsync(TimeSpan.FromSeconds(Constants.Ollama.AvailabilityMaxAgeSeconds), ct)
+			: null;
 
 		var callerModel  = ResolveCallerModel(caller);
 		var callerDomain = _catalog.DomainOf(callerModel);
@@ -153,15 +166,20 @@ public sealed class OrchestrationPolicy : IOrchestrationPolicy
 		};
 
 		// The local models come from the list just read, and only when the caller's row allows Local (a local caller's own domain is local).
-		var localRows = LocalRows(availability.Reachable ? availability.Models : []);
+		var localRows = LocalRows(availability is { Reachable: true } ? availability.Models : []);
 		var ownRows   = callerDomain.Kind == ModelDomainKind.Local ? localRows : OwnDomainRows(callerDomain, callerTier).ToList();
 		var rows      = callerDomain.Kind != ModelDomainKind.Local && _reach.Allows(callerDomain, ModelDomain.Local) ? [.. ownRows, .. localRows] : ownRows;
 		lines.AddRange(Table(rows));
 
-		var ageSeconds = Math.Max(0, (long)(_clock.GetUtcNow() - availability.CheckedAt).TotalSeconds);
-		lines.Add(availability.Reachable
-			? string.Format(CultureInfo.InvariantCulture, Constants.Orchestration.ListOllamaRunningFormat, availability.Models.Count, ageSeconds)
-			: string.Format(CultureInfo.InvariantCulture, Constants.Orchestration.ListOllamaDownFormat, availability.BaseUrl));
+		if (availability is null)
+			lines.Add(Constants.Orchestration.ListLocalNeedsClaude);
+		else
+		{
+			var ageSeconds = Math.Max(0, (long)(_clock.GetUtcNow() - availability.CheckedAt).TotalSeconds);
+			lines.Add(availability.Reachable
+				? string.Format(CultureInfo.InvariantCulture, Constants.Orchestration.ListOllamaRunningFormat, availability.Models.Count, ageSeconds)
+				: string.Format(CultureInfo.InvariantCulture, Constants.Orchestration.ListOllamaDownFormat, availability.BaseUrl));
+		}
 
 		var otherLabels = OtherDomainLabels(callerDomain);
 		lines.Add(otherLabels.Count == 0
