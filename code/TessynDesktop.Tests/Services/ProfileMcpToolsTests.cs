@@ -203,7 +203,7 @@ public sealed class ProfileMcpToolsTests : IDisposable
 		var caller = _env.AddSession("Caller");
 		var outside = Path.Combine(_env.Root, "elsewhere");
 
-		var error = await ProfileSwitchEnv.ErrorOf(() => _env.Call("spawn_session", new() { ["name"] = "w", ["workingDir"] = outside }, caller));
+		var error = await ProfileSwitchEnv.ErrorOf(() => _env.Call("spawn_session", new() { ["name"] = "w", ["model"] = "claude-haiku-5-5", ["workingDir"] = outside }, caller));
 
 		Assert.Equal(
 			$"'{outside}' is not under a project in the Tessyn tree. Registered: {_env.Dir.Path}. Add it in Tessyn or use parentNodeId.",
@@ -218,10 +218,10 @@ public sealed class ProfileMcpToolsTests : IDisposable
 		var neighbour = _env.Dir.Path + "c";          // <dir>c shares the text prefix of <dir>
 		var below     = Path.Combine(_env.Dir.Path, "sub");
 
-		var error = await ProfileSwitchEnv.ErrorOf(() => _env.Call("spawn_session", new() { ["name"] = "w", ["workingDir"] = neighbour }, caller));
+		var error = await ProfileSwitchEnv.ErrorOf(() => _env.Call("spawn_session", new() { ["name"] = "w", ["model"] = "claude-haiku-5-5", ["workingDir"] = neighbour }, caller));
 		Assert.Contains("is not under a project in the Tessyn tree", error);
 
-		var ok = ProfileSwitchEnv.TextOf(await _env.Call("spawn_session", new() { ["name"] = "w", ["workingDir"] = below }, caller));
+		var ok = ProfileSwitchEnv.TextOf(await _env.Call("spawn_session", new() { ["name"] = "w", ["model"] = "claude-haiku-5-5", ["workingDir"] = below }, caller));
 		Assert.Contains("created", ok);
 	}
 
@@ -244,7 +244,7 @@ public sealed class ProfileMcpToolsTests : IDisposable
 			_env.Registry.AddDirectory(Path.Combine(_env.Root, $"proj{i}"));
 		var caller = _env.AddSession("Caller");
 
-		var error = await ProfileSwitchEnv.ErrorOf(() => _env.Call("spawn_session", new() { ["name"] = "w", ["workingDir"] = Path.Combine(_env.Root, "x") }, caller));
+		var error = await ProfileSwitchEnv.ErrorOf(() => _env.Call("spawn_session", new() { ["name"] = "w", ["model"] = "claude-haiku-5-5", ["workingDir"] = Path.Combine(_env.Root, "x") }, caller));
 
 		Assert.Contains("(+4 more)", error);
 	}
@@ -256,7 +256,7 @@ public sealed class ProfileMcpToolsTests : IDisposable
 	{
 		var orchestrator = _env.AddSession("O", profileId: "p1");
 
-		await _env.Call("spawn_session", new() { ["name"] = "worker" }, orchestrator);
+		await _env.Call("spawn_session", new() { ["name"] = "worker", ["model"] = "claude-haiku-5-5" }, orchestrator);
 		var child = _env.Settings.Settings.Tree.SelectMany(d => d.Sessions).Single(s => s.Name == "worker");
 		Assert.Equal("p1", child.ProfileId);
 

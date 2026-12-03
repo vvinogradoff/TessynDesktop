@@ -38,6 +38,37 @@ public sealed class CodexTierSkillStatusTests : IAsyncLifetime
 	}
 
 	[Fact]
+	public async Task TC_CX_24_amended_the_tier_examples_hold_where_the_reach_table_allows_the_domain()
+	{
+		// FR.16.8, FR.16.13: by default Claude callers are refused GPT models by domain; with Claude to GPT ticked the tier rule decides.
+		var policy = Services.Orchestration.McpPolicyHelper.Create(_f.Settings, _f.Claude, _f.Models, _f.Tiers);
+		var opus   = Services.Orchestration.OrchestrationFixture.Node("opus", FixedClaudeModels.Opus);
+		var sonnet = Services.Orchestration.OrchestrationFixture.Node("sonnet", FixedClaudeModels.Sonnet);
+		var sol    = Services.Orchestration.OrchestrationFixture.Node("sol", "gpt-x-sol");
+
+		var byDomain = await policy.CheckWorkerModelAsync(opus, "gpt-x-sol", default);
+		Assert.Equal(ReachRefusal.Domain, byDomain.Refusal);
+		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-5' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).", byDomain.Message);
+		Assert.Equal(ReachRefusal.Domain, (await policy.CheckWorkerModelAsync(sol, FixedClaudeModels.Sonnet, default)).Refusal);
+		Assert.Equal(ReachRefusal.Domain, (await policy.CheckWorkerModelAsync(sol, FixedClaudeModels.Opus, default)).Refusal);
+		Assert.True((await policy.CheckWorkerModelAsync(sol, "gpt-x-luna", default)).Allowed);
+		Assert.True((await policy.CheckWorkerModelAsync(sol, FixedClaudeModels.Local, default)).Allowed);
+
+		_f.Settings.Settings.OrchestrationReach =
+		[
+			new() { Caller = ModelDomainKind.Claude, Targets = [ReachTarget.Claude, ReachTarget.Gpt, ReachTarget.ApiOtherEndpoints, ReachTarget.Local] },
+			new() { Caller = ModelDomainKind.Gpt, Targets = [ReachTarget.Gpt, ReachTarget.Claude, ReachTarget.Local] },
+		];
+		Assert.True((await policy.CheckWorkerModelAsync(opus, "gpt-x-astra", default)).Allowed);
+		Assert.True((await policy.CheckWorkerModelAsync(sonnet, "gpt-x-sol", default)).Allowed);
+		var tier = await policy.CheckWorkerModelAsync(sonnet, "gpt-x-astra", default);
+		Assert.Equal(ReachRefusal.Tier, tier.Refusal);
+		Assert.Equal("Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-5', requested: 'gpt-x-astra'.", tier.Message);
+		Assert.True((await policy.CheckWorkerModelAsync(sol, FixedClaudeModels.Sonnet, default)).Allowed);
+		Assert.Equal(ReachRefusal.Tier, (await policy.CheckWorkerModelAsync(sol, FixedClaudeModels.Opus, default)).Refusal);
+	}
+
+	[Fact]
 	public void TC_CX_24_an_edited_table_applies_from_the_next_call_and_reset_brings_the_defaults_back()
 	{
 		var settings = new CodexSettingsService(_f.Settings, new CodexExecutableLocator(new FakeCodexLocatorEnvironment()));
@@ -69,6 +100,7 @@ public sealed class CodexTierSkillStatusTests : IAsyncLifetime
 		{
 			var path = Path.Combine(_f.StoredRoot, id, "skills", "cmx-orchestration", "SKILL.md");
 			Assert.Equal(Constants.Agent.CodexOrchestrationSkillMarkdown, File.ReadAllText(path));
+			Assert.Contains("## Choosing worker models", File.ReadAllText(path));   // TC.CX.35 amended: FR.16.15
 			Assert.DoesNotContain("ScheduleWakeup", File.ReadAllText(path));
 		}
 		Assert.False(Directory.Exists(Path.Combine(_f.DefaultHome, "skills")));

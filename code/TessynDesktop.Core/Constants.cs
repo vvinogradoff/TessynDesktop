@@ -1033,6 +1033,22 @@ SESSION TRANSCRIPT TO COMPACT:
 			  one turn. Use a self-wake only for a real deadline, or as a long-interval check on a
 			  worker that may be stuck.
 
+			## Choosing worker models
+
+			Every worker needs a model: call `list_models` and pick from it.
+
+			| Tier | Use it for |
+			|---|---|
+			| 4 | The hardest problems, architecture, final review (mastermind) |
+			| 3 | Orchestration: plans, briefs, reviews, decisions, hard debugging |
+			| 2 | Coding, docs, code-reading maps, tests (the default worker) |
+			| 1 | Grep-and-list crawls, inventories, mechanical edits, short summaries |
+			| 0 | The simplest tasks; local models are free |
+
+			- Pick the lowest tier that does the task well. Local models cost nothing: use them for simple or bulk work. A local model marked `no tools` cannot read files: put everything it needs into the prompt and ask for text back.
+			- Stay with your own provider's models, and local models, whenever they can do the task. If only another provider's model can do it (for example, your provider's models would refuse the task), do not choose one yourself, even when `list_models all=true` shows some: ask the user (`post_attention`, kind ask) to decide and to name the exact model, then use that model.
+			- As a worker, never start another provider's model: tell your supervisor what you need.
+
 			## Creating a session for the user
 
 			`create_session` makes a new top-level session that belongs to the user, not a worker:
@@ -1137,6 +1153,22 @@ SESSION TRANSCRIPT TO COMPACT:
 			  their own, and several results that arrive while you're busy are delivered together in
 			  one turn. Use a self-wake only for a real deadline, or as a long-interval check on a
 			  worker that may be stuck.
+
+			## Choosing worker models
+
+			Every worker needs a model: call `list_models` and pick from it.
+
+			| Tier | Use it for |
+			|---|---|
+			| 4 | The hardest problems, architecture, final review (mastermind) |
+			| 3 | Orchestration: plans, briefs, reviews, decisions, hard debugging |
+			| 2 | Coding, docs, code-reading maps, tests (the default worker) |
+			| 1 | Grep-and-list crawls, inventories, mechanical edits, short summaries |
+			| 0 | The simplest tasks; local models are free |
+
+			- Pick the lowest tier that does the task well. Local models cost nothing: use them for simple or bulk work. A local model marked `no tools` cannot read files: put everything it needs into the prompt and ask for text back.
+			- Stay with your own provider's models, and local models, whenever they can do the task. If only another provider's model can do it (for example, your provider's models would refuse the task), do not choose one yourself, even when `list_models all=true` shows some: ask the user (`post_attention`, kind ask) to decide and to name the exact model, then use that model.
+			- As a worker, never start another provider's model: tell your supervisor what you need.
 
 			## Creating a session for the user
 

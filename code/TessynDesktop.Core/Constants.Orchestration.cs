@@ -138,5 +138,15 @@ public static partial class Constants
 
 		/// <summary>FR.16.14: an API or GPT note block is "<c>context, vision, reasoning</c>" and then "<c>; bills ...</c>" for API models.</summary>
 		public const string NoteBillsJoin = "; ";
+
+		/// <summary>FR.16.14: the cmx tool <c>list_models</c>, its exact description and its optional argument.</summary>
+		public const string ListModelsToolName = "list_models";
+
+		public const string ListModelsToolDescription = "List the models you may give your workers, with their tier and role. Your own provider's models and local models come first; all=true adds the models of other providers you may start - use those only when the user named one.";
+
+		public const string ListModelsAllDescription = "true: also list the models of the other providers the reach table lets you start. Default false.";
+
+		/// <summary>FR.16.15: the <c>model</c> parameter of <c>spawn_session</c>, <c>orchestrate_parallel</c> and <c>orchestrate_pipeline</c>.</summary>
+		public const string WorkerModelParamDescription = "Required. A model id from list_models; checked against your provider and tier (FR.16).";
 	}
 }

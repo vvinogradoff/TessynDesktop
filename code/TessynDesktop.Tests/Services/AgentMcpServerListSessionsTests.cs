@@ -70,20 +70,22 @@ public sealed class AgentMcpServerListSessionsTests : IDisposable
 		Directory.CreateDirectory(_tempDir);
 		_settings = new AppSettingsService(_tempDir);
 		_registry = new SessionRegistry(_settings, _fileService, new FakeDirectoryLabelService(), new FakeClaudeSessionStatusService());
+		var models = new TessynDesktop.Tests.Codex.Engine.FixedClaudeModels();
 		_server = new AgentMcpServer(
 			_settings,
 			new Lazy<ISessionTurnService>(() => _turns),
 			new Lazy<ISchedulerService>(() => _scheduler),
 			_registry,
 			_fileService,
-			modelService: null!,
+			models,
 			tdcpServer: null!,
 			configMerger: null!,
 			new FakeTelegramBridge(),
 			new FakeNotificationService(),
 			new FakeDirectoryLabelService(),
 			new AttentionService(new AttentionLedgerStore(Path.Combine(_tempDir, "attention")), _fileService),
-			TagTestEnv.Unused());
+			TagTestEnv.Unused(),
+			orchestrationPolicy: TessynDesktop.Tests.Services.Orchestration.McpPolicyHelper.Create(_settings, models));
 		_dir = _registry.AddDirectory(Path.Combine(_tempDir, "dir"));
 	}
 
@@ -355,7 +357,12 @@ public sealed class AgentMcpServerListSessionsTests : IDisposable
 				break;
 
 			case "spawn_session":
-				await Call(tool, new JsonObject { ["name"] = "Child", ["parentNodeId"] = prefix }, caller);
+				// TC.15.6 (amended, FR.16.11): the call names a model the caller may start; without one it is refused and creates nothing.
+				var refused = await ErrorOf(() => Call(tool, new JsonObject { ["name"] = "Child", ["parentNodeId"] = prefix }, caller));
+				Assert.StartsWith("A worker needs a model. Pick one with list_models. You may use: ", refused);
+				Assert.DoesNotContain(other.Sessions, s => s.Name == "Child");
+
+				await Call(tool, new JsonObject { ["name"] = "Child", ["parentNodeId"] = prefix, ["model"] = HaikuModel }, caller);
 				Assert.Contains(other.Sessions, s => s.Name == "Child");
 				break;
 
@@ -404,8 +411,8 @@ public sealed class AgentMcpServerListSessionsTests : IDisposable
 		await Call("stop_session", new JsonObject { ["nodeId"] = padded }, caller);
 		await Call("set_session_model", new JsonObject { ["nodeId"] = padded, ["model"] = HaikuModel }, caller);
 		await Call("schedule_wake", new JsonObject { ["when"] = new JsonObject { ["inSeconds"] = 60.0 }, ["target"] = padded }, caller);
-		await Call("spawn_session", new JsonObject { ["name"] = "Child", ["parentNodeId"] = padded }, caller);
-		var read   = TextOf(await Call("read_session", new JsonObject { ["nodeId"] = padded }, caller));
+		await Call("spawn_session", new JsonObject { ["name"] = "Child", ["parentNodeId"] = padded, ["model"] = HaikuModel }, caller);
+		var read  = TextOf(await Call("read_session", new JsonObject { ["nodeId"] = padded }, caller));
 		var listed = await ListText(caller, new JsonObject { ["scope"] = "children", ["nodeId"] = padded });
 
 		Assert.Equal(target.NodeId, Assert.Single(_turns.RunNodeIds));
@@ -448,7 +455,7 @@ public sealed class AgentMcpServerListSessionsTests : IDisposable
 				["when"] = new JsonObject { ["inSeconds"] = 5.0 }, ["target"] = unknown,
 			}, caller)));
 		Assert.Equal($"Parent node not found: {unknown}",
-			await ErrorOf(() => Call("spawn_session", new JsonObject { ["name"] = "x", ["parentNodeId"] = unknown }, caller)));
+			await ErrorOf(() => Call("spawn_session", new JsonObject { ["name"] = "x", ["parentNodeId"] = unknown, ["model"] = HaikuModel }, caller)));
 
 		// stop_session passes an unknown id on, so a session removed mid-turn can still be cancelled.
 		var stopped = TextOf(await Call("stop_session", new JsonObject { ["nodeId"] = unknown }, caller));

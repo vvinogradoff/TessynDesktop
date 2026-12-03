@@ -30,6 +30,7 @@ internal sealed class CreateSessionTestEnv : IDisposable
 	public SessionRegistry Registry { get; }
 	public ScriptedModelService Models { get; } = new();
 	public GatedTurnService Turns { get; } = new();
+	public TurnModelRegistry TurnModels { get; } = new();
 	public RecordingScheduler Scheduler { get; } = new();
 	public ManualTimeProvider Clock { get; } = new();
 	public AgentMcpServer Server { get; }
@@ -62,7 +63,8 @@ internal sealed class CreateSessionTestEnv : IDisposable
 			new AttentionService(new AttentionLedgerStore(Path.Combine(Root, "attention")), Files),
 			TagTestEnv.Unused(),
 			profiles: new ProfileResolver(Settings, profileService),
-			clock: Clock);
+			clock: Clock,
+			orchestrationPolicy: Orchestration.McpPolicyHelper.Create(Settings, Models, TurnModels));
 
 		Dir    = Registry.AddDirectory(Path.Combine(Root, "dir"));
 		Dir2   = Registry.AddDirectory(Path.Combine(Root, "dir2"));
