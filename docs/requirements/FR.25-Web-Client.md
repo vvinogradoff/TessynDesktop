@@ -290,3 +290,7 @@ The server adds `link.status { online, since }` and `resync`.
 | Existing | Amended by | Change |
 |---|---|---|
 | FR.25.24 Per-session choices and locking | FR.12.35 | `session.get.lastUsed` reports the session's model and effort settings: what the next turn without a pick uses, no longer the last ASSISTANT entry's values. A choice the web sends that differs from the session's setting is stored on the session (a sticky pick). |
+| FR.25.06 Link token and allowlists, FR.25.31 Remote API v1 | FR.34.5 | The seven `apiKeys.*` and `apiModels.*` methods are loopback only. The relay answers `-32601`. The 21 remote-callable methods do not change. |
+| FR.25.07 What crosses the wire ("No filesystem path, `AgentToken`, `ClaudeSessionId`, `TdcpToken`, profile config directory, Telegram token or file name is ever sent") | FR.34.26 | Add: no API key, key name, endpoint URL, provider model name or gateway token is ever sent. `catalog.get` carries an API model's id, display name, provider, engine and efforts only. |
+| FR.25.23 Settings sheet ("The choices for model and profile come from `catalog.get`") | FR.34.25 | The Model select has an **API** group after Local. |
+| FR.25.33 per-turn model | FR.34.25 | A per-turn `api:` id is validated as in FR.34.22 and refused as in FR.34.23. |

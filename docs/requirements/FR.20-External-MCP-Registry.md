@@ -54,3 +54,12 @@ A user-managed registry of MCP servers, independent from the in-process `cmx` or
 **FR.20.10 — Registry through the Remote API.** The External MCP Server Registry is a daemon service shared by every client. A client lists, adds, edits, removes, enables, discovers and authorises servers through the Remote API (`mcp.*`) without ever reading a secret back. Secrets (header values, OAuth client secrets and tokens) are **write-only**: results carry `hasStaticHeaderValue`, `hasClientSecret`, `hasToken`. Changing a server's **origin** (URL or OAuth token endpoint) deletes its stored token and requires the secrets to be sent again.
 
 **Import of the previous client's settings (decision A23 Q8) — WITHDRAWN 2026-11-17 (decision A47).** The daemon no longer serves the read-only `avalonia-ui` settings section (`settings.sections` lists `general`, `notifications`, `telegram`); asking for it is an unknown section (`-32602`). The registry rules above are unchanged.
+
+---
+
+## Amendments and additions (API Models, 2026-12-01)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.20.5 Token storage, FR.20.10 Registry through the Remote API | FR.34.4, FR.34.5 | Provider API keys use the same patterns (DPAPI `CurrentUser`, write-only, `has…` flags, loopback only) in their own store `api-keys.dat`. They are **not** MCP registry entries and not `StaticHeader` values. |
+| FR.20.7 Settings UI | FR.34.6 | The API Models tab follows this panel's layout. Unlike the registry, its row edits wait for the window Save (FR.34.6); only the stored-keys actions act at once. |

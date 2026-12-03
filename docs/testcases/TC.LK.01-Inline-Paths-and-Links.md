@@ -28,7 +28,7 @@ Related requirements: FR.26.5, FR.26.6. Use cases: [UC.LK.01](/docs/usecases/UC.
 | TC.LK.20 | A loaded frame shows under the path with the play badge; a frame source outside the preview-cache host never becomes an `<img>`; the hints are "Video not allowed", "Preview unavailable" and "Loading preview" | AUTOMATED | UC.LK.06 | FR.26.6 |
 | TC.LK.21 | A video path asks the daemon like a click (`file.preview`), the shell reads the video from the preview cache, the video is deleted afterwards and only the frame stays; answered once per entry and path; the pane stays closed | AUTOMATED | UC.LK.06 | FR.26.6 |
 | TC.LK.22 | A refusal answers "not allowed" and reads nothing; no frame answers "unavailable" and leaves nothing in the cache; a video over 150 MB is not fetched | AUTOMATED | UC.LK.06 | FR.26.6 |
-| TC.LK.23 | Ctrl+click on a video path opens a copy from the preview cache through the allowlisted launcher, not the pane; a second Ctrl+click does not fetch again; a daemon refusal gives a notice and starts nothing; non-video paths still open the pane | AUTOMATED | UC.LK.06 | FR.26.6 |
+| TC.LK.23 | Ctrl+click on a video path opens the original file in the default player (FR.26.10; the cache copy through the cache launcher only when the original is unreachable), not the pane; a second Ctrl+click does not fetch again; a daemon refusal gives a notice and starts nothing; non-video paths still open the pane | AUTOMATED | UC.LK.06 | FR.26.6 |
 | TC.LK.24 | E2E over CDP with a real 3 KB clip: the first frame (made by the shell in the test user's session) appears directly under the path, centred play badge, fitted to the column, entry re-measured; a plain click on the path or the frame asks for nothing; the pointer cursor only with Ctrl; Ctrl+click on the frame and on the path asks the host to open it in the default player (a test window only logs the request) and the pane stays closed | E2E | UC.LK.06 | FR.26.6 |
 | TC.LK.25 | E2E: a file named .mp4 that is not a video shows "Preview unavailable", a clip under a credentials folder "Video not allowed", and only the real clip became a frame | E2E | UC.LK.06 | FR.26.6 |
 | TC.LK.26 | Marking, positive: `docs/features/preview-windows.md`, `code\App.xaml.cs`, `./src/a.ts`, `..\x\y.cs`, `.github/workflows/ci.yml` and a spaced path inside backticks or quotes are marked in place (dotted underline); `IsPathShaped` accepts exactly these shapes | AUTOMATED | UC.LK.07 | FR.26.7 |
@@ -59,7 +59,7 @@ Related requirements: FR.26.5, FR.26.6. Use cases: [UC.LK.01](/docs/usecases/UC.
 | TC.LK.51 | Relative css or images next to the file are not loaded; **Open in default app** is offered for the page and opens the cache copy in the default app | E2E (launcher seam, no real browser) | UC.LK.08 | FR.26.8 |
 | TC.LK.52 | Text selection and copy work on the rendered page; the pane has no Ctrl+wheel zoom | MANUAL | UC.LK.08 | FR.26.8 |
 | TC.LK.53 | The page is isolated from the preview page itself: the HTML cannot reach the pane's own script or host messages | AUTOMATED (policy/markup), E2E | UC.LK.08 | FR.26.8 |
-| TC.LK.54 | Open in default app is offered for .html and .htm but still refused for scripts and executables (.js, .ps1, .bat, .exe) and svg | AUTOMATED | UC.LK.08 | FR.26.8 |
+| TC.LK.54 | Open in default app opens .html and .htm (the original, FR.26.10); scripts and executables (.js, .ps1, .bat, .exe) are never started: their folder opens (unless a preview group lists the extension), see TC.LK.71 and TC.LK.84; svg is no longer refused (deny-list, FR.26.10) | AUTOMATED | UC.LK.08 | FR.26.8 |
 | TC.LK.55 | Transcript link with Ctrl+Shift+click (Ctrl+click alone stays the routed open): the page posts `link` with the modifier; the host calls the system launcher and not the router, with the Monitor toggle on and a group that matches the URL | AUTOMATED (page script, unit), E2E (WpfSystemBrowserE2ETests) | UC.LK.09 | FR.26.9, FR.26.6, FR.29.4 |
 | TC.LK.56 | Same as TC.LK.55 in docked mode (group panel exists): the link still goes to the system launcher, no panel content changes | AUTOMATED (unit: the router is never used); E2E docked: MANUAL | UC.LK.09 | FR.26.9, FR.29.17 |
 | TC.LK.57 | Link in a Focus card with Ctrl+click: system launcher, not the router; an open preview window keeps its content | AUTOMATED (unit: Ctrl+click handler and builder), MANUAL (real Ctrl+click in the WPF window) | UC.LK.09 | FR.26.9, FR.23.25 |
@@ -74,6 +74,25 @@ Related requirements: FR.26.5, FR.26.6. Use cases: [UC.LK.01](/docs/usecases/UC.
 | TC.LK.66 | Tooltips of Focus card links, Focus url references and chips mention "Ctrl+click: open in the system browser"; the transcript's context menu entry shows the Ctrl+Shift+click hint | AUTOMATED | UC.LK.09 | FR.26.9 |
 | TC.LK.67 | Real system browser opens for a Slack, a Linear and a GitHub URL with the Monitor toggle on and the preview window failing to show | MANUAL | UC.LK.09 | FR.26.9 |
 
+| TC.LK.68 | Daemon, loopback: `file.preview` of an mp3, docx, zip, ps1 returns a handle with `absolutePath` = the resolved full path; `file.read` of that handle reads it; a relative path resolves inside the working directory; the provenance and credential denials still apply | AUTOMATED (daemon) | UC.LK.10 | FR.26.10 |
+| TC.LK.69 | Daemon, relay: `file.preview` and `file.read` keep the allow-list (an mp3 or a tiff is refused); the result never contains `absolutePath`; `attention.list` over the relay carries no `absolutePath` in a file reference, over loopback it does | AUTOMATED (daemon, relay leak) | UC.LK.10 | FR.26.10, FR.25 |
+| TC.LK.70 | `.tif` and `.tiff` are typed `image/tiff` by the daemon; the contract result shape gains only the optional field | AUTOMATED (contract) | UC.LK.10 | FR.26.10 |
+| TC.LK.71 | Open policy: every non-denied extension opens (mp3, docx, zip); every deny-listed extension (the whole list of FR.26.10) is shown in its folder; trailing dots and spaces, case, `run.exe.`, an alternate data stream, spoofing characters and a non-ASCII extension are judged as Windows resolves them; no extension = folder | AUTOMATED | UC.LK.10 | FR.26.10 |
+| TC.LK.72 | The deny-listed extension of a group with OS default on opens with its association; a group without the option does not lift it | AUTOMATED | UC.LK.10 | FR.26.10 |
+| TC.LK.73 | Original launcher checks: a local absolute file opens by ShellExecute "open"; UNC, `\\?\`, an alternate data stream, a relative path, a path reached through a junction, a missing file are not opened (the last two report unreachable); a deny-listed file starts `explorer.exe /select,"<path>"` | AUTOMATED | UC.LK.10 | FR.26.10 |
+| TC.LK.74 | Fallback: the original is unreachable or has no path: the cache copy opens through the cache launcher; a deny-listed type with no original opens nothing and says so | AUTOMATED | UC.LK.10 | FR.26.10 |
+| TC.LK.75 | Preview group model: **OS default** saved and loaded with the group, default off, an older settings file loads with it off; the settings row shows the checkbox and editing it saves | AUTOMATED | UC.LK.10 | FR.26.10, FR.29.2 |
+| TC.LK.76 | Router: a file matching a group with OS default on opens nothing in a window, panel or pane, in windows mode, docked mode and with neither; URL patterns ignore the option | AUTOMATED | UC.LK.10 | FR.26.10, FR.29.4 |
+| TC.LK.77 | Ctrl+click on a path to an unsupported type (mp3) opens it in the OS app (original path to the launcher), no pane and no "no preview" note; Ctrl+click on a supported type previews as before | AUTOMATED | UC.LK.10 | FR.26.10, FR.26.6 |
+| TC.LK.78 | Transcript page script: `forcesExternal` is true for Ctrl+Shift+left-click only; Ctrl+Shift+click on a path posts `{ev:'path', external:true}`; Ctrl+click posts the plain message; plain click posts nothing; the menu on a path shows **Open in default app** and **Copy**, on a link only the link entry, on text only Copy | AUTOMATED (page script) | UC.LK.10 | FR.26.10 |
+| TC.LK.79 | The host accepts `external:true` only as a JSON true on a `path` message with a valid token; any other value is a plain open; the surface raises its own event | AUTOMATED | UC.LK.10 | FR.26.10 |
+| TC.LK.80 | Focus card text path: Ctrl+Shift+click and the menu entry open the original; Ctrl+click still previews; a Focus `file` reference button: Ctrl+Shift+click and a context menu with **Open in default app** open the original (the reference's `absolutePath`) | AUTOMATED | UC.LK.10 | FR.26.10, FR.23.18, FR.23.30 |
+| TC.LK.81 | The preview pane, docked panel and preview window button **Open in default app** shows for every non-refused file (also an mp3 in the pane) and opens the original | AUTOMATED | UC.LK.10 | FR.26.10, FR.29.14 |
+| TC.LK.82 | E2E: Ctrl+Shift+click on a transcript path logs one launch line with the original path; no preview panel | E2E (WpfOpenDefaultE2ETests) | UC.LK.10 | FR.26.10 |
+| TC.LK.83 | E2E: Ctrl+click on an .mp3 path logs an OS launch of the original and shows no preview panel | E2E | UC.LK.10 | FR.26.10 |
+| TC.LK.84 | E2E: Ctrl+click on a .ps1 path logs a folder-open (select) of the original and no launch | E2E | UC.LK.10 | FR.26.10 |
+| TC.LK.85 | E2E: a group with OS default on: Ctrl+click on its file type shows no preview panel and logs the launch; real Explorer selection and a real application opening | E2E (logging launcher), MANUAL (real) | UC.LK.10 | FR.26.10 |
+
 ## FR → TC coverage
 | FR | Test cases |
 |---|---|
@@ -82,3 +101,4 @@ Related requirements: FR.26.5, FR.26.6. Use cases: [UC.LK.01](/docs/usecases/UC.
 | FR.26.7 | TC.LK.26–35 |
 | FR.26.8 | TC.LK.36–54 |
 | FR.26.9 | TC.LK.55–67 |
+| FR.26.10 | TC.LK.68–85 |

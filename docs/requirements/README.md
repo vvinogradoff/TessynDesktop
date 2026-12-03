@@ -43,11 +43,14 @@
 | **FR.29-Preview-Windows** | Preview windows on extra monitors, preview groups, monitor toggle | — | FR.29.1–29.13 (new area, drafted 2026-11-18) |
 | FR.31-Attachments | Attachments | FR.31.1–31.9 | — |
 | **FR.32-Client-Hosting** | WPF hosting, background daemon, coexistence | — | FR.32.1–32.8 (new area) |
-| NR-Non-Functional | NR.1–NR.7 | NR.1–NR.5 | NR.6, NR.7 |
+| **FR.33-Codex-Engine** | Session engines: GPT sessions through the Codex CLI (`codex app-server`, ChatGPT plan) | — | FR.33.1–33.20 (new area, approved 2026-11-22, not built) |
+| **FR.34-API-Models** | API models: hosted models (OpenRouter first, OpenAI translation in phase 1) through the `claude` CLI and a daemon gateway that holds the keys | — | FR.34.1–34.33 (new area, drafted 2026-12-01; FR.34.28–34.33 provider usage drafted 2026-12-02, not built) |
+| **FR.35-Releases-and-Distribution** | GitHub releases (zip + checksum, workflow), download-and-run, update from the banner (GitHub-releases update source), versioning `1.2.0.<build>` | — | FR.35.01–35.24 (new area, drafted 2026-12-02, not built) |
+| NR-Non-Functional | NR.1–NR.9 | NR.1–NR.5 | NR.6, NR.7 (NR.8, NR.9 added 2026-12-01) |
 | Out-of-Scope | Out of scope list | — | — |
 
 FR.27 (embedded browser) and FR.29 (preview windows on extra monitors) are specified (2026-11-18, not built). Only FR.28 (output modes) and FR.30 (helper models) stay **reserved** (`docs/refactoring/wpf-programme-plan.md`).
 
 ## Supporting text
 - The wire additions of the batch are in `docs/refactoring/tdcp-spec.md` section 10; the new glossary terms are in `docs/glossary.md`.
-- Use cases and test cases of the batch: `UC/TC.LP.01`, `TR.01`, `IN.01`, `CL.01`, `SH.01`, `TA.01`, `FC.01`, `HS.01`; preview windows: `UC/TC.PW.01`.
+- Use cases and test cases of the batch: `UC/TC.LP.01`, `TR.01`, `IN.01`, `CL.01`, `SH.01`, `TA.01`, `FC.01`, `HS.01`; preview windows: `UC/TC.PW.01`. API models: `UC/TC.AM.01`; provider usage: `UC/TC.AM.02`. Releases: `UC/TC.REL.01`.

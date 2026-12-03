@@ -36,3 +36,10 @@ By default every turn spawns a fresh, one-shot `claude -p` process that reads on
 - **Not covered:** the streaming process's spawn-time arguments (model, effort, MCP config) cannot be changed by a redirected headless turn — it always runs with whatever the process was started with. The assistant/system file entries for a redirected turn also do not carry `model=`/`effort=` metadata, since that stamping is owned by `TurnController`'s own per-turn pending-fields plumbing (UI-layer state), which a headless caller in Core has no access to and does not attempt to replicate — a minor, accepted cosmetic gap, not a functional one.
 
 ---
+
+## Amendments and additions (API Models, 2026-12-01)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.19.8 Locked configuration while a streaming process is alive | FR.34.13 | Unchanged for a model change inside one route. When the resolved **route** of the session changes (Claude, a local model, an API model, another API model, or a changed definition), the process is stopped and started again on the next send, so the new route applies. A new gateway token is minted. |
+| FR.19.13 Headless turns redirect into an already-alive streaming process ("**Not covered:** the streaming process's spawn-time arguments") | FR.34.13 | A redirected headless turn uses the live process only when its route equals the process's route. Otherwise the process is restarted first. |

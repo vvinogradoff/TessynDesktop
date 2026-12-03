@@ -33,6 +33,10 @@ Matching is case-insensitive substring search on the model ID string. If multipl
 | FR.16.2 Enforcement | FR.16.6 | Also enforced on `create_session` (FR.15.15). |
 | FR.16.3 Per-session model persistence | FR.12.35 | `ModelId` is also written by a sticky pick and by `create_session`. It may hold `default` (no `--model` flag, no fallback). |
 | FR.16.4 Caller tier resolution | FR.16.6 | The caller's model is resolved by the shared rule of FR.12.35. |
+| FR.16.1 Tier table ("Matching is case-insensitive substring search on the model ID string.") | FR.34.20 | An `api:` model has an **explicit, required tier** from its definition. The substring rule is never applied to it: an OpenRouter id such as `anthropic/claude-opus-…` is not tier 3 by its name. An `api:` id that is not in the registry is tier 0. |
+| FR.16.2 Enforcement, FR.16.6 | FR.34.20 | Same call sites. The tier of an API model comes from the registry through the tier resolver. |
+| FR.16.4 Caller tier resolution | FR.34.20 | The tier of an API-model session is its model's configured tier. |
+| FR.16.5 Turn model resolution ("determines `ollamaBaseUrl` and `disableTools` from model provider") | FR.34.10 | The route (Anthropic, Ollama or API) comes from the one route resolver. |
 
 ### New requirements
 

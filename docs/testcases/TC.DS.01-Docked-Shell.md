@@ -59,9 +59,43 @@ Related requirements: FR.6.11–FR.6.25, FR.29.19, FR.23.12, FR.23.13, FR.12.29.
 | TC.DS.51 | The last open item is answered, dismissed or closed while reading Focus: no switch; later item changes do not switch | AUTOMATED | UC.DS.15 | FR.6.25.1 |
 | TC.DS.52 | Items of the new session are still loading: no switch until loaded, then the switch happens; a failed load never switches | AUTOMATED | UC.DS.15 | FR.6.25.1 |
 | TC.DS.53 | The keyboard focus is the same control before and after the automatic switch; exactly one log line with the reason is written | E2E | UC.DS.15 | FR.6.25.4, FR.6.20 |
-| TC.DS.54 | Session view's tab selected: switching to a session with open items does not select Focus; switching back to a session without items does not re-select Focus | E2E | UC.DS.15 | FR.6.25.5 |
+| TC.DS.54 | *(Amended 2026-11-25, FR.6.25.5 to 6.25.9)* Session view's tab selected: opening a session with open items now selects Focus once, one log line; switching to a session without items does not; items arriving later never switch | E2E | UC.DS.15, UC.DS.16 | FR.6.25.5, FR.6.25.6 |
 | TC.DS.55 | Badge rule: a session whose only open items are Decided (badge 0) switches; closed items only also switches; one open Ask does not | AUTOMATED | UC.DS.15 | FR.6.25.3, FR.23.13 |
 | TC.DS.56 | Every route of switching counts: tree, Recent, Tags, the Recent drop-down and a session reference each trigger the check | AUTOMATED | UC.DS.15 | FR.6.25.1 |
+| TC.DS.57 | A session opened by a click in the tree puts the keyboard focus in the input box once it loaded; in a window that is not active (the `--test-window` instance) the input box gets the logical focus of its focus scope instead, which WPF turns into keyboard focus on activation (log `input box focus on open (logical, window inactive)`) | E2E | UC.DS.16 | FR.6.20 |
+| TC.DS.58 | Every user route requests the input focus: tree click or key selection, Recent tab, Recent drop-down, Tags tab, a session created from the tree | AUTOMATED | UC.DS.16 | FR.6.20 |
+| TC.DS.59 | No input focus for a session an agent created in the background, nor for a jump to an entry or Back, nor for the same session reopened | AUTOMATED | UC.DS.16 | FR.6.20 |
+| TC.DS.60 | No input focus while the input area is collapsed or hidden | AUTOMATED | UC.DS.16 | FR.6.20, FR.12.29 |
+| TC.DS.61 | Start-up restore: no input focus unless the window is active; no switch to Focus | AUTOMATED | UC.DS.16 | FR.6.20, FR.6.25.6 |
+| TC.DS.62 | A dialog or the Recent popup still open: the input focus waits until it closes | AUTOMATED | UC.DS.16 | FR.6.20 |
+| TC.DS.63 | A session with an open Ask/Critical/Todo/Alert and Focus tabbed with the Session view: Focus comes forward once the items loaded, one log line, no input focus | E2E | UC.DS.16 | FR.6.25.6, FR.6.25.8 |
+| TC.DS.64 | Each counted kind (critical, ask, todo, alert) triggers the switch; decided only, running only and closed only do not, and the input box takes the focus | AUTOMATED | UC.DS.16 | FR.6.25.6, FR.23.13 |
+| TC.DS.65 | Items arriving after the load, an answer or a refresh never switch the view | AUTOMATED | UC.DS.16 | FR.6.25.1, FR.6.25.6 |
+| TC.DS.66 | Focus docked beside the Session view, floating, auto-hidden or closed: no switch to Focus; the input box takes the focus | AUTOMATED | UC.DS.16 | FR.6.25.7 |
+| TC.DS.67 | Session with only decided items: stays on the Session view and the input box has the focus | E2E | UC.DS.16 | FR.6.25.6, FR.6.20 |
+| TC.DS.68 | While the items load nothing happens, then the switch happens once; a failed load never switches; a stale session never switches | AUTOMATED | UC.DS.16 | FR.6.25.6 |
+| TC.DS.69 | The Focus tab selected and the session has no open item: Session view comes forward (FR.6.25.4) and the input box takes the focus | AUTOMATED | UC.DS.16 | FR.6.25.9 |
+| TC.DS.70 | Jump to an entry or Back never switches to Focus | AUTOMATED | UC.DS.16 | FR.6.25.6 |
+| TC.DS.71 | Focus not selected, Session tab selected, items open: the switch selects Focus once, a second open of another session with items re-checks | AUTOMATED | UC.DS.16 | FR.6.25.6 |
+| TC.DS.72 | A session created from the tree takes the input focus after the dialog closed | AUTOMATED | UC.DS.16 | FR.6.20 |
+| TC.DS.73 | Reopening the shown session is not an open: nothing is requested | AUTOMATED | UC.DS.16 | FR.6.25.6 |
+| TC.DS.74 | The injected guidance, the `post_attention` description and schema tell agents to give paths relative to the working directory or absolute, never a bare name | AUTOMATED | UC.DS.17 | FR.23.4, FR.23.10 |
+| TC.DS.75 | The `cmx-orchestration` skill (Claude and Codex) tells workers to return paths relative to the working directory or absolute | AUTOMATED | UC.DS.17 | FR.23.10 |
+| TC.DS.76 | The wording agrees with what the client marks (a relative path needs a separator, a bare name only in backticks) | AUTOMATED | UC.DS.17 | FR.26.7 |
+| TC.DS.77 | Arming rule: armed only with the setting on, a guarded input (composer, Focus reply box, questionnaire text answer) focused and a Tessyn window in front; disarms on a focus move to another control, minimise, screensaver, setting off; an unexplained takeover keeps it armed | AUTOMATED (guard state machine with fake focus/foreground events) | UC.DS.18 | FR.6.26.1, FR.6.26.2 |
+| TC.DS.78 | Arming calls the lock and disarming the unlock, exactly once each; re-arming after the focus comes back locks again | AUTOMATED (fake native layer) | UC.DS.18 | FR.6.26.3 |
+| TC.DS.79 | A foreground change to a foreign window with no user input in the last 1 000 ms is taken back; a change 1 001 ms after a click is taken back, 999 ms after is not | AUTOMATED (fake clock) | UC.DS.18, UC.DS.19 | FR.6.26.4, FR.6.26.5 |
+| TC.DS.80 | User switches: a click, pen or touch tap outside Tessyn, Alt, Win, Ctrl+Esc and a Tessyn "open outside" action each make the change the user's and disarm; a click inside Tessyn does not count; injected input does not count | AUTOMATED | UC.DS.19 | FR.6.26.5 |
+| TC.DS.81 | Tessyn's own windows (floating panel, preview window, dialog, popup) and processes (daemon host, a process it started) are never taken back from | AUTOMATED | UC.DS.18 | FR.6.26.4 |
+| TC.DS.82 | After a take-back the same input has the keyboard focus with the same caret position and selection | AUTOMATED (view) + MANUAL | UC.DS.18 | FR.6.26.4 |
+| TC.DS.83 | Held keys: keys pressed while a foreign window is in front after an unexplained change are held and replayed in order after the take-back; keys of a user switch are never held; after 500 ms without a take-back they are released to the window in front and logged | AUTOMATED (fake hook events and clock) | UC.DS.18 | FR.6.26.6 |
+| TC.DS.84 | Limits: an elevated foreign window is not fought (log, disarm); 3 takeovers by the same window within 5 s stop the fight for 60 s (log), a fourth window is still taken back | AUTOMATED | UC.DS.18 | FR.6.26.7 |
+| TC.DS.85 | Settings: both toggles default on, the second disabled while the first is off, both survive a restart and apply at once (first off: no hook installed) | E2E (toggles and persistence) + AUTOMATED (hooks) | UC.DS.20 | FR.6.26.8, FR.6.26.10 |
+| TC.DS.86 | One log line per blocked takeover with process name, window title, outcome, time and held-key count; nothing is shown in the window | AUTOMATED | UC.DS.18 | FR.6.26.9 |
+| TC.DS.87 | Hooks are installed only while armed and removed on disarming | AUTOMATED (fake native layer) | UC.DS.20 | FR.6.26.10 |
+| TC.DS.88 | Real takeover: type in the composer while `tools\focus-thief.ps1` brings a Notepad window to the front after 3 s (plain `SetForegroundWindow`, then `AttachThreadInput`, then an injected Alt): the composer keeps every typed character, Notepad gets none; the same with a Focus reply box and with Focus floating | MANUAL (needs a real active window; `--test-window` never arms) | UC.DS.18 | FR.6.26.3, FR.6.26.4, FR.6.26.6 |
+| TC.DS.89 | Real switches: click Notepad, Alt+Tab, Win+number, a toast click, a touch tap, Ctrl+click a link in Tessyn: each switch happens and is not taken back | MANUAL | UC.DS.19 | FR.6.26.5 |
+| TC.DS.90 | An elevated window (an admin PowerShell started by the thief script) comes up: Tessyn does not fight it and logs | MANUAL | UC.DS.18 | FR.6.26.7 |
 
 ## FR → TC coverage
 | FR | Test cases |
@@ -80,4 +114,7 @@ Related requirements: FR.6.11–FR.6.25, FR.29.19, FR.23.12, FR.23.13, FR.12.29.
 | FR.6.22 | TC.DS.07, 25 |
 | FR.6.23 | TC.DS.27–40 |
 | FR.6.24 | TC.DS.41–47 |
-| FR.6.25 | TC.DS.48–56 |
+| FR.6.25 | TC.DS.48–56, 57–73 |
+| FR.6.20 (open focus) | TC.DS.57–66 |
+| FR.23.4, FR.23.10 (paths) | TC.DS.74–76 |
+| FR.6.26 (focus guard) | TC.DS.77–90 |

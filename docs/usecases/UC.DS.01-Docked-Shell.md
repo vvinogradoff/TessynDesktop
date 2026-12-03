@@ -81,3 +81,32 @@ Related requirements: FR.6.11–FR.6.23, FR.29.17–FR.29.26, FR.23.12, FR.23.13
 **Main flow:** 1. The User, reading Focus, picks another session in the tree (or Recent, Tags, the Recent drop-down, a session reference). 2. The Session view shows the new session and its Focus items load. 3. The session has no open items (badge count 0). 4. The Session view's tab is selected, as if the User had clicked Session or pressed Ctrl+1; the keyboard focus stays where it was; one log line says why.
 **Alternative flows:** **A1** — The new session has open items: Focus stays selected and shows them. **A2** — Focus is a side panel, floating or auto-hidden: nothing changes. **A3** — The User answers or dismisses the last open item while reading Focus: Focus stays (empty state). **A4** — The items are still loading, or the load fails: nothing changes. **A5** — The Session view's tab is selected and the User picks a session that has open items: it stays on the Session view, the badge shows the items. **A6** — The only open items are Decided: the badge is 0, so the switch happens.
 **Covers:** FR.6.25, FR.6.16, FR.6.23, FR.23.13, FR.23.16, FR.6.20.
+
+## UC.DS.16 — Opening a session puts the cursor in the input box, or shows Focus when something needs the User
+**Preconditions:** a session is shown or none. *Status: draft (Architect decision 2026-11-25, FR.6.20, FR.6.25 items 6 to 9).*
+**Main flow:** 1. The User opens a session: a click or key selection in the tree, a pick in the Recent tab, the Recent drop-down or the Tags tab, or creates a new session from the tree. 2. The Session view shows it. 3. The session has no open `critical`, `ask`, `todo` or `alert` item (or Focus is not tabbed with the Session view). 4. The input box takes the keyboard focus; the User can type at once.
+**Alternative flows:** **A1** — Focus is tabbed with the Session view and the session has an open item once the items loaded: the Focus panel comes forward (one log line), the keyboard focus is not moved. **A2** — Only `decided` items, or only running elevated runs: A1 does not apply, the Session view stays and the input box takes the focus. **A3** — Items arrive later while the User is on the Session view: nothing flips. **A4** — Focus is docked beside the Session view, floating, auto-hidden or closed: no switch; the input box takes the focus. **A5** — An agent creates a session in the background (`create_session`, `spawn_session`): nothing is selected, nothing moves. **A6** — The input area is collapsed: the input box takes no focus. **A7** — A dialog or the Recent popup is still open: the focus is taken after it closes. **A8** — The session is restored at start-up: no switch to Focus; the input box takes the focus only when the main window is active. **A9** — A jump to an entry or Back: neither the switch nor the focus.
+**Covers:** FR.6.20, FR.6.25, FR.6.16, FR.12.29, FR.23.13, FR.23.16.
+
+## UC.DS.17 — Agents give file paths the User can open
+**Preconditions:** an agent session posts a Focus item about a file. *Status: draft (Architect decision 2026-11-25, FR.23.4, FR.23.10).*
+**Main flow:** 1. The agent writes the path relative to its working directory or absolute (absolute for a file outside the working directory), in the text and in the `file` reference. 2. Focus marks the path and the User Ctrl+clicks it or presses the reference button (FR.23.18, FR.23.30). **Alternative flow:** a bare file name outside backticks is not marked; the guidance, the tool description and the schema tell agents so.
+**Covers:** FR.23.4, FR.23.10, FR.23.18, FR.23.30, FR.26.7.
+
+## UC.DS.18 — Another app pops up while the User types in Tessyn
+**Preconditions:** "Keep the typing focus in Tessyn" is on; the User types in the Session view's input box or in a Focus reply box; Tessyn is the foreground window. *Status: draft (FR.6.26).*
+**Main flow:** 1. Another app, without any click or key from the User, brings its window to the front (an updater, an installer, a chat app, a background tool). 2. Windows refuses it (layer 1), or Tessyn takes the foreground back at once (layer 2). 3. The caret is where it was, with the same selection. 4. The keys the User typed in the meantime appear in Tessyn's input in order (layer 3). 5. One log line names the app.
+**Alternative flows:** **A1** — The app's window is elevated, or UAC's secure desktop or the lock screen appears: Tessyn cannot take it back; it logs and stops guarding until the User comes back to a guarded input. **A2** — The same window takes the foreground 3 times within 5 s: Tessyn gives up on it for 60 s and logs that. **A3** — "Hold keys typed during a takeover" is off: layers 1 and 2 work, keys typed before the take-back go to the other app. **A4** — The foreground is not back within 500 ms: the held keys go to the window in front and the log says so. **A5** — A Tessyn window comes up (a preview window, a dialog, a floating panel): it is never taken back from.
+**Covers:** FR.6.26.1 to FR.6.26.7, FR.6.26.9.
+
+## UC.DS.19 — The User switches to another app
+**Preconditions:** as UC.DS.18. *Status: draft (FR.6.26.5).*
+**Main flow:** 1. The User clicks another window (or the taskbar, the tray, a notification; or taps it with pen or touch), or presses Alt+Tab, Win+Tab, Win+number, Win+D or the Win key. 2. The other app comes to the front as usual and the User's keys go there. 3. The guard disarms; Tessyn does nothing more until the User comes back to a guarded input.
+**Alternative flows:** **A1** — The User Ctrl+clicks a link or a file path in Tessyn, or opens an external editor or terminal from it: the browser or app that opens comes to the front and is not taken back from. **A2** — The User clicks a non-guarded control in Tessyn (the tree, a search box): the guard disarms, nothing is taken back. **A3** — Another process injects an Alt press or a click to get around the lock: it does not count as the User's, the window is taken back.
+**Covers:** FR.6.26.2, FR.6.26.3, FR.6.26.5.
+
+## UC.DS.20 — Turn the Focus guard on or off
+**Preconditions:** none. *Status: draft (FR.6.26.8).*
+**Main flow:** 1. The User opens Settings and changes "Keep the typing focus in Tessyn" or "Hold keys typed during a takeover". 2. The change takes effect at once and survives a restart.
+**Alternative flows:** **A1** — The first toggle is off: the second is disabled and no hook is installed.
+**Covers:** FR.6.26.8, FR.6.26.10.

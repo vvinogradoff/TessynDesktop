@@ -39,6 +39,19 @@ In Git Bash, `sed -i` on a CRLF file (for example `docs/requirements/*.md`, `doc
 
 **Fix:** use the Edit tool for docs edits. If it already happened to a file that was all CRLF before, `sed -i -b 's/$/\r/' <file>` restores it; check with `file` and `git diff --stat`.
 
+## Windows paths inside a Python heredoc run from Git Bash
+A `python - <<'EOF'` (or `cat > x.py <<'EOF'`) script whose string literals hold Windows paths with doubled backslashes (`%LOCALAPPDATA%\\Programs\\...`) arrived with single backslashes, so `\b` (as in `\bin`) became a backspace and the script's `assert old in s` failed after the earlier replacements had already been written.
+
+**Fix:** for any docs or code edit with Windows paths, use the Edit tool; for a script, write it with the Write tool and run `python -I <path>`.
 
 ## Python edit scripts through a bash heredoc: backslash escapes and quotes
 In a `python - <<'PY'` block run through the Bash tool, a C# `\n` in a Python string literal arrived as a real line feed, so the `assert old in s` check failed; a long heredoc with quotes can also end with "unexpected EOF". **Fix:** write the script with the Write tool (or build the backslash with `chr(92)`), then run `python <path>`. Prefer the Edit tool for one-line changes in CRLF files; `sed -i` on line 1 of an LF file leaves one CRLF line.
+
+## Bash tool: Python heredocs with quotes or backslashes (again, 2026-11-25)
+`python - <<'EOF'` / `cat <<'EOF'` blocks that contain C# with `'\'`, `'''` or many quotes failed with "unexpected EOF while looking for matching quote" (nothing ran), and in a block that did run `['\', '/']` lost a backslash. **Fix:** write the script with the Write tool into %TEMP% and run `python <file>`; for a one-line change use the Edit tool.
+
+## PowerShell: `git commit -F -` with a here-string pipes nothing (2026-11-26)
+`git commit -q -F - @'...'@` in the PowerShell tool passed the here-string as path arguments ("pathspec ... did not match any file"), nothing was committed. **Fix:** write the message to a file (`[IO.File]::WriteAllText($f, $msg)`) and run `git commit -F $f`, or use `git commit -m @'...'@`.
+
+## Bash tool hangs on simple `cd ...; ls` / `grep -r` in this tree (2026-11-26)
+Plain Bash calls (`cd /c/Projects/...; ls`, `grep -o ... | sort -u`) did not finish within 120 s and were moved to the background, several times in a row. **Fix:** use the PowerShell tool or the Grep/Glob tools for listing and searching.

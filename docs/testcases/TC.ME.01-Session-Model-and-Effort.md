@@ -22,6 +22,7 @@ Related requirements: [FR.12.35](/docs/requirements/FR.12-Input-and-Composer.md)
 ### TC.ME.03 — What the selectors show (`session.get`, `session.headers`) — FR.12.35; UC.ME.01, UC.ME.03
 - `SessionGet_LastUsed_ReportsSessionModelAndEffort_NotTheTranscript`.
 - `SessionGet_LastUsed_NoOwnModel_DirectoryOrAppModel`; `SessionGet_LastUsed_ModelNotInCatalog_Default`; `SessionGet_LastUsed_ModelInAnotherCase_ShownInCatalogForm`.
+- `SessionGet_LastUsed_DeletedApiModel_Default` (a deleted `api:` id reports `default`, FR.34.23, TC.AM.73).
 - `SessionHeaders_LastUsed_SameRule`.
 
 ### TC.ME.04 — The caller's tier (`AgentMcpServer` tests) — FR.16.6

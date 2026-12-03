@@ -46,3 +46,11 @@ The application allows any session to schedule a future turn against itself or a
 - **Validation at add time.** The same resolver as `session.send` checks them: an unknown model, effort or profile is rejected at once (`-32602`) and nothing is stored.
 - **Firing.** The turn runs with **exactly** the stored picks; a field that is absent is **not sent**, so the session's own resolution applies to it. Mailbox deliveries never carry picks. Schedules stored before the fields existed have none and behave as before.
 - **A pick that no longer resolves** (profile deleted, model left the catalog): the turn **still runs** on the session's own settings and the supervisor gets a mailbox note; the message is not lost. *(Decision flagged for the Architect: the alternative is to refuse the turn, as for a pin to a missing profile, ISSUE.013.)*
+
+---
+
+## Amendments and additions (API Models, 2026-12-01)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.14.13 Schedule picks ("**A pick that no longer resolves** (profile deleted, model left the catalog): the turn **still runs** on the session's own settings") | FR.34.23 | For an `api:` model the turn does **not** run on the session's own settings: it is refused, and the supervisor gets a mailbox note. A schedule pick of an unknown `api:` id or of a model whose key is missing is rejected at add time (`-32602`). |

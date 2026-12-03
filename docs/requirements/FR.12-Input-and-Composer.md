@@ -206,6 +206,16 @@ The Default profile cannot be removed (the Remove button never appears while Def
 | FR.12.4 Model persistence | FR.12.35 | The model is a setting of the session (`SessionNodeModel.ModelId`), kept from the user's pick. The directory's and the app's `SelectedModelId` are only the fallback. |
 | FR.12.12 Effort level selection | FR.12.35 | The effort is a setting of the session (`SessionNodeModel.Effort`), kept from the user's pick. `DirectoryNodeModel.SelectedEffortIndex` is not read. |
 | FR.12.29 Collapsible input area (Splitter) | FR.12.36 | The dragged height is kept **across restarts**, not only for the run of the app. |
+| FR.12.3 Model selection | FR.34.9 | The list has a third source: the API models of Settings > API Models. The order is Default, Claude, GPT, Local, **API**. |
+| FR.12.4 Model persistence | FR.34.23 | The revert to "Default" when a saved id is not in the list does not apply to `api:` ids as a way of running: a turn on an `api:` id that left the catalog is refused, never run on Claude. |
+| FR.12.5 Model flag injection, FR.12.14 Local model routing | FR.34.10, FR.34.11 | `--model <id>` is also an `api:<slug>` id. A route resolver builds the CLI route (Anthropic, Ollama or API) for the interactive turn, the headless turn, compaction, corrections and the streaming spawn. API turns get the environment of FR.34.11. |
+| FR.12.6 Profile selection, FR.12.14 ("Profile authentication (`CLAUDE_CONFIG_DIR`) and HTTPS proxy settings are **not** injected for Ollama-routed sessions.") | FR.34.12 | API sessions and Ollama sessions keep their profile and run with `CLAUDE_CONFIG_DIR` set to the session's profile folder, so a model switch finds the conversation. The profile picker stays visible for API models. The proxy variables are set as for an Anthropic session, with `NO_PROXY=127.0.0.1,localhost`. |
+| FR.12.14 ("Ollama models are also excluded from the Claude Assist fallback chain (FR.13.14)") | FR.34.24 | API models are excluded from Claude Assist and helper jobs in the same way. |
+| FR.12.20 Background ("small-fast") model routing | FR.34.11 | For an API-routed session `ANTHROPIC_SMALL_FAST_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL` and `CLAUDE_CODE_SUBAGENT_MODEL` are all the API model id. (Unlike Ollama, there is no second resident model to avoid.) |
+| FR.12.21 Local Tool Profile ("applied **only** when the directory's currently selected model is a local (`ModelProvider.Ollama`) model"), FR.12.22 (visibility), FR.12.23 | FR.34.21 | The Tools popup also applies to API models. Their default is **all tools**, not the lean set. A folder keeps one selection for local models and one for API models. |
+| FR.12.27 Profile pins | FR.34.12 | API sessions are pinned and resolved like Claude sessions. |
+| FR.12.34 Model catalogue refresh | FR.34.9 | `models.refresh` also re-reads the API models. No provider is called. |
+| FR.12.35 The session's model and effort ("a session whose model is not in the catalog is shown `default`, and a `default` sent back leaves its model as it is") | FR.34.23 | Unchanged for the display. The turn of a session whose stored model is a deleted `api:` id is refused with a message that names the model. |
 
 ### New requirements
 
@@ -233,6 +243,8 @@ The Default profile cannot be removed (the Remove button never appears while Def
 - **Unchanged.** FR.19.8: the selectors stay disabled while a Persistent Session Process is alive, and a live process keeps the model and effort it was started with. FR.12.15: a change takes effect from the next send.
 
 **FR.12.36 — The input area height is kept across restarts (WPF).** (Amends the *Splitter* bullet of FR.12.29.) The height the user drags the input area to is stored in the WPF client state (`InputAreaHeight`, one value for the client, like `CommandBarVisible`) when the drag ends, and used from the next start on whenever the area is expanded. Without a stored height the area has the height of its content, as before. A stored height that is not positive is ignored. The collapsed or expanded state itself is not stored (each view applies its default, FR.12.29).
+
+**FR.12.37 — `default` when Claude Code is not installed (v1.2.0).** (Amends the "A turn's model" rule of FR.12.35.) When the Claude CLI cannot be found and Codex can run (state **Codex default**, FR.33.21), a turn whose model resolves to *no flag* (a pick of `default`, a stored `default`, or no model at the session, directory and app levels) runs on the **default GPT model** of the catalog instead. Only the turn's resolution changes: stored model fields and `lastUsed.modelId` (`default`) are not rewritten, the picker's Default entry is tagged `codex` and Claude-engine models are not listed (FR.33.21), and a session pinned to a Claude-engine model keeps its pin and fails with the normal launch error. With neither CLI, a send that would run on Claude fails fast with the setup message (FR.33.21). With both CLIs, or with Claude only, nothing changes. Test cases: TC.CX.46–TC.CX.55 ([TC.CX.01](/docs/testcases/TC.CX.01-Codex-Engine.md)).
 
 ---
 

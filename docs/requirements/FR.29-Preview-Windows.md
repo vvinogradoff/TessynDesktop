@@ -12,8 +12,8 @@ The Architect works with two or more monitors and wants previews out of the main
 - Turning the toggle off closes every group window. Pinned windows (FR.29.8) stay.
 
 **FR.29.2 — Preview groups and Settings → Previews.**
-- A **preview group** has a **name**, one text of **patterns** (FR.29.3), an **Auto-close** switch (FR.29.9) and a remembered window placement (FR.29.6). Every group has its own window.
-- Settings has a **Previews** tab with the ordered list of groups. Columns: **Name**, **Patterns** (one text box; patterns are separated by spaces or commas) and **Auto-close** (check box). Buttons: **Add**, **Remove**, **Move up**, **Move down**, **Reset to defaults**, **Forget window positions** and **Clear browser data** (FR.27.8). The list order matters only as the tie-break of FR.29.3.
+- A **preview group** has a **name**, one text of **patterns** (FR.29.3), an **Auto-close** switch (FR.29.9), an **OS default** switch (FR.26.10) and a remembered window placement (FR.29.6). Every group has its own window.
+- Settings has a **Previews** tab with the ordered list of groups. Columns: **Name**, **Patterns** (one text box; patterns are separated by spaces or commas), **Auto-close** (check box) and **OS default** (check box, default off; FR.26.10: files of the group's extensions never open a preview, they open in the OS default app, the original file; any extension listed in a group, with the box on or off, is no longer on the never-launched list for the OS route). Buttons: **Add**, **Remove**, **Move up**, **Move down**, **Reset to defaults**, **Forget window positions** and **Clear browser data** (FR.27.8). The list order matters only as the tie-break of FR.29.3.
 - **Save** validates the list: an empty name, two groups with the same name, a group without a valid pattern, or a pattern that is neither of the forms in FR.29.3 is refused with a message that names the group and the pattern; nothing is saved until the list is valid. Saving drops the remembered placements of groups that no longer exist. The tab counts as an unsaved change for the close guard (FR.4.7).
 - **Reset to defaults** puts the default list below into the tab. Like any edit in the tab it takes effect with **Save** and is dropped with Discard.
 - **Forget window positions** deletes every remembered placement at once, after the user confirms. The groups stay; the next window of each group opens at the first-time position (FR.29.5).
@@ -117,7 +117,7 @@ The Architect works with two or more monitors and wants previews out of the main
 | FR.29.5 The group window | FR.29.15 | The window can be resized from every edge and corner. |
 
 **FR.29.14 — File controls in the title bar.** In a file preview window there is no header row under the title bar: the window title already names the file.
-- **Source** (a toggle, only for markdown) and **Open in default app** (only for the types FR.23.18 allows) are icon buttons in the title bar, **left of the title**, with tooltips.
+- **Source** (a toggle, only for markdown) and **Open in default app** (for every file that is not refused, FR.23.18 as amended by FR.26.10; it opens the original file, the cache copy only as the fallback; a program or script shows its folder unless its extension is listed in a group) are icon buttons in the title bar, **left of the title**, with tooltips.
 - Progress with Cancel and the messages appear under the title bar only while there is something to show.
 - The web preview keeps its browser bar (FR.27.4, FR.27.10).
 - The preview pane in the main window keeps its header as before.
@@ -215,3 +215,4 @@ Status: Specified and approved 2026-11-18; built 2026-11-18 on branch `wpf/previ
 | FR.29.19 the docking area right of the session tree | FR.6.11 | The docking area is the whole window content between the title bar (with banners) and the status bar. |
 | FR.29.24 Theme | FR.6.21 | The theme now covers the whole shell and is specified there. |
 | FR.29.5, FR.29.14, FR.29.18 file content and **Source** "only for markdown" | FR.26.8 | Source is also shown for an html file, which is rendered by the same renderer in windows, docked group panels and the default Preview panel. Approved 2026-11-19 (A31). |
+| FR.29.14, FR.29.20 **Open in default app** (the FR.23.18 types, the cache copy) and the group settings (FR.29.2) | FR.26.10 | The button shows for every file that is not refused and opens the original; the Previews tab gets an **OS default** column; a file of an OS default group never opens a preview tab, window or panel (2026-11-25). |
