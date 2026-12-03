@@ -1310,3 +1310,114 @@ Architect decision 2026-11-20. Docs: FR.15.16–FR.15.20, FR.23.31, FR.23.32, FR
 - [ ] Manual TC.ER.64 and TC.ER.65 by the Architect (real prompt, stop, the E2E suite from a worktree)
 - [ ] Proposal to the Architect: the `CLAUDE.md` E2E paragraph (wording in FR.15.20); `CLAUDE.md` is not edited by this phase
 - [ ] Summary document `docs/features/elevated-runs.md` after the build (offered, not drafted)
+
+## FR.33 — GPT sessions through the Codex CLI (draft 2026-11-22, Architect decision A1: native app-server engine)
+
+- [DONE] Architect review of FR.33, UC.CX.01, TC.CX.01, tdcp-spec 10.A14 and the glossary rows; decisions D1–D7 in FR.33
+- [DONE] User: install Codex 0.171.x and sign in with ChatGPT (winget `OpenAI.Codex`, ChatGPT Plus)
+- [DONE] Spike FR.33.20 items 1–11 against a real Codex; FR.33 corrected with the answers (TC.CX.45; report `.codex-work/spike-report.md`). Open: npm and official-installer paths
+- [DONE] Archive the 10 spike threads in `%USERPROFILE%\.codex` (Architect A7; `thread/archive`, now in `archived_sessions\`)
+- [ ] Phase 1: the `ISessionEngine` seam with today's Claude code behind it, no behaviour change (FR.33.1, TC.CX.02). Built on `feat/fr33-engine-seam` (`9325f13`, review fixes `2a62e43`; review 0 blocker/0 major/3 minor, all fixed); pipelines not merged (not needed). **WPF E2E owed.**
+- [ ] Phase 2a: Codex app-server client, DTOs, host, turn mapper, locator, in-process fake. Built on `feat/fr33-codex-client` (`413c0f9`, 89 tests); merged with phase 1 into `feat/fr33-codex` (`4c4ad9a`, worktree `Tessyn-wt-codex`)
+- [ ] Phase 2b built on `feat/fr33-codex` (`15e6846`, 54 new tests, one live GPT turn OK); singletons `CodexHostPool` and `CodexSessionEngine` approved by the Architect (A8), config builder to Transient
+- [ ] Phase 3 built on `feat/fr33-codex` (`0e6b9bd`, 60 new tests; live read check OK); singletons `CodexProfileService`, `CodexModelCatalog`, `CodexUsageService` approved by the Architect (A9); review of 2b+3: 0 blocker / 5 major / 9 minor, fixes running on `feat/fr33-codex-fixes` (worktree `Tessyn-wt-codexfix`), to be merged with 5a
+- [ ] Phase 5a (TDCP 10.A14 daemon side, typed client API) built `747240f`; review fixes merged into `feat/fr33-codex` as `e1bd512` (Core 4304 + 14 junction, WPF 2739, Web 146, Web E2E 24/1 skip). tdcp-spec 10.A14 "As built" updated; `client.hello` `codex` status decided for all clients
+- [ ] Phase 5b WPF built on `feat/fr33-wpf` (`1107c8b`, E2E `a7058f5`; WPF 2785, 46 new); merged with 5c into `feat/fr33-codex` as `e16706f`. Integration round `081d00c`: ChatGPT "Sign in again" in the status-bar flyout and the composer auth banner (FR.33.13); merged branch green (Core 4307 + 14 junction, WPF 2796, Web 156, Web E2E 33/1, ClientApp build + vitest 124). WPF E2E pinned for the Architect (elevated): quick Codex pass green (A10, 2026-11-23), full run in progress
+- [ ] Merge master into FR.33: done on `feat/fr33-master-merge` (`fd456fa` + golden fix `643f595`; Core 4603 + 14 junction, WPF 2855, Web 157, Web E2E 37/1, vitest 157). WPF E2E on the merge: 192/201; the merge adds no failures. 5 flaky, 2 fail on master alone (`TCCR24`, `TC_DS_49_54`), 2 fail on FR.33 alone (`TC_CX_40` no tool lines in the live row, `TC_CX_41`). Fixed (`65ca66c`, `f949010`, `1cbf8a7`, `348e4fc`, `f4dabfd`, `ec1186c`, `87f115c`); final full run `da1a99e5` 199/201 (2 timing-flaky). Latest master `31ef9cc` merged as `524274f` (clean; non-E2E suites green). [DONE] master fast-forwarded to `524274f` (A20, 2026-11-23). [DONE] main-tree build at `524274f` (A21; the app installs on next close). [DONE] Tessyn Web deployed 2026-11-23 from master `524274f` (agents run the npm build, Architect decision A23); health OK, link online. Open: Architect commits the FR.33 docs drafts; manual TC.CX.43/44 with the real plan after the app restart
+- [ ] Phase 5c Web built on `feat/fr33-web` (`9574bcf`; daemon `client.hello.codex` `7f4fcb0`; E2E harness `2f7a123`): Web 156, Web E2E 33/1 skip, vitest 124, Playwright 57. Note: the in-process fake app-server is copied into `Tessyn.Web.E2E.Tests/Harness/Codex/` (no csproj reference allowed) and must be kept in step. Deploy after the master merge (ask the Architect)
+- [ ] WPF E2E for phases 1–5 (one elevated run by the Architect), then merge to master
+- [ ] Phase 2 (overall): Codex engine: app-server host per profile, handshake, threads, turns, event mapping, stop, server requests, crash handling; fake app-server for tests (FR.33.6–FR.33.8, FR.33.11, FR.33.19)
+- [ ] Phase 3: catalog (model/list, efforts per model), ChatGPT profiles (sign-in, pins, inherit rule, switch), plan usage, errors, GPT tiers (FR.33.2–FR.33.5, FR.33.10, FR.33.13, FR.33.14)
+- [ ] Phase 4: MCP per thread (cmx and registry), instructions per engine, skill provisioning, orchestration rules, compaction (FR.33.9, FR.33.12, FR.33.15, FR.33.16)
+- [ ] Phase 5: TDCP 10.A14, WPF (pickers, hidden toggles, Settings Codex and ChatGPT profiles), Web (FR.33.17)
+- [ ] Tests TC.CX.01–TC.CX.42 (unit, fake, contract, VM, WPF and web E2E); manual TC.CX.43–TC.CX.44 with the real plan
+- [ ] Summary document `docs/features/codex-engine.md` after the build (offer)
+
+## Open in the OS default app (FR.26.10, branch wpf/open-default, 2026-11-25)
+- [DONE] FR.26.10 Daemon: `AbsolutePath` on `FilePreviewResult` and on the Focus file reference (loopback only), tiff in the type map, relay refuses tiff
+- [DONE] FR.26.10 Open policy as deny-list with group override; original launcher (checks, folder-select, fallback to the cache copy), logging variant for `--test-window`
+- [DONE] FR.26.10 Preview groups: OS default option (model, settings row, router)
+- [DONE] FR.26.10 Gestures: transcript Ctrl+Shift+click and path menu, Focus card text and file reference, preview buttons
+- [DONE] FR.26.10 Tests TC.LK.68-TC.LK.85 (unit, page script; WPF E2E WpfOpenDefault* passed 2026-11-25, run 221415fc)
+- [ ] Architect: approve the FR.26.10 docs amendments (FR.26, FR.23.18, FR.29, glossary, UC.LK.10, TC.LK.68-85)
+
+## Phase — Session open: input focus, auto-Focus, path wording (FR.6.20, FR.6.25.6-9, FR.23.4, FR.23.10; Architect decisions 2026-11-25)
+
+Branch `wpf/session-open-focus`. Docs (draft, uncommitted): FR.6.20 and FR.6.25 amendments, FR.23.4/23.10 wording, UC.DS.16-17, TC.DS.57-76.
+
+- [DONE] WPF: the input box takes the keyboard focus after the user opens a session (tree, Recent, Tags, Recent drop-down, new session); deferred while a dialog or the Recent popup is open; not for agent-created, jump/Back, collapsed input, start-up restore unless the window is active (FR.6.20)
+- [DONE] WPF: Focus comes forward once when the opened session has open critical/ask/todo/alert items and Focus is tabbed with the Session view; log line (FR.6.25.6-9)
+- [DONE] Core: path wording in the guidance, the post_attention description and schema, the cmx-orchestration skill (Claude and Codex) (FR.23.4, FR.23.10)
+- [DONE] Unit tests: SessionOpenFocusTests (TC.DS.57-73), AttentionPathWordingTests (TC.DS.74-76)
+- [DONE] WPF E2E TC.DS.54, 57, 63, 67 in WpfFocusAutoSwitchE2ETests (passed 2026-11-26, run 91d627f1)
+- [ ] Architect: approve the docs amendments; FR.6.25 header status line and the FR.6.16 note still say "not the other way"
+
+
+## Focus guard: keep the typing focus in Tessyn (FR.6.26; Architect A1, A2 2026-11-26)
+
+Docs (draft, uncommitted): FR.6.26 in FR.06, UC.DS.18-20, TC.DS.77-90, glossary "Focus guard".
+
+- [DONE] FR.6.26.2 Arming: setting on, guarded input focused (composer, Focus reply box, questionnaire text answer), Tessyn in front; deactivation is not a focus move
+- [DONE] FR.6.26.3 Layer 1: LockSetForegroundWindow while armed, again after each take-back
+- [DONE] FR.6.26.4-5 Layer 2: foreground hook, take-back via AttachThreadInput; user switch = real click outside, Alt, Win, Ctrl+Esc, Tessyn launches, minimise/close (1 000 ms)
+- [DONE] FR.6.26.6 Layer 3: low-level keyboard hook holds keys, replays them in order after the take-back; 500 ms timeout releases them
+- [DONE] FR.6.26.7 Limits: elevated / no window not fought; 3 takeovers in 5 s = 60 s pause
+- [DONE] FR.6.26.8 Settings tab "Typing focus" (two switches, default on); FR.6.26.9 one log line per blocked takeover; FR.6.26.10 hooks only while armed, own thread
+- [DONE] Unit tests: FocusGuardPolicyTests, FocusGuardControllerTests, FocusGuardSectionViewModelTests (TC.DS.77-87)
+- [DONE] tools\focus-thief.ps1 for the manual checks
+- [ ] Manual TC.DS.82, TC.DS.88-90 in the real app (needs the installed build after the A15 restart)
+- [DONE] WPF E2E for the Typing focus tab (TC.DS.85, WpfSettingsE2ETests; passed in full run 08ef2796, 203/211; 7 of the 8 failures passed on rerun d195d098, HostProcessE2ETests also failed before this branch)
+- [DONE] Architect approved the FR.6.26 docs (A2); status line updated
+- [ ] Architect: commit the FR.6.26 docs and merge branch wpf/focus-guard
+
+## API Models (FR.34)
+
+Architect decisions A1 and A3 of 2026-12-01 are in. Docs (applied to `docs\` 2026-12-01, awaiting commit): FR.34, UC.AM.01, TC.AM.01, the two business-analysis documents, and the amendments to the area files. Spikes done: `.apimodels-work\spike\` (pass-through, translation fixtures, R10–R12). Phase 1: OpenRouter first, OpenAI translation included. Usage and cost display for API models is deferred (FR.34.17).
+
+- [DONE] Architect: approve the FR.34 docs and the amendments, including the removal of prices from FR.18.7 and FR.18.2 (Focus A4, 2026-12-01).
+- [ ] Architect: commit the applied FR.34 docs and amendments.
+- [DONE] Translator library: Anthropic Messages to and from OpenAI Chat Completions, against the recorded fixtures (FR.34.16). Commit 35e45f7.
+- [DONE] Key store, admin methods and Settings tab: `ApiModelDefinition`, `IApiKeyStore`, `apiKeys.*`, `apiModels.*`, `apiModels.admin`, `apiModels.changed`, the tab, the key dialog and its `key:` script entry, the Save flow, Test (FR.34.2–FR.34.8, FR.34.26).
+- [DONE] Route resolver, CLI environment and profile folder, including the Ollama `CLAUDE_CONFIG_DIR` fix (FR.34.10–FR.34.12, FR.34.19).
+- [DONE] Gateway: the listener route, tokens, Origin, errors, `count_tokens`, proxy, pass-through, and the translation wiring (FR.34.14–FR.34.17).
+- [DONE] Catalog, pickers, tiers, Tools popup, orchestration, failure rules, Claude Assist exclusion, web group; remove the price dead code (FR.34.9, FR.34.18, FR.34.20–FR.34.25).
+- [DONE] Streaming restart on a route change (FR.34.13).
+- [DONE] E2E and manual OpenRouter checks (FR.34.27):
+  - Fake upstreams, fake `claude` and TC.AM.01–TC.AM.82 are all green on `feat/api-models`.
+  - The WPF E2E suite passed across three elevated rounds (2026-12-01/02).
+  - Manual TC.AM.83–TC.AM.86 with the real OpenRouter key passed, including a vision re-check.
+- [DONE] Merged into master (`8a4b1ef`) and master into `wpf/focus-guard` (`5c285e0`). The main tree is built for self-update; the suites are green apart from the known baseline. The API worktrees and branches are removed, and the E2E logs are kept in `.apimodels-work\e2e` (Architect decision A9, 2026-12-02).
+- [DONE] "Image input" (`SupportsVision`) defaults to on for new API models (A9, 2026-12-02). FR.34.2 is updated.
+
+### Provider usage (FR.34.28–FR.34.33)
+
+Architect direction of 2026-12-02 (Focus A2): a well-known-provider list (Venice, OpenRouter); Venice polls `GET /api_keys/rate_limits` with the inference key, on human-prompt send + every 5 min while a tracked session runs; bottom bar = credits-left %, top bar = USD-used % (cumulative, no reset). OpenRouter = today/month in dollars, fill vs the key limit. Source of truth = the open session's API model (not a standalone setting). Docs-first.
+
+Architect decision A4 (2026-12-02): an untracked API model answers `usage.get` with the ordinary profile result; an unknown id is -32602. Architect decisions A6 (usageText on the wire) and A7 (Venice `USD left $<n>`), 2026-12-02.
+
+- [DONE] Architect: review and approve FR.34.28–FR.34.33, UC.AM.02, TC.AM.02, the tdcp-spec 10.A15 additions, the glossary terms and the business-analysis note (approved 2026-12-02: 'go ahead and implement').
+- [ ] Architect: commit the provider-usage docs (FR.34.28–FR.34.33, UC.AM.02, TC.AM.02, tdcp-spec 10.A15, business-analysis note).
+- [DONE] Implement provider usage: the provider list + host detection, the key-store recipient that polls without returning the key, the two-tracked-provider readers (Venice baseline + OpenRouter windows), `UsageWindowDto.usedUsd`/`isCumulative`, the fetch-on-`session.send` + 5-min timer, and `usage.get` with `modelId` (commit 48a5666).
+- [DONE] WPF status bar: dollars-mode labels (`Today: $1.23`), the cumulative window without a reset suffix, and switching bars on a tracked-provider API session.
+- [DONE] Remaining-balance line (UsageText) in WPF and web — FR.34.31, Architect decision A6: additive UsageResult.usageText. (48a5666; Venice USD-only line A7 in 05b5694)
+- [DONE] Web: render `engine: "api"` usage bars with the amount label and cumulative reset hidden.
+- [DONE] Tests TC.AM.87–TC.AM.100 (105 daemon, WPF view-model, web vitest; full WPF E2E 216/216 on 2026-12-02)
+- [ ] Manual TC.AM.101–TC.AM.102 with the real Venice and OpenRouter keys
+
+## FR.16 batch 2026-12-03 — Orchestration across model domains
+
+Architect decisions A1 (Q1–Q12) of 2026-12-03 are in the docs: FR.16.7–FR.16.17, UC.DOM.01, TC.DOM.01 and the amendments to FR.4, FR.12, FR.15, FR.33, FR.34 and TC.CX/TC.AM. Draft, awaiting review. Docs first; the code waits for the Architect's approval.
+
+- [ ] Architect: review the docs, including the supervisor's calls S1–S7 of FR.16, and commit them.
+- [ ] Domain resolver (`ISessionModelCatalog.DomainOf`) and the API host helper (FR.16.7).
+- [ ] Reach table settings model `OrchestrationReach` and its defaults (FR.16.8).
+- [ ] Policy service: reach check, normalisation, roster excerpt (FR.16.8, FR.16.11, FR.16.13).
+- [ ] Running-turn model registry on both turn paths (FR.16.10).
+- [ ] On-demand Ollama re-read, 30 s (FR.16.12).
+- [ ] Enforcement in `AgentMcpServer`: model required, order of checks, refusal texts and logging (FR.16.9, FR.16.11, FR.16.13).
+- [ ] `list_models` tool (FR.16.14).
+- [ ] Guidance texts: tool descriptions (`Constants.Agent.ProviderGuidance`) and both `cmx-orchestration` skills (FR.16.15).
+- [ ] WPF Settings grid, Settings > General > Orchestration (FR.16.16).
+- [ ] TDCP settings wire: `orchestrationReach`, `orchestrationReachAreDefaults`, `resetOrchestrationReach` (FR.16.16).
+- [ ] Unit, integration and E2E tests (FR.16.17, TC.DOM.01).
+- [ ] Manual checks of FR.16.17.

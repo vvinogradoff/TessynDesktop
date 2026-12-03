@@ -29,7 +29,7 @@ Sessions have no record that the user has seen an ask, so they re-raise it: in t
 - **Never deleted by Tessyn**, the same no-cascade policy as FR.1.7.
 - The store takes its root directory in the constructor, so tests use a temp dir. `IAttentionService` is a Singleton (it owns the cache and serialises writes).
 
-**FR.23.4 — `post_attention` tool (cmx MCP server):** Input schema:
+**FR.23.4 — `post_attention` tool (cmx MCP server):** *(Amended 2026-11-25: the tool description and the schema say that a file path in the text or in a `file` ref is relative to the session's working directory or absolute, never a bare name; see FR.23.10.)* Input schema:
 
 ```
 items   (array, required, 1–30) of objects:
@@ -107,9 +107,10 @@ This matches the `notify_user` policy (FR.21.19). `list_attention` returns `No i
 - Independently of the notification, every **created** item plays the Focus item sound (FR.22.1; one per burst, per-session switch); updates and closes are silent.
 
 **FR.23.10 — Guidance (hidden instruction block, once per fresh session):**
+- *Amended 2026-11-25 (Architect, paths):* every file path an agent writes in an item (body, `title` or `file` ref `path`) is **relative to the session's working directory or absolute**, never a bare file name or relative to another folder; prefer absolute for files outside the working directory; documents the user should read or edit always get such a path. The WPF client marks a path as openable (FR.26.7, FR.23.30) when it has a drive letter or a leading separator, or is relative **with a folder separator** (`docs/plan.md`); a bare name (`plan.md`) only inside backticks. The wording appears in the text above, in the `post_attention` tool description and schema (FR.23.4: `path`, `refs`), and in the `cmx-orchestration` skill where it tells workers to return paths.
 - New `Constants.Instructions.AttentionGuidance`, emitted when `IsAgentToolsEnabled && IsNewSession && !IsWorkerSession`. It is session policy, so it uses the same gate as `NoWorkflowTool`. The `mcp__cmx__` prefix is built from `Agent.McpServerName`, as the existing constants do. Text:
 
-  > The user has a Focus view beside this session's output. Pin anything they need there with `mcp__cmx__post_attention`: `critical` — they must know immediately (it notifies them at once); `ask` — you need their answer, decision or approval; `todo` — something only they can do; `alert` — worth knowing, no reply needed; `decided` — a call you made for them so work isn't blocked, which they may want to override. Write each item so it stands on its own: the user may read it days later without this conversation. Post each item once — it stays pinned until resolved, so don't restate pinned items in later replies; refer to them by id. When the user answers an item in conversation, or it no longer applies, call `mcp__cmx__resolve_attention`.
+  > The user has a Focus view beside this session's output. Pin anything they need there with `mcp__cmx__post_attention`: `critical` — they must know immediately (it notifies them at once); `ask` — you need their answer, decision or approval; `todo` — something only they can do; `alert` — worth knowing, no reply needed; `decided` — a call you made for them so work isn't blocked, which they may want to override. Write each item so it stands on its own: the user may read it days later without this conversation. Give every file path, in the text of an item and in `file` references alike, either relative to your working directory or absolute (an absolute path for files outside it); never a bare file name or a path relative to some other folder; for a document the user should read or edit (a `.md`, a plan, a report) always give such a path. Post each item once — it stays pinned until resolved, so don't restate pinned items in later replies; refer to them by id. When the user answers an item in conversation, or it no longer applies, call `mcp__cmx__resolve_attention`.
 
 - **Amends `TelegramNotifyGuidance` (FR.21.3).** Gate unchanged. New text:
 
@@ -209,7 +210,7 @@ Behaviour: clicking an option puts the option text in the card's reply box (repl
   - **Focus view.** A column beside the transcript lists the open items of the selected session, newest first. A header button "Focus (n)" shows or hides it; it is resizable and remembers its width. A card shows the kind chip (Critical, Ask, Todo, Alert, Decided), the id, the title, the markdown body, the references, the option buttons, a "Recommended" button, a reply box, Reply and Dismiss ("Dismiss" for Ask and Todo, "Got it" for the others). "Send answers (n)" sends every non-empty reply box in one `attention.reply`. The view updates live (`attention.changed`, resync); the card being typed in keeps its focus and text, and unsent text is kept per session and item. Bodies are native elements built from the markdown tree; raw HTML is shown as text and images show as "[image]".
   - **Entry reference.** Opens the target session at the entry (`aroundEntryId`) and highlights the quote (or outlines the entry when the quote cannot be found in the rendered text). A Back button returns across sessions (client stack of 50). A plain tree selection starts a new trail and closes the preview. An entry that no longer exists gives a dismissible notice and changes nothing. After a jump the page loads newer entries on demand, one page per request; a failed request shows "Could not load newer entries" with a Retry button and is never retried by itself.
   - **File reference and preview pane.** Opens the preview pane with the `refId` handle. It reads in 512 KB chunks with progress and Cancel. Limits: text and markdown 2 MB (the first 2 MB are shown, with a note), image 25 MB, video 500 MB, PDF 100 MB; above the limit a message and no content. Markdown is rendered (raw HTML off, http(s) links only, images as alt text) with a Source toggle. Text, code, svg, html and scripts are shown only as text. Images and video play from the preview cache. A PDF is not downloaded for the preview; "Open in default app" fetches it. The pane runs in an in-private WebView2 controller with its own strict policy.
-  - **"Open in default app"** is offered only for md, markdown, txt, png, jpg, jpeg, gif, webp, bmp, mp4, webm, mov, m4v, ogv and pdf, and only for a file the client itself wrote to its preview cache under the fixed name `content.<ext>`. Names with control or spoofing characters, non-ASCII extensions, trailing dots, alternate data streams and reparse points are refused. Executables and scripts are never launched.
+  - **"Open in default app"** (amended by FR.26.10, 2026-11-25; the former allow-list of md, markdown, txt, png, jpg, jpeg, gif, webp, bmp, mp4, webm, mov, m4v, ogv and pdf is gone) is offered for every file that is not refused, and opens the **original file** (the path the daemon resolved, loopback only) in the OS default app; only when the original cannot be reached does the preview-cache copy under the fixed name `content.<ext>` open instead. Names with control or spoofing characters, non-ASCII extensions, trailing dots, alternate data streams and reparse points are refused. Programs, scripts and shortcuts (the never-launched list of FR.26.10) are **not launched**: their folder opens with the file selected, unless the extension is listed in a preview group.
   - **Url reference.** Opens through the URL policy (http and https only); anything else gives a notice.
 - **Implemented on the web (2026-11-15, merge `b59b14f`, live since the A19 deploy; reports `.wpf-work/290-web-refs-ui.md` and `290b-web-refs-fixes.md`).** Focus cards list their refs. An entry ref loads `session.entries { aroundEntryId, limit: 40 }`, scrolls to the entry and marks the quote (the CSS Custom Highlight API for rendered entries, exact offsets for user entries). The window is anchored: live appends are not fetched, "Load later" and "Jump to latest" appear, and sending from an anchored window reloads the tail first. Back is a stack of 40 (across sessions) with a "Back to <session>" bar. A file ref opens the preview sheet (a dialog with a focus trap; `file.read` chunks with progress; limits text and markdown 2 MB, image 30 MB, video 60 MB, PDF 50 MB; markdown sanitised, svg and html only as text; the blob type follows the file kind and the daemon's mime; a PDF needs a click to load). A url ref is a link (`rel=noopener noreferrer`).
 - **Web contract.** `file.read`, `file.preview`, `session.entries` with `aroundEntryId` and `attachment.list` are open on the relay; the web contract is 24 methods (`docs/refactoring/tdcp-spec.md` section 9.8). The FR.25 text is not amended by this change.
@@ -342,6 +343,7 @@ Why: a project rule such as CLAUDE.md's "ask in plain text" was written to avoid
 | FR.23.13 Focus badge | FR.6.16 | Shown on the Focus button and on the Focus panel's tab whenever the count is above 0. |
 | FR.23.21 Send answers (n) in the session header | FR.6.16 | Moves to the top of the Focus panel; enabling rule and Ctrl+Enter (FR.23.22) unchanged. |
 | FR.23.18 detail: Open in default app only for md, markdown, txt, images, video and pdf | FR.26.8 (A33) | html and htm are added to the allow-list (2026-11-20): the preview-cache copy opens in the default browser; executables and other scripts stay blocked. |
+| FR.23.18 detail and FR.26.8 (A33): the allow-list and the preview-cache copy | FR.26.10 | The allow-list becomes a deny-list (never-launched programs, scripts and shortcuts, shown in their folder instead), and the **original file** opens, with the cache copy only as the fallback (2026-11-25). Focus file references also open with Ctrl+Shift+click and a context menu entry. |
 | FR.23.18 preview pane: "Text, code, svg, html and scripts are shown only as text"; Source "for markdown" | FR.26.8 | html is shown rendered (static policy) with a Source toggle; svg, code and scripts stay text. Approved 2026-11-19 (A31). |
 
 ---
@@ -382,6 +384,143 @@ Feature: [FR.15.16–FR.15.20](/docs/requirements/FR.15-Agent-Orchestration.md).
 - **Other clients.** The same facts and the read-only note on Tessyn Web; the status changes arrive through `attention.changed` (FR.23.16). WPF also listens to `elevated.changed` (tdcp-spec 10.A13) to move between the states without waiting for a refresh.
 - **Docked shell and previews.** The card lives in the Focus panel like any card (FR.6.16) and works in a floating Focus panel. Auto-close rules of previews (FR.29.9) don't apply.
 - **UI Automation.** The command block's name is `Command`, the reason's `Reason`, the folder's `Working directory`; E2E tests read them (TC.ER.01).
+
+## Additions (2026-11-22, questionnaires)
+
+The Architect asked for a way for a session to put a list of questions to the User in one Focus item, each with the recommended answer filled in, which the User may keep or override. Plans for large changes often end in a block of questions. Today those arrive as one long body and one reply box, and the User has to restate each question to answer it.
+
+**FR.23.33 — Questionnaire on an item.** An `ask` or `critical` item may carry a **questionnaire**: an ordered list of 1–20 questions (`AttentionItemModel.Questions`). Each question has:
+- **Number:** 1, 2, 3… in posting order (shown as `Q1`, `Q2`…).
+- **Type** (`AttentionQuestionType`):
+  - `YesNo`;
+  - `Single`: pick one of 2–4 choices;
+  - `Multi`: pick any of 2–4 choices, including none;
+  - `Text`: free text.
+- **Text:** the question, one or more lines, up to 500 characters.
+- **Choices:** for `Single` and `Multi` only. 2–4 labels, each up to 100 characters and unique within the question (case-insensitive), shown with the letters A–D in order.
+- **Recommendation** (optional):
+  - `YesNo`: yes or no;
+  - `Single`: one of its choices;
+  - `Multi`: any subset of its choices;
+  - `Text`: a text of up to 1,000 characters.
+
+Rules:
+- An item with a questionnaire has no item-level `options` or `recommendation` (FR.23.4). Its body stays, for the context (e.g. the plan), and so does its reply box, for an optional note.
+- A questionnaire on any other kind is rejected.
+- Re-posting an open item (FR.23.4 dedupe) replaces its whole questionnaire.
+
+**FR.23.34 — `post_attention` input (additive).** Each item in `items` accepts an optional `questions` array (1–20):
+```
+type                 string, required: yes_no | single | multi | text
+question             string, required, <= 500 chars after trimming, not empty
+choices              array of string: required for single and multi (2-4, unique), not allowed otherwise
+recommended          string, optional: "yes"/"no" for yes_no, one of the choices for single, the text for text; not allowed for multi
+recommended_choices  array of string, optional: multi only, a subset of choices
+```
+- **Validation.** Any violation is a tool error naming the item and the question (`items[0].questions[3]: ...`), and nothing is posted, as for the other FR.23.4 checks.
+- **Matching.** Choices and recommendations are compared case-insensitively after trimming, and stored with the choice's own spelling.
+- **Result line.** For an item with a questionnaire it ends with ` with <n> questions` (e.g. `A12 posted (ask) with 7 questions.`). Here and in FR.23.38 the noun is singular for one (`with 1 question`).
+- **Tool description** gains:
+
+  > An ask can carry a questionnaire: up to 20 questions, each yes_no, single (2-4 choices), multi (2-4 choices) or text, with your recommended answer filled in; the user keeps or overrides each one and answers them all in one reply. Use it whenever you need several decisions at once — put the context in body and the questions in questions, not in body.
+
+- **Guidance** (`AttentionGuidance`, FR.23.10 and FR.23.24) gains:
+
+  > When you need several decisions at once, post one ask with a questionnaire (questions, each with your recommended answer) instead of listing the questions in the body.
+
+**FR.23.35 — The questionnaire on a card (WPF and Tessyn Web).** Below the body, each question is a block: `Q<n>` and the question text (selectable, FR.23.20), followed by its control.
+- **Controls by type:**
+  - `YesNo`: two toggle buttons, **Yes** and **No**, working as a radio group.
+  - `Single`: one toggle button per choice, labelled `A  <choice>` … `D  <choice>`, working as a radio group; clicking the selected one again clears it.
+  - `Multi`: one toggle button per choice, labelled the same way, each on and off independently.
+  - `Text`: a multi-line text box.
+- **Pre-filled.** Every control starts at the recommendation; a question without one starts empty.
+- **Recommended marker.** The recommended value carries a small `recommended` marker: on the yes/no or choice button, or under the text box while its text equals the recommendation. A changed answer is visible at a glance.
+- **Reset.** A question whose answer differs from its recommendation shows a small `Reset` link that restores it.
+- **Note.** The card's reply box (FR.23.14) follows the questions, labelled `Note (optional)`.
+- **Sending.** Reply and Send answers (FR.23.15, FR.23.21) are enabled for a questionnaire card even with an empty note, since the answers are the reply. Ctrl+Enter (FR.23.22) in any text box of the card sends, as in the reply box.
+- **Closed.** On a closed card the questionnaire is not shown. Its outcome line shows the answer text (FR.23.36), collapsed like other answers.
+
+**FR.23.36 — Answers to the session.** Reply and Send answers send the current value of every question on each questionnaire card. The daemon formats them, with one shared formatter in Core used for every client. In the FR.23.15 prompt the item's entry becomes:
+```
+- A12 (<title>): <note, if any>
+  Q1 <question>: Yes (as recommended)
+  Q2 <question>: B <choice> (changed; recommended: A <choice>)
+  Q3 <question>: A <choice>, C <choice> (as recommended)
+  Q4 <question>: none selected (changed; recommended: B <choice>)
+  Q5 <question>: <text> (changed)
+  Q6 <question>: no answer
+```
+- **Marks.**
+  - `(as recommended)` when the value equals the recommendation;
+  - `(changed; recommended: ...)` when it differs, or just `(changed)` for `Text`;
+  - no mark when there was no recommendation.
+- **Unanswered.** An unanswered `YesNo`, `Single` or `Text` question reads `no answer`; an empty `Multi` reads `none selected`.
+- **Multi-line text.** Multi-line question or answer text is joined onto one line with ` / `.
+- **Item status.** The item becomes `Answered` (FR.23.15), with this entry as its `Answer`, minus the leading `- A12 (<title>): `.
+- **Remote API (additive).**
+  - The `attention.reply` answers (`AttentionAnswerParams`) gain an optional `questions` array of `{ number, value?, choices? }` (`AttentionQuestionAnswerParams`). `value` is `"yes"`/`"no"` for `YesNo`, a choice label for `Single`, the text for `Text`; `choices` is the array of selected choice labels for `Multi`. A missing `value` (or, for `Multi`, missing `choices`) means no answer; an empty `choices` array means none selected.
+  - A value that doesn't fit its question (an unknown choice, the wrong shape, a number out of range) is rejected with `-32602`, and nothing is sent.
+  - Old callers that send text only are unchanged. A questionnaire item answered with text only is sent with every question as `no answer`.
+
+**FR.23.37 — Questionnaire drafts.** The current values of an open questionnaire are kept like reply drafts (FR.23.19), so closing the app or switching clients doesn't lose them.
+- There is one draft per (session, item), holding the note text and the question values.
+- It is saved on change, debounced, restored when the card shows, and deleted when the reply is sent or the item closes.
+- The WPF client keeps them through the FR.23.19 drafts API: `draft.get` and `draft.set` with an `itemId` gain an optional `questions` field, the same shape as the reply's `questions`.
+- Tessyn Web, which has no Focus drafts on the daemon, keeps them in the browser's local storage per (session, item) and clears them on send or close.
+- A draft that no longer fits the questionnaire (the item was re-posted with other questions) is dropped, and the card starts again from the recommendations.
+
+**FR.23.38 — Everywhere else.**
+- **Pinned list** (FR.23.11): the item's line ends with ` (questionnaire, <n> questions)`.
+- **Session file** (FR.23.8): the created or updated entry lists the questions after the body, one per line:
+  - `Q1 [yes/no] <question> (recommended: yes)`
+  - `Q2 [single: A <c> | B <c>] <question> (recommended: A)`
+  - `Q3 [multi: A <c> | B <c> | C <c>] <question> (recommended: A, C)`
+  - `Q4 [text] <question>`
+- **Notification** (FR.23.9): for a single created item, the message adds `<n> questions: `, the first three question texts, then `...`.
+- **`list_attention`** (FR.23.5): an open questionnaire item's line ends with ` - <n> questions`. An answered one shows its answer as it does today.
+- **Wire.** `AttentionItemDto`, the Remote API's item shape, gains `questions` (number, type, text, choices, recommended, recommendedChoices). Older clients ignore it.
+
+**FR.23.39 — Limits.** At most 20 questions per item, and 2–4 choices per `Single` or `Multi` question. These limits, the length caps of FR.23.33 and the type names are constants.
+
+**FR.23.40 — Out of scope (questionnaires).**
+- Answering a questionnaire from Telegram: a Telegram reply is still free text (FR.21.4).
+- Conditional questions (show Q3 only if Q2 = yes).
+- More than 4 choices.
+- Numeric or date answer types.
+- Per-question notes.
+
+## Amendments (2026-11-23, approved elevated runs leave the asks)
+
+The Architect, after using elevated runs: once they click **Run as administrator**, the card stays an open goldenrod Ask for the whole run. It counts in the badges and is listed to the session as waiting for them, so an action they already took keeps looking like one they still owe. Decided in A4 of the session "Separating session output" (2026-11-23): a **Running** group at the top of Focus, not counted, always expanded, with Stop and the live output; the same for the supervisor's mirrored copy; the run closes as today; no session-row marker.
+
+**FR.23.41 — An approved run is in progress, not an Ask.** (Amends FR.23.13, FR.23.17, FR.23.11 and FR.23.31.) An elevated-run item (FR.23.31) whose run is `launching` or `running` (FR.15.18) is **in progress**.
+- **Data.** It stays `Open`, and its kind stays `Ask` in the ledger and on the wire. Only where it shows and how it counts change. Being in progress is derived from the run's live status in the item's action payload; no new field is stored. The daemon decides it, through one Core helper (e.g. `AttentionOrdering.IsInProgress(item)`) used by every count and list below.
+- **Not counted.**
+  - The Focus badge (FR.23.13) skips it, both its count and its top kind.
+  - So does the session-row badge (FR.23.17).
+  - A session whose only open items are in progress shows no badge.
+- **Pinned list** (FR.23.11): its line reads `- A14 running as administrator (approved): <title>` instead of `- A14 ask: <title>`, so the session knows it was approved and must not ask again. In-progress items sort after the other open items in that list.
+- **Notification and sound.** Nothing new: approving fires no notification, sound or toast.
+- **The mirrored copy** in the top-level supervisor's ledger (FR.23.31) follows the same rule; both items share the run.
+- **End of the run.** Unchanged: on the final status every item of that run closes as `Resolved` with the FR.23.31 note, and moves to Closed.
+
+**FR.23.42 — The Running group (WPF and Tessyn Web).** (Amends FR.23.14, FR.23.23 and FR.23.32.)
+- **Placement.** A **Running** group sits at the **top** of the Focus view, above the open cards. Its header is `Running (n)`. It is always expanded (no expander) and shown only while n > 0. It holds the in-progress items (FR.23.41), oldest approval first.
+- **The card in it** is the FR.23.32 card in its launching or running state, with the same facts, the same `Waiting for the Windows administrator prompt...` / `Starting...` lines, `Running as administrator since <time> (<elapsed>, limit <n> min)`, the **Stop** button and the collapsed **Output** expander. Its chip reads `Running` in a neutral colour, not the goldenrod Ask chip.
+- **Not elsewhere.** An in-progress item is not also listed among the open cards, and it isn't counted by "Send answers (n)" (FR.23.21). The empty state (FR.23.14) is shown when nothing other than in-progress and Decided items is open, with the Running group above it.
+- **Moving.** On approve, the card moves to the Running group as soon as the status reaches `launching` (via `elevated.changed` or `attention.changed`, FR.23.16). When the run ends it moves to Closed as today. Focus and the keyboard focus stay where they were (FR.23.32, deliberate click).
+- **Tessyn Web** shows the same group read-only: the facts, the status line and the note "Approve on the PC". There is no Stop there, as in FR.23.31; stopping stays on the PC.
+- **Docked shell.** The group works in a docked or floating Focus panel like the other groups (FR.6.16).
+
+**FR.23.43 — Coverage.** Core tests:
+- the badge count and top kind skip in-progress items;
+- the session-row badge does the same;
+- the pinned-list line, and its ordering after the other open items;
+- the mirrored copy;
+- the item closes as Resolved on every final status (pending → launching → running → completed and the other finals).
+
+WPF unit tests: the grouping, the moves between groups, and Send answers not counting the item. A WPF E2E step in TC.ER.01: after approve, the card is in Running, not counted, and has Stop. Web SPA tests for the grouping.
 
 
 **FR.23.44 — Answer buttons never overwrite typed text.** (Amends the button behaviour of FR.23.14 and FR.25.22; desktop and web.) Each open card remembers the text its last answer button put in the reply box.

@@ -403,7 +403,9 @@ public sealed class DaemonHost
 			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiKeyStore>(),
 			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiGatewayTokenRegistry>(),
 			sp.GetRequiredService<TessynDesktop.Services.ApiModels.IApiModelUpstreamClientFactory>(),
-			sp.GetRequiredService<IAppSettingsService>()));
+			sp.GetRequiredService<IAppSettingsService>(),
+			notices: new TessynDesktop.Services.ApiModels.ApiModelSessionNotices(
+				sp.GetRequiredService<ISessionRegistry>(), sp.GetRequiredService<ISessionFileService>())));
 		services.AddSingleton<TessynDesktop.Services.ApiModels.IApiModelTester, TessynDesktop.Services.ApiModels.ApiModelTester>();
 		services.AddSingleton<IMcpOAuthService, McpOAuthService>();
 		services.AddSingleton<IMcpConfigMerger, McpConfigMerger>();

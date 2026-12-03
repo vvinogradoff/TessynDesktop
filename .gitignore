@@ -431,3 +431,5 @@ code/Tessyn.Web/ClientApp/*.tsbuildinfo
 /.release-out/
 !/tools/release/
 /.test-results/
+# Local credentials (API keys); never commit
+/docs/credentials.md

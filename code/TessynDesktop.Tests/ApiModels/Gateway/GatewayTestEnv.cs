@@ -25,7 +25,7 @@ internal sealed class GatewayTestEnv : IDisposable
 	private readonly string _dir = Path.Combine(Path.GetTempPath(), "apigw-" + Guid.NewGuid().ToString("N"));
 	private readonly HttpClient _client = new(new SocketsHttpHandler { UseProxy = false, MaxResponseDrainSize = 0 }) { Timeout = TimeSpan.FromSeconds(30) };
 
-	public GatewayTestEnv(TimeSpan? idleTimeout = null)
+	public GatewayTestEnv(TimeSpan? idleTimeout = null, IApiModelSessionNotices? notices = null)
 	{
 		Directory.CreateDirectory(_dir);
 		Settings = new AppSettingsService(_dir);
@@ -72,7 +72,7 @@ internal sealed class GatewayTestEnv : IDisposable
 			Tier = 0,
 		}).Id;
 
-		Gateway = new ApiModelGateway(Registry, Keys, Tokens, Factory, Settings, idleTimeout);
+		Gateway = new ApiModelGateway(Registry, Keys, Tokens, Factory, Settings, idleTimeout, notices);
 		Server = new AgentMcpServer(
 			Settings,
 			new Lazy<ISessionTurnService>(() => new FakeTurnService()),

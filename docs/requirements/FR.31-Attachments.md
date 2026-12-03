@@ -24,3 +24,10 @@ Daemon storage, the attachment methods and the web upload were built 2026-11-15 
 Status: FR.31.1-FR.31.9 implemented (FR.31.2 merged as `f139a19`, 2026-11-15).
 
 ---
+
+## Amendments and additions (API Models, 2026-12-01)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.31.1 Storage (`profileKey`) | FR.34.12 | An API session keeps its Claude profile, so `profileKey` is that profile as for any session. |
+| FR.31.4 (image attachments sent with their path in the text) | FR.34.2, FR.34.16 | A model with `SupportsVision` off gets the image as a text placeholder on the gateway; the path stays in the text. |

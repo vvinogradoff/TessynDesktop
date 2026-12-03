@@ -30,3 +30,11 @@
 - E2E windows must not take the foreground repeatedly (guard `a1d85c4`).
 
 **NR.7 — Stretching rule for panels.** On any panel the **text area stretches** to take the free space and **buttons keep their places and sizes**. A long text must never push a button out of view. (The Architect's standing UI rule; applied in FR.12.31 and FR.1.25.)
+
+## Additions (API Models, 2026-12-01)
+
+**NR.8 — Secrets in the API-model path.** A provider API key exists in plain text only in the daemon's memory while the gateway uses it, and encrypted (DPAPI `CurrentUser`) in `api-keys.dat`. It is never in a CLI environment, command line, log, transcript, event or client result (FR.34.26). The gateway token is minted per CLI process, kept in memory only, compared in constant time, and refused when a request carries an `Origin` header (FR.34.14). A test scans the data root, the logs and every result of an API turn for the fake key and the token (TC.AM.78).
+
+**NR.9 — Gateway overhead.** (Proposed numbers, to be confirmed by the Architect.) On loopback against a local fake upstream the gateway adds at most 20 ms (median) and 100 ms (p95) to the time to the first byte of a streamed answer. It never holds more than one event of a stream before writing it. Token lookup is O(1) and does not take the settings lock. A request body of 10 MB (images) is forwarded without a copy larger than twice its size.
+
+**NR.5 — addition.** The contract suite of NR.5 also covers the new members: `catalog.get` with API models, the `apiKeys.*` and `apiModels.*` results, the `apiModels.admin` capability on loopback and on the relay, and the `AdminLocalOnlyEvents` list (FR.34.27, TC.AM.10–TC.AM.14, TC.AM.28).

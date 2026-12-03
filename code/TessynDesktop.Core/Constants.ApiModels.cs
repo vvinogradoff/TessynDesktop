@@ -68,6 +68,48 @@ public static partial class Constants
 
 		public static readonly string[] LoopbackHosts = ApiModelRuleConstants.LoopbackHosts;
 
+		// ---- Guards after a provider 400 (FR.34.34) and the tool-load warning (FR.34.35) ----
+
+		/// <summary>The window assumed for a model with no <c>ContextWindow</c> (FR.34.34, FR.34.35). Conservative: most hosted open models have 128k.</summary>
+		public const int FallbackContextWindow = 128_000;
+
+		/// <summary>FR.34.35: warn when the tool definitions take at least this share of the model's window. 20 % of the fallback window is 25,600
+		/// tokens: Claude Code's native tools (~15,000) stay under it, the full set with the cmx server (~30,000) is over it.</summary>
+		public const double ToolLoadWarningRatio = 0.20;
+
+		/// <summary>FR.34.34, FR.34.35: estimates are characters / 4.</summary>
+		public const double GuardCharsPerToken = 4.0;
+
+		/// <summary>FR.34.34: an image or document block counts this many tokens (its base64 would dwarf the text).</summary>
+		public const int GuardBinaryBlockTokens = 800;
+
+		/// <summary>FR.34.34: an Unclear 400 is retried only when the request estimate reaches this many tokens or half the window, whichever is smaller.</summary>
+		public const int UnclearRetryMinTokens = 32_000;
+
+		/// <summary>FR.34.34: share of the window an Unclear request must reach (with <see cref="UnclearRetryMinTokens"/>).</summary>
+		public const double UnclearRetryWindowRatio = 0.5;
+
+		/// <summary>FR.34.34: the shortened request aims at this share of the request's own estimate ...</summary>
+		public const double ShrinkEstimateRatio = 0.5;
+
+		/// <summary>FR.34.34: ... and at most this share of the window, leaving room for the answer and for estimate error.</summary>
+		public const double ShrinkWindowRatio = 0.6;
+
+		/// <summary>FR.34.34: the first user message (Claude Code's session context) is kept when it is at most this share of the target.</summary>
+		public const double KeepFirstMessageRatio = 0.10;
+
+		/// <summary>FR.34.34: how many turns of one session keep their retry state (background calls of the CLI are turns of their own).</summary>
+		public const int GuardTurnsPerSession = 8;
+
+		/// <summary>FR.34.34: the note at the start of the shortened history. {0} = how many messages were left out.</summary>
+		public const string ShrinkNoteFormat = "[Tessyn: {0} earlier messages were left out of this request because it exceeded the model's context window.]";
+
+		/// <summary>FR.34.34: the SYSTEM entry after a successful retry. {0} = display name, {1} = how many messages were left out.</summary>
+		public const string ShrinkNoticeFormat = "[API model] {0}: the provider refused a request that was too large, so {1} earlier messages were left out of it. Compact the session (Compact now) to keep the full history.";
+
+		/// <summary>FR.34.35: the SYSTEM entry. {0} = display name, {1} = tool tokens, {2} = percent of the window, {3} = the window.</summary>
+		public const string ToolLoadNoticeFormat = "[API model] {0}: the tool definitions take about {1:N0} tokens, {2:0} % of the model's {3:N0}-token context window. Turn off tools you do not need (Tools button), or pick a model with a larger context window.";
+
 		/// <summary>Provider usage tracking in the status-bar plan bars (FR.34.28-FR.34.33).</summary>
 		public static class Usage
 		{

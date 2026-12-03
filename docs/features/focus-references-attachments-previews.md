@@ -53,6 +53,7 @@
 - **Policy** (`AppSettings.FileAccess`):
   - type allowlist: md, txt, code, json, images, video, pdf;
   - denied paths: `.ssh`, token stores, `%AppData%\TessynDesktop\*.dat`, credentials files;
+    - this includes `api-keys.dat` (the API model keys, FR.34.26); a test pins it on both transports (TC.AM.77).
   - size caps;
   - every relay read is logged.
 - **Relay transport** (decision A11): only handle-based reads, with the default *referenced files and attachments only*. Option 2 of A11 widens this to files under the session's working directory.
