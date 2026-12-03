@@ -31,6 +31,10 @@ public sealed class SchedulerService : ISchedulerService
 	// IAppSettingsService.SyncRoot, so every access must use that same lock (ISSUE.008 class).
 	private object _lock => _appSettings.SyncRoot;
 
+	// FR.15.22: the blocks of each pending Mailbox Delivery, keyed by its ScheduleId, in arrival order. Memory only (guarded by _lock):
+	// after a daemon restart a pending delivery has no entry and its persisted prompt counts as one block.
+	private readonly Dictionary<string, List<MailboxBlock>> _pendingBlocks = new();
+
 	public event EventHandler? ScheduleChanged;
 
 	public SchedulerService(
@@ -93,22 +97,28 @@ public sealed class SchedulerService : ISchedulerService
 			supervisorNodeId,
 			$"{Constants.Agent.WorkerFinishedPrefix} {workerName}\n{resultText}",
 			workerName,
-			string.Format(Constants.Agent.MailboxSingleNoteFormat, workerName));
+			string.Format(Constants.Agent.MailboxSingleNoteFormat, workerName),
+			workerName);
 
 	public void AddOrMergeElevatedRunDelivery(string targetNodeId, string runId, string outcomeText) =>
 		AddOrMergeBlock(
 			targetNodeId,
 			outcomeText,
 			string.Format(Constants.ElevatedRuns.MailboxNoteFormat, runId),
-			string.Format(Constants.ElevatedRuns.MailboxNoteFormat, runId));
+			string.Format(Constants.ElevatedRuns.MailboxNoteFormat, runId),
+			string.Format(Constants.Agent.ElevatedRunSpillNameFormat, runId));
 
 	/// <summary>
 	/// The mailbox delivery of FR.15.12: appends <paramref name="block"/> to the target's pending delivery (a worker result or the outcome of an elevated run,
-	/// FR.15.19) when there is one, otherwise adds a new delay-0 delivery with <paramref name="singleNote"/>.
+	/// FR.15.19) when there is one, otherwise adds a new delay-0 delivery with <paramref name="singleNote"/>. A merged delivery above
+	/// <see cref="Constants.Agent.MailboxBudgetChars"/> files its oldest blocks under the target's working directory (FR.15.22);
+	/// <paramref name="spillName"/> names the block's file.
 	/// </summary>
-	private void AddOrMergeBlock(string supervisorNodeId, string block, string workerName, string singleNote)
+	private void AddOrMergeBlock(string supervisorNodeId, string block, string workerName, string singleNote, string spillName)
 	{
 		ScheduleModel schedule;
+		// Resolved outside the settings lock: the registry has its own synchronization.
+		var workingDirectory = _registry.FindModelByNodeId(supervisorNodeId)?.WorkingDirectory;
 
 		// The merge and Poll/FireScheduleAsync's removal both run under _lock, so a result either lands in a
 		// delivery that has not been claimed yet or finds none and starts a new one — never lost, never twice.
@@ -116,9 +126,17 @@ public sealed class SchedulerService : ISchedulerService
 		{
 			var pending = _appSettings.Settings.Schedules.FirstOrDefault(
 				s => s.IsMailboxDelivery && s.TargetNodeId == supervisorNodeId);
+			PruneStaleBlocks();
 			if (pending != null)
 			{
-				pending.Prompt = $"{pending.Prompt}\n\n{block}";
+				if (!_pendingBlocks.TryGetValue(pending.ScheduleId, out var blocks))
+				{
+					// Restored after a restart: the persisted prompt counts as one block.
+					blocks = [new MailboxBlock(pending.Note, pending.Prompt, Filed: false)];
+					_pendingBlocks[pending.ScheduleId] = blocks;
+				}
+				blocks.Add(new MailboxBlock(spillName, block, Filed: false));
+				pending.Prompt = JoinWithinBudget(blocks, workingDirectory);
 				pending.Note   = BuildMergedNote(pending.Note, workerName);
 				schedule = pending;
 			}
@@ -135,6 +153,7 @@ public sealed class SchedulerService : ISchedulerService
 					IsMailboxDelivery = true,
 				};
 				_appSettings.Settings.Schedules.Add(schedule);
+				_pendingBlocks[schedule.ScheduleId] = [new MailboxBlock(spillName, block, Filed: false)];
 			}
 		}
 		_appSettings.Save();
@@ -143,6 +162,45 @@ public sealed class SchedulerService : ISchedulerService
 			schedule.ScheduleId, supervisorNodeId, schedule.Note);
 		ScheduleChanged?.Invoke(this, EventArgs.Empty);
 	}
+
+	/// <summary>
+	/// The prompt of a merged delivery (FR.15.22): the blocks joined by a blank line in arrival order. While the joined text exceeds
+	/// <see cref="Constants.Agent.MailboxBudgetChars"/>, older blocks (oldest first, never the newest) longer than
+	/// <see cref="Constants.Agent.MailboxSpillHeadChars"/> are filed and replaced by their head and marker. A failed write keeps the block inline.
+	/// Caller holds <see cref="_lock"/>.
+	/// </summary>
+	private static string JoinWithinBudget(List<MailboxBlock> blocks, string? workingDirectory)
+	{
+		var length = JoinedLength(blocks);
+		for (var i = 0; i < blocks.Count - 1 && length > Constants.Agent.MailboxBudgetChars; i++)
+		{
+			var b = blocks[i];
+			if (b.Filed || b.Text.Length <= Constants.Agent.MailboxSpillHeadChars)
+				continue;
+			if (!OrchestrationResultSpill.TrySpill(workingDirectory, b.Name, b.Text, Constants.Agent.MailboxSpillHeadChars, out var inline, out _))
+				continue;
+
+			length   += inline.Length - b.Text.Length;
+			blocks[i] = b with { Text = inline, Filed = true };
+		}
+		return string.Join("\n\n", blocks.Select(b => b.Text));
+	}
+
+	private static int JoinedLength(List<MailboxBlock> blocks) =>
+		blocks.Sum(b => b.Text.Length) + Math.Max(0, blocks.Count - 1) * 2;
+
+	/// <summary>Drops the block lists of deliveries that are no longer pending (fired or cancelled). Caller holds <see cref="_lock"/>.</summary>
+	private void PruneStaleBlocks()
+	{
+		if (_pendingBlocks.Count == 0)
+			return;
+		var pendingIds = _appSettings.Settings.Schedules.Where(s => s.IsMailboxDelivery).Select(s => s.ScheduleId).ToHashSet();
+		foreach (var id in _pendingBlocks.Keys.Where(id => !pendingIds.Contains(id)).ToList())
+			_pendingBlocks.Remove(id);
+	}
+
+	/// <summary>One block of a pending Mailbox Delivery (FR.15.22): its file-name part, its inline text, and whether it was filed.</summary>
+	private sealed record MailboxBlock(string Name, string Text, bool Filed);
 
 	public bool RemoveSchedule(string scheduleId)
 	{
@@ -153,6 +211,7 @@ public sealed class SchedulerService : ISchedulerService
 			if (found == null)
 				return false;
 			_appSettings.Settings.Schedules.Remove(found);
+			_pendingBlocks.Remove(scheduleId);
 		}
 		_appSettings.Save();
 		_log.Information("Schedule cancelled: {Id}", scheduleId);
@@ -364,6 +423,7 @@ public sealed class SchedulerService : ISchedulerService
 				// A mailbox delivery already claimed by another fire must not be delivered twice.
 				if (!_appSettings.Settings.Schedules.Remove(schedule) && schedule.IsMailboxDelivery)
 					return;
+				_pendingBlocks.Remove(schedule.ScheduleId);
 			}
 		}
 		try

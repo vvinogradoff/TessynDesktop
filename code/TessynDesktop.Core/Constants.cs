@@ -959,6 +959,59 @@ SESSION TRANSCRIPT TO COMPACT:
 		/// <summary>Note of a Mailbox Delivery that merged several worker results (FR.15.12). Arg 0 = count, arg 1 = names in arrival order.</summary>
 		public const string MailboxMergedNoteFormat = "Worker results ({0}): {1}";
 
+		/// <summary>The <c>detail</c> argument of the orchestration tools (FR.15.21).</summary>
+		public const string DetailArgument = "detail";
+
+		/// <summary><c>detail</c> value: the result text as is (the default, FR.15.21).</summary>
+		public const string DetailFull = "full";
+
+		/// <summary><c>detail</c> value: the daemon caps each result at <see cref="DetailCapChars"/> and files the full text (FR.15.21).</summary>
+		public const string DetailBrief = "brief";
+
+		/// <summary>Tool error for a <c>detail</c> that is neither <c>full</c> nor <c>brief</c> (FR.15.21).</summary>
+		public const string DetailInvalidText = "'detail' must be \"full\" or \"brief\".";
+
+		/// <summary>Schema description of <c>detail</c> on spawn_session, send_to_session and orchestrate_* (FR.15.21).</summary>
+		public const string DetailSchemaDescription =
+			"Optional: \"full\" (default) returns each result as is; \"brief\" caps each result at 2,000 characters - the full text is written to " +
+			".tessyn-results/ in your working directory and the inline text ends with its path (FR.15.21).";
+
+		/// <summary>Characters of a result kept inline under <c>detail</c> = <c>brief</c> (FR.15.21).</summary>
+		public const int DetailCapChars = 2_000;
+
+		/// <summary>Folder under a session's working directory that holds filed results (FR.15.21, FR.15.22).</summary>
+		public const string ResultsFolderName = ".tessyn-results";
+
+		/// <summary>Longest worker-name part of a filed result's file name (FR.15.21).</summary>
+		public const int ResultFileNameMaxChars = 60;
+
+		/// <summary>Worker-name part of a filed result's file name when sanitizing leaves nothing (FR.15.21).</summary>
+		public const string ResultFileFallbackName = "result";
+
+		/// <summary>UTC time stamp in a filed result's file name (FR.15.21).</summary>
+		public const string ResultFileTimestampFormat = "yyyyMMdd-HHmmss";
+
+		/// <summary>Line that ends a capped or filed result. Arg 0 = path relative to the session's working directory, with '/' (FR.15.21, FR.15.22).</summary>
+		public const string ResultFiledMarkerFormat = "`… [full result: {0}]`";
+
+		/// <summary>Budget of a merged Mailbox Delivery's prompt in characters; above it the oldest blocks are filed (FR.15.22).</summary>
+		public const int MailboxBudgetChars = 12_000;
+
+		/// <summary>Characters of a filed mailbox block kept inline before its marker (FR.15.22).</summary>
+		public const int MailboxSpillHeadChars = 200;
+
+		/// <summary>File-name part for a filed elevated-run outcome block. Arg 0 = run id (FR.15.22).</summary>
+		public const string ElevatedRunSpillNameFormat = "elevated-run-{0}";
+
+		/// <summary>Footer of an orchestrate_* document when at least one result of the call was filed (FR.15.23).</summary>
+		public const string ResultsFiledFooter =
+			"_Some results were long: their full text was filed under `.tessyn-results/` (paths above). Read those files selectively, only where the summary is not enough._";
+
+		/// <summary>Description of the read_session tool: tail first (FR.15.23, A12).</summary>
+		public const string ReadSessionDescription =
+			"Read the last N entries from a session's file. Read a short tail first (`lastN` 3-5) to decide whether the session finished its work " +
+			"and what it concluded; only read more when the tail is insufficient.";
+
 		/// <summary>Timeout in ms for a scheduled turn; after this the turn is cancelled.</summary>
 		public const int ScheduledTurnTimeoutMs = 3_600_000; // 1 hour
 

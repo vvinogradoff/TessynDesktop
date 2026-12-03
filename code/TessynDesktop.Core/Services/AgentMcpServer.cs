@@ -460,7 +460,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				"Resume an existing session and run a turn on the profile it is pinned to (the result states it as [profile=<name>]). A target whose pinned profile is removed or logged out returns an error naming the profile; migrate=true (only for your own descendants) first moves it to your profile. Use mode=async to not block. Supports an optional markdown outputFormat hint.",
 				SendToSessionSchema()),
 			BuildToolDef("read_session",
-				"Read the last N entries from a session's file.",
+				Constants.Agent.ReadSessionDescription,
 				ReadSessionSchema()),
 			BuildToolDef("stop_session",
 				"Cancel the currently running turn for a session.",
@@ -878,6 +878,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		var group        = args?["group"]?.GetValue<string>();
 		var modelArg     = args?["model"]?.GetValue<string>();
 		var outputFormat = args?["outputFormat"]?.GetValue<string>();
+		var brief        = ParseBriefDetail(args);
 
 		// Tier enforcement (FR.16.2).
 		if (!string.IsNullOrEmpty(modelArg))
@@ -928,7 +929,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 
 		return BuildTextContent(result == null
 			? $"Session '{name}' created (nodeId={newModel.NodeId}). No prompt run."
-			: $"Session '{name}' created (nodeId={newModel.NodeId}). Result:\n{result.AssistantText}");
+			: $"Session '{name}' created (nodeId={newModel.NodeId}). Result:\n{(result.IsError ? result.AssistantText : ShapeResult(callerNode, name, result.AssistantText, brief).Text)}");
 	}
 
 	private async Task<JsonNode> SendToSessionAsync(JsonNode? args, SessionNodeModel callerNode)
@@ -940,6 +941,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		var mode         = args?["mode"]?.GetValue<string>() ?? "wait";
 		var outputFormat = args?["outputFormat"]?.GetValue<string>();
 		var migrate      = args?["migrate"]?.GetValue<bool>() ?? false;
+		var brief        = ParseBriefDetail(args);
 
 		var targetModel = ResolveSession(targetNodeId, "Session not found");
 		targetNodeId    = targetModel.NodeId;
@@ -959,8 +961,9 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				{
 					var result = await _turnService.Value.RunTurnAsync(
 						targetSnapshot, augmentedPrompt, TurnSource.Orchestrated);
-					_scheduler.Value.AddOrMergeMailboxDelivery(
-						callerSnapshot.NodeId, targetSnapshot.Name, result.AssistantText);
+					// FR.15.21: the caller's detail applies before the merge, so the delivery carries the capped text and the marker.
+					var delivered = result.IsError ? result.AssistantText : ShapeResult(callerSnapshot, targetSnapshot.Name, result.AssistantText, brief).Text;
+					_scheduler.Value.AddOrMergeMailboxDelivery(callerSnapshot.NodeId, targetSnapshot.Name, delivered);
 				}
 				catch (Exception ex)
 				{
@@ -974,7 +977,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			var result = await _turnService.Value.RunTurnAsync(targetModel, augmentedPrompt, TurnSource.Orchestrated);
 			return BuildTextContent((result.IsError
 				? $"Error: {result.ErrorMessage}"
-				: result.AssistantText) + profileNote?.Footer);
+				: ShapeResult(callerNode, targetModel.Name, result.AssistantText, brief).Text) + profileNote?.Footer);
 		}
 	}
 
@@ -1120,6 +1123,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		var group        = args?["group"]?.GetValue<string>() ?? "Orchestration";
 		var outputFormat = args?["outputFormat"]?.GetValue<string>();
 		var budgetTokens = args?["budgetTokens"]?.GetValue<int>() ?? 0;
+		var brief        = ParseBriefDetail(args);
 
 		if (!string.IsNullOrEmpty(modelArg))
 			EnforceModelTier(callerNode, modelArg);
@@ -1150,7 +1154,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		// Spawn and run all tasks concurrently, bounded by MaxConcurrentWorkers.
 		var taskRuns = tasks.Select((task, idx) => RunWorkerAsync(
 			task.name, task.prompt, idx, callerNode, modelArg, group, childDepth,
-			outputFormat, budgetTokens > 0 ? $"{callerNode.NodeId}/{orchestrationId}" : null, childEngine)).ToArray();
+			outputFormat, budgetTokens > 0 ? $"{callerNode.NodeId}/{orchestrationId}" : null, childEngine, brief)).ToArray();
 
 		var results = await Task.WhenAll(taskRuns);
 
@@ -1170,6 +1174,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		var group        = args?["group"]?.GetValue<string>() ?? "Pipeline";
 		var outputFormat = args?["outputFormat"]?.GetValue<string>();
 		var budgetTokens = args?["budgetTokens"]?.GetValue<int>() ?? 0;
+		var brief        = ParseBriefDetail(args);
 
 		if (!string.IsNullOrEmpty(modelArg))
 			EnforceModelTier(callerNode, modelArg);
@@ -1198,7 +1203,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		{
 			var item = itemNode?.GetValue<string>() ?? $"item-{idx + 1}";
 			return RunPipelineItemAsync(item, idx, stages, callerNode, modelArg, group, childDepth,
-				outputFormat, budgetTokens > 0 ? $"{callerNode.NodeId}/{orchestrationId}" : null, childEngine);
+				outputFormat, budgetTokens > 0 ? $"{callerNode.NodeId}/{orchestrationId}" : null, childEngine, brief);
 		}).ToArray();
 
 		var results = await Task.WhenAll(itemRuns);
@@ -1210,7 +1215,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	/// <summary>Runs a single parallel worker task: acquire slot → spawn session → run turn → release.</summary>
 	private async Task<WorkerResult> RunWorkerAsync(
 		string name, string prompt, int index, SessionNodeModel callerNode,
-		string? model, string group, int depth, string? outputFormat, string? budgetKey, ChildEngine childEngine)
+		string? model, string group, int depth, string? outputFormat, string? budgetKey, ChildEngine childEngine, bool brief)
 	{
 		await _workerSemaphore.WaitAsync();
 		try
@@ -1233,7 +1238,8 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			if (budgetKey != null)
 				_budgets[budgetKey].Accrue(result.InputTokens + result.OutputTokens);
 
-			return new WorkerResult(name, result.AssistantText, result.InputTokens, result.OutputTokens);
+			var shaped = result.IsError ? new ShapedResult(result.AssistantText, false) : ShapeResult(callerNode, name, result.AssistantText, brief);
+			return new WorkerResult(name, shaped.Text, result.InputTokens, result.OutputTokens, shaped.Filed);
 		}
 		finally
 		{
@@ -1244,7 +1250,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	/// <summary>Runs a single pipeline item through all stages sequentially in its own session.</summary>
 	private async Task<PipelineResult> RunPipelineItemAsync(
 		string item, int index, List<string> stages, SessionNodeModel callerNode,
-		string? model, string group, int depth, string? outputFormat, string? budgetKey, ChildEngine childEngine)
+		string? model, string group, int depth, string? outputFormat, string? budgetKey, ChildEngine childEngine, bool brief)
 	{
 		await _workerSemaphore.WaitAsync();
 		try
@@ -1281,7 +1287,9 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				if (lastResult.IsError) break;
 			}
 
-			return new PipelineResult(item, lastResult?.AssistantText ?? string.Empty, totalIn, totalOut);
+			var text   = lastResult?.AssistantText ?? string.Empty;
+			var shaped = lastResult is { IsError: false } ? ShapeResult(callerNode, item, text, brief) : new ShapedResult(text, false);
+			return new PipelineResult(item, shaped.Text, totalIn, totalOut, shaped.Filed);
 		}
 		finally
 		{
@@ -1751,36 +1759,58 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		       "working directory and return its path instead of inlining it.";
 	}
 
-	/// <summary>Assembles orchestrate_parallel worker results into one markdown document.</summary>
-	private static string BuildWorkerResultsMarkdown(WorkerResult[] results)
+	/// <summary>
+	/// The optional <c>detail</c> argument (FR.15.21): true for <c>brief</c>, false for <c>full</c> or none; any other value is a tool error.
+	/// </summary>
+	private static bool ParseBriefDetail(JsonNode? args)
 	{
-		var sb = new StringBuilder();
-		foreach (var r in results)
-		{
-			sb.AppendLine($"## {r.Name}");
-			sb.AppendLine();
-			sb.AppendLine(r.Result);
-			sb.AppendLine();
-			sb.AppendLine($"_tokens: in={r.InputTokens} out={r.OutputTokens}_");
-			sb.AppendLine();
-		}
-		return sb.ToString().TrimEnd();
+		var detail = GetOptionalString(args, Constants.Agent.DetailArgument)?.Trim();
+		if (string.IsNullOrEmpty(detail) || string.Equals(detail, Constants.Agent.DetailFull, StringComparison.OrdinalIgnoreCase))
+			return false;
+		if (string.Equals(detail, Constants.Agent.DetailBrief, StringComparison.OrdinalIgnoreCase))
+			return true;
+		throw new McpToolException(Constants.Agent.DetailInvalidText);
 	}
 
-	/// <summary>Assembles orchestrate_pipeline item results into one markdown document.</summary>
-	private static string BuildPipelineResultsMarkdown(PipelineResult[] results)
+	/// <summary>
+	/// A worker's result text as the caller gets it (FR.15.21): unchanged for <c>full</c>; for <c>brief</c>, a text longer than
+	/// <see cref="Constants.Agent.DetailCapChars"/> is filed under the caller's working directory and replaced by its head and the file's path.
+	/// </summary>
+	private static ShapedResult ShapeResult(SessionNodeModel caller, string workerName, string text, bool brief)
+	{
+		if (!brief)
+			return new ShapedResult(text, false);
+
+		var filed = OrchestrationResultSpill.TrySpill(
+			caller.WorkingDirectory, workerName, text, Constants.Agent.DetailCapChars, out var inline, out _);
+		return new ShapedResult(inline, filed);
+	}
+
+	/// <summary>Assembles orchestrate_parallel worker results into one markdown document, with the FR.15.23 footer when any result was filed.</summary>
+	private static string BuildWorkerResultsMarkdown(WorkerResult[] results) =>
+		BuildResultsMarkdown(results.Select(r => (r.Name, r.Result, r.InputTokens, r.OutputTokens, r.Filed)));
+
+	/// <summary>Assembles orchestrate_pipeline item results into one markdown document, with the FR.15.23 footer when any result was filed.</summary>
+	private static string BuildPipelineResultsMarkdown(PipelineResult[] results) =>
+		BuildResultsMarkdown(results.Select(r => (r.Item, r.Result, r.InputTokens, r.OutputTokens, r.Filed)));
+
+	private static string BuildResultsMarkdown(IEnumerable<(string Title, string Result, int InputTokens, int OutputTokens, bool Filed)> results)
 	{
 		var sb = new StringBuilder();
+		var anyFiled = false;
 		foreach (var r in results)
 		{
-			sb.AppendLine($"## {r.Item}");
+			sb.AppendLine($"## {r.Title}");
 			sb.AppendLine();
 			sb.AppendLine(r.Result);
 			sb.AppendLine();
 			sb.AppendLine($"_tokens: in={r.InputTokens} out={r.OutputTokens}_");
 			sb.AppendLine();
+			anyFiled |= r.Filed;
 		}
-		return sb.ToString().TrimEnd();
+
+		var document = sb.ToString().TrimEnd();
+		return anyFiled ? document + "\n\n" + Constants.Agent.ResultsFiledFooter : document;
 	}
 
 	// ── JSON-RPC wire helpers ─────────────────────────────────────────────────
@@ -1914,9 +1944,21 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		}
 		""")!;
 
+	/// <summary>Adds the optional <c>detail</c> property (FR.15.21) to the input schema of an orchestration tool.</summary>
+	private static JsonNode WithDetailProperty(JsonNode schema)
+	{
+		schema["properties"]![Constants.Agent.DetailArgument] = new JsonObject
+		{
+			["type"]        = "string",
+			["enum"]        = new JsonArray(Constants.Agent.DetailFull, Constants.Agent.DetailBrief),
+			["description"] = Constants.Agent.DetailSchemaDescription,
+		};
+		return schema;
+	}
+
 	private static JsonNode EmptyObjectSchema() => JsonNode.Parse("""{ "type": "object", "properties": {} }""")!;
 
-	private static JsonNode SpawnSessionSchema() => JsonNode.Parse("""
+	private static JsonNode SpawnSessionSchema() => WithDetailProperty(JsonNode.Parse("""
 		{
 			"type": "object",
 			"properties": {
@@ -1930,7 +1972,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			},
 			"required": ["name"]
 		}
-		""")!;
+		""")!);
 
 	private static JsonNode CreateSessionSchema() => JsonNode.Parse("""
 		{
@@ -1951,7 +1993,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		}
 		""")!;
 
-	private static JsonNode SendToSessionSchema() => JsonNode.Parse("""
+	private static JsonNode SendToSessionSchema() => WithDetailProperty(JsonNode.Parse("""
 		{
 			"type": "object",
 			"properties": {
@@ -1963,7 +2005,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			},
 			"required": ["nodeId", "prompt"]
 		}
-		""")!;
+		""")!);
 
 	private static JsonNode ReadSessionSchema() => JsonNode.Parse("""
 		{
@@ -1997,7 +2039,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		}
 		""")!;
 
-	private static JsonNode OrchestrateParallelSchema() => JsonNode.Parse("""
+	private static JsonNode OrchestrateParallelSchema() => WithDetailProperty(JsonNode.Parse("""
 		{
 			"type": "object",
 			"properties": {
@@ -2020,9 +2062,9 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			},
 			"required": ["tasks"]
 		}
-		""")!;
+		""")!);
 
-	private static JsonNode OrchestratePipelineSchema() => JsonNode.Parse("""
+	private static JsonNode OrchestratePipelineSchema() => WithDetailProperty(JsonNode.Parse("""
 		{
 			"type": "object",
 			"properties": {
@@ -2049,7 +2091,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			},
 			"required": ["items", "stages"]
 		}
-		""")!;
+		""")!);
 
 	private static JsonNode WorkflowPhaseSchema() => JsonNode.Parse("""
 		{
@@ -2201,8 +2243,14 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		public void Accrue(int tokens) => Interlocked.Add(ref _spent, tokens);
 	}
 
-	private sealed record WorkerResult(string Name, string Result, int InputTokens, int OutputTokens);
-	private sealed record PipelineResult(string Item, string Result, int InputTokens, int OutputTokens);
+	/// <summary>One orchestrate_parallel worker's result; <c>Filed</c> when its full text went to <c>.tessyn-results</c> (FR.15.21, FR.15.23).</summary>
+	private sealed record WorkerResult(string Name, string Result, int InputTokens, int OutputTokens, bool Filed = false);
+
+	/// <summary>One orchestrate_pipeline item's result; <c>Filed</c> as in <see cref="WorkerResult"/>.</summary>
+	private sealed record PipelineResult(string Item, string Result, int InputTokens, int OutputTokens, bool Filed = false);
+
+	/// <summary>A result text as returned to the caller, and whether its full text was filed (FR.15.21).</summary>
+	private sealed record ShapedResult(string Text, bool Filed);
 }
 
 // ── Private exceptions ────────────────────────────────────────────────────────
