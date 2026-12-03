@@ -358,6 +358,8 @@ public sealed class DaemonHost
 		services.AddSingleton<IEngineUsageSource>(sp => sp.GetRequiredService<TessynDesktop.Services.ApiModels.ProviderUsageService>());
 		// FR.33.14, FR.33.17: stateless.
 		services.AddTransient<IModelTierResolver, ModelTierResolver>();
+		// FR.16.8: the reach table is stateless and reads the stored table on every call.
+		services.AddTransient<IOrchestrationReachTable, OrchestrationReachTable>();
 		services.AddTransient<TessynDesktop.Codex.CodexSettingsService>();
 		// FR.33 phase 5a (tdcp-spec 10.A14): client.hello's engines is stateless. The ChatGPT profile administration is a Singleton: it subscribes to
 		// the profile service's auth-error event for the daemon's life (each change is a profiles.changed) and owns the background waits that turn a
