@@ -84,6 +84,21 @@ public sealed class SessionResumabilityCache : ISessionResumabilityCache
 	}
 
 	/// <inheritdoc />
+	public void Invalidate(string nodeId)
+	{
+		// Under the sweep lock and by replacing the map as a whole, as a sweep does: readers never see a map being changed.
+		lock (_sweepGate)
+		{
+			if (_flags is not { } flags || !flags.ContainsKey(nodeId))
+				return;
+
+			var next = new Dictionary<string, bool>(flags, StringComparer.Ordinal);
+			next.Remove(nodeId);
+			_flags = next;
+		}
+	}
+
+	/// <inheritdoc />
 	public void Start()
 	{
 		if (_loop != null)

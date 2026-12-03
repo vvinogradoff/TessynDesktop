@@ -43,6 +43,9 @@ public partial interface ITessynClient
 	/// <summary><c>session.resetConversation</c>: detaches the session's Claude session id (FR.11.8). Refused while a turn runs.</summary>
 	Task<SessionResetConversationResult> SessionResetConversationAsync(string nodeId, CancellationToken cancellationToken = default);
 
+	/// <summary><c>session.reload</c> (FR.11.15): stops a live streaming process and clears the resumability-cache entry; the Claude session id is kept.</summary>
+	Task<SessionReloadResult> SessionReloadAsync(string nodeId, CancellationToken cancellationToken = default);
+
 	/// <summary><c>localTools.get</c>: the Local Tool Profile of a directory and the selectable tools.</summary>
 	Task<LocalToolsDto> LocalToolsGetAsync(string directoryId, CancellationToken cancellationToken = default);
 

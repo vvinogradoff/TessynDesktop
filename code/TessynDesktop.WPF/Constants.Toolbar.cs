@@ -24,6 +24,7 @@ public static partial class Constants
 		public const string ClearFailed = "Could not detach the session: ";
 		public const string ClearRefused = "The session was not detached (a turn is running).";
 		public const string CompactFailed = "Could not compact the session: ";
+		public const string ReloadFailed = "Could not reload the session: ";
 		public const string StreamingOffTitle = "Turn off Streaming Session Mode";
 		public const string StreamingOffMessage = "A streaming process is alive for this session. Turning the mode off terminates it, and any background work it is doing.";
 		public const string StreamingOffConfirm = "Turn off";

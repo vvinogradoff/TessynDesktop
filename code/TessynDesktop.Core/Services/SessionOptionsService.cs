@@ -18,6 +18,7 @@ public sealed class SessionOptionsService : ISessionOptionsService
 	private readonly ITurnSettingsResolver _settings;
 	private readonly ISessionEngineRouter _engines;
 	private readonly ISessionTurnService _turns;
+	private readonly ISessionResumabilityCache? _resumability;
 
 	public SessionOptionsService(
 		ISessionRegistry registry,
@@ -25,8 +26,10 @@ public sealed class SessionOptionsService : ISessionOptionsService
 		ITurnEngine engine,
 		ITurnSettingsResolver settings,
 		ISessionEngineRouter engines,
-		ISessionTurnService turns)
+		ISessionTurnService turns,
+		ISessionResumabilityCache? resumability = null)
 	{
+		_resumability = resumability;
 		_turns       = turns;
 		_registry    = registry;
 		_appSettings = appSettings;
@@ -158,6 +161,24 @@ public sealed class SessionOptionsService : ISessionOptionsService
 		_log.Information("Detached the {Engine} conversation of {NodeId}", _engines.For(node).EngineId, nodeId);
 		_registry.RaiseSessionSettingsChanged(nodeId);
 		return new SessionResetConversationResult(true);
+	}
+
+	/// <inheritdoc />
+	public SessionReloadResult Reload(string nodeId)
+	{
+		var node = RemoteSessionLookup.Require(_registry, nodeId);
+
+		// The ClaudeSessionId is kept: Reload restarts the client process against the same conversation, it does not detach it (unlike FR.11.8).
+		// The kill finishes in the streaming read loop (handle removal, the pending turn fails); its ProcessExited publishes the alive flip.
+		var reloaded = _engines.IsAlive(node.NodeId);
+		if (reloaded)
+			_engines.Stop(node.NodeId);
+
+		_resumability?.Invalidate(node.NodeId);
+
+		_log.Information("Reload session {NodeId}: {Outcome}", node.NodeId, reloaded ? "live process stopped, cache entry cleared" : "no live process, cache entry cleared");
+		_registry.RaiseSessionSettingsChanged(node.NodeId);
+		return new SessionReloadResult(reloaded);
 	}
 
 	private bool IsRunning(string nodeId) => _engine.IsBusy(nodeId) || _registry.IsSessionRunning(nodeId);

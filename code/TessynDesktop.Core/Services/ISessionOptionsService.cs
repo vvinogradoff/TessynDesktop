@@ -22,4 +22,11 @@ public interface ISessionOptionsService
 	/// Refused with <see cref="TdcpException"/> while a turn runs.
 	/// </summary>
 	SessionResetConversationResult ResetConversation(string nodeId);
+
+	/// <summary>
+	/// Reload session (FR.11.15, <c>session.reload</c>): stops the session's live streaming process when one is alive (a pending turn fails, as after Stop),
+	/// clears its resumability-cache entry and keeps its Claude session id, so the next send resumes the same conversation in a new process. Not refused
+	/// while a turn runs. Throws <see cref="TdcpException"/> for an unknown session.
+	/// </summary>
+	SessionReloadResult Reload(string nodeId);
 }

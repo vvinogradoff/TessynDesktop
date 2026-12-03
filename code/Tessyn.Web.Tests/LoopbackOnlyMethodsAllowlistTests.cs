@@ -12,7 +12,7 @@ public sealed class LoopbackOnlyMethodsAllowlistTests
 	public static TheoryData<string> J1Methods() =>
 	[
 		"tree.addDirectory", "tree.addGroup", "tree.renameNode", "tree.deleteNode", "tree.moveNode", "tree.moveTargets",
-		"tree.nodeInfo", "tree.refreshGitOrigins", "session.setOptions", "session.resetConversation", "localTools.get", "localTools.set",
+		"tree.nodeInfo", "tree.refreshGitOrigins", "session.setOptions", "session.resetConversation", "session.reload", "localTools.get", "localTools.set",
 	];
 
 	/// <summary>FR.33.17 (tdcp-spec 10.A14): ChatGPT sign-in, sign-out and the settings stay on the desktop; the web only reads the status.</summary>

@@ -80,6 +80,12 @@ public static partial class RemoteProtocol
 
 		/// <summary><c>session.resetConversation { nodeId }</c> answers <c>{ cleared }</c>: detaches the Claude session id (FR.11.8). Refused while a turn runs.</summary>
 		public const string ResetMethod = "session.resetConversation";
+
+		/// <summary>
+		/// <c>session.reload { nodeId }</c> answers <c>{ reloaded }</c> (FR.11.15, tdcp-spec 10.A16): stops a live streaming process and clears the session's
+		/// resumability-cache entry. The Claude session id is kept, so the next send resumes the same conversation. Not refused while a turn runs.
+		/// </summary>
+		public const string ReloadMethod = "session.reload";
 	}
 
 	/// <summary>The Local Tool Profile of a directory (P1.J1, FR.12.21), loopback only.</summary>

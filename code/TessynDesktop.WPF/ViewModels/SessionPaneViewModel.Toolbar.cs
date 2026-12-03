@@ -32,6 +32,7 @@ public sealed partial class SessionPaneViewModel
 		LocalTools = new LocalToolsViewModel(_client, SessionOptions, _logger);
 		Instruction.Connect(() => Dialogs, () => (PicksOfOpenSession().ModelId, PicksOfOpenSession().EffortId, PicksOfOpenSession().ProfileId));
 		Toggles.Connect(() => Dialogs);
+		InitializeSelectorLocks();
 		Instruction.PropertyChanged += (_, e) =>
 		{
 			if (e.PropertyName == nameof(InstructionToolbarViewModel.AutoCompactChecked))
@@ -62,6 +63,7 @@ public sealed partial class SessionPaneViewModel
 	private void ApplyToolbarDetail(SessionDetailDto detail)
 	{
 		Toggles.ApplyDetail(detail.Id, detail.IsStreamingMode, detail.State.StreamingAlive);
+		Instruction.ApplyState(detail.State.StreamingAlive, detail.State.Resumable);
 		LocalTools.ApplyDetail(detail.DirectoryId);
 		ApplySessionEngine(detail.State.Engine);
 	}

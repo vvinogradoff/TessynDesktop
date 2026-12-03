@@ -33,7 +33,10 @@ public sealed class FakeSession
 	/// <summary>The stored session engine (<c>SessionStateDto.engine</c>, FR.33.1).</summary>
 	public string Engine { get; set; } = RemoteProtocol.Engines.Claude;
 
-	public SessionStateDto State(string nodeId) => new(nodeId, Running, StreamingAlive, null, false, null, null, false, null, AuthError, Engine: Engine);
+	/// <summary>The daemon's cached resumable flag (<c>SessionStateDto.resumable</c>); null = unknown.</summary>
+	public bool? Resumable { get; set; }
+
+	public SessionStateDto State(string nodeId) => new(nodeId, Running, StreamingAlive, null, false, null, null, false, null, AuthError, Resumable: Resumable, Engine: Engine);
 
 	public static FakeSession WithEntries(int count, string name = "session")
 	{

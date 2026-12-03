@@ -56,6 +56,10 @@ public sealed partial class TessynClient
 		CallAsync<SessionResetConversationResult>(RemoteProtocol.SessionOptions.ResetMethod, Params(("nodeId", Node(nodeId))), cancellationToken);
 
 	/// <inheritdoc />
+	public Task<SessionReloadResult> SessionReloadAsync(string nodeId, CancellationToken cancellationToken = default) =>
+		CallAsync<SessionReloadResult>(RemoteProtocol.SessionOptions.ReloadMethod, Params(("nodeId", Node(nodeId))), cancellationToken);
+
+	/// <inheritdoc />
 	public Task<LocalToolsDto> LocalToolsGetAsync(string directoryId, CancellationToken cancellationToken = default) =>
 		CallAsync<LocalToolsDto>(RemoteProtocol.LocalTools.GetMethod, Params(("directoryId", Node(directoryId))), cancellationToken);
 

@@ -37,13 +37,14 @@
         </Style>
     </UserControl.Resources>
     <!-- Selectors of the session pane (W1a): model, effort, profile. The DataContext is the SessionPaneViewModel of the slot's host.
-         They stay enabled while a turn runs: a pick applies from the next send (FR.12.15; for a Codex session FR.33.8). -->
+         They stay enabled while a turn runs: a pick applies from the next send (FR.12.15; for a Codex session FR.33.8). FR.11.16: all three are disabled
+         while a streaming process is alive, Profile for an API or local model, Effort for a model without efforts; disabling keeps the selection. -->
     <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-        <ComboBox Width="220" Margin="0,0,8,0" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel, Mode=TwoWay}"
+        <ComboBox Width="220" Margin="0,0,8,0" IsEnabled="{Binding IsModelSelectorEnabled}" ItemsSource="{Binding Models}" SelectedItem="{Binding SelectedModel, Mode=TwoWay}"
                   ItemTemplate="{StaticResource OptionTemplate}" ItemContainerStyle="{StaticResource OptionContainer}" ToolTip="Model" AutomationProperties.Name="Model" />
-        <ComboBox Width="110" Margin="0,0,8,0" ItemsSource="{Binding Efforts}" SelectedItem="{Binding SelectedEffort, Mode=TwoWay}"
+        <ComboBox Width="110" Margin="0,0,8,0" IsEnabled="{Binding IsEffortSelectorEnabled}" ItemsSource="{Binding Efforts}" SelectedItem="{Binding SelectedEffort, Mode=TwoWay}"
                   ItemTemplate="{StaticResource OptionTemplate}" ItemContainerStyle="{StaticResource OptionContainer}" ToolTip="Effort" AutomationProperties.Name="Effort" />
-        <ComboBox Width="170" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+        <ComboBox Width="170" IsEnabled="{Binding IsProfileSelectorEnabled}" ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
                   ItemTemplate="{StaticResource OptionTemplate}" ItemContainerStyle="{StaticResource OptionContainer}" ToolTip="Profile" AutomationProperties.Name="Profile" />
     </StackPanel>
 </UserControl>

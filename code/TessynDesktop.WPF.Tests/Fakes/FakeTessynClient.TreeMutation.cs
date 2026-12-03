@@ -29,6 +29,9 @@ public sealed partial class FakeTessynClient
 
 	public Func<string, SessionResetConversationResult>? ResetConversationHandler { get; set; }
 
+	/// <summary>session.reload (FR.11.15); a test may make it slow or throw.</summary>
+	public Func<string, Task<SessionReloadResult>>? ReloadHandler { get; set; }
+
 	public Func<string, LocalToolsDto>? LocalToolsGetHandler { get; set; }
 
 	public Func<string, bool, IReadOnlyList<string>, bool, IReadOnlyList<string>, LocalToolsDto>? LocalToolsSetHandler { get; set; }
@@ -64,6 +67,12 @@ public sealed partial class FakeTessynClient
 
 	public Task<SessionResetConversationResult> SessionResetConversationAsync(string nodeId, CancellationToken cancellationToken = default) =>
 		Record($"session.resetConversation:{nodeId}", () => ResetConversationHandler?.Invoke(nodeId) ?? new SessionResetConversationResult(true));
+
+	public Task<SessionReloadResult> SessionReloadAsync(string nodeId, CancellationToken cancellationToken = default)
+	{
+		Record($"session.reload:{nodeId}");
+		return ReloadHandler?.Invoke(nodeId) ?? Task.FromResult(new SessionReloadResult(false));
+	}
 
 	public Task<LocalToolsDto> LocalToolsGetAsync(string directoryId, CancellationToken cancellationToken = default) =>
 		Record($"localTools.get:{directoryId}", () => LocalToolsGetHandler?.Invoke(directoryId) ?? new LocalToolsDto(true, [], false, [], [], []));

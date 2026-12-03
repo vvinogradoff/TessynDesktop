@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using TessynDesktop.Models;
 using TessynDesktop.Models.Remote;
 using TessynDesktop.Services;
@@ -27,6 +28,10 @@ public sealed class ResumabilityPublisherTests : IDisposable
 		{
 		}
 
+		public void Invalidate(string nodeId)
+		{
+		}
+
 		public void Dispose()
 		{
 		}
@@ -34,11 +39,26 @@ public sealed class ResumabilityPublisherTests : IDisposable
 		public void Raise(params string[] nodeIds) => Changed?.Invoke(nodeIds);
 	}
 
+	/// <summary>A streaming manager whose only job is to raise <see cref="IClaudeStreamingSessionManager.ProcessExited"/>.</summary>
+	private sealed class ExitingStreamingManager : IClaudeStreamingSessionManager
+	{
+		public event Action<string>? ProcessExited;
+
+		public bool EnsureStarted(string nodeId, StreamingSpawnParams spawnParams, Action<ClaudeStreamEvent> onEvent) => throw new NotSupportedException();
+		public Task SendTurnAsync(string nodeId, string userMessage, CancellationToken cancellationToken, Action<ClaudeStreamEvent>? onTurnEvent = null) => throw new NotSupportedException();
+		public bool IsAlive(string nodeId) => false;
+		public void Stop(string nodeId) { }
+		public void TerminateAll() { }
+
+		public void Exit(string nodeId) => ProcessExited?.Invoke(nodeId);
+	}
+
 	private static readonly TimeSpan Wait = TimeSpan.FromSeconds(8);
 
 	private readonly string _dir;
 	private readonly RemoteEventBus _bus = new();
 	private readonly StubCache _cache = new();
+	private readonly ExitingStreamingManager _streaming = new();
 	private readonly RemoteNotificationPublisher _sut;
 	private readonly List<RemoteNotification> _received = [];
 
@@ -60,7 +80,7 @@ public sealed class ResumabilityPublisherTests : IDisposable
 
 		_bus.Published += n => { lock (_received) _received.Add(n); };
 		using var epochs = new SessionEpochTracker(files);
-		_sut = new RemoteNotificationPublisher(daemon, files, _bus, new TreeVersionTracker(), epochs, new FakeStateBuilder(), resumable: _cache);
+		_sut = new RemoteNotificationPublisher(daemon, files, _bus, new TreeVersionTracker(), epochs, new FakeStateBuilder(), resumable: _cache, streaming: _streaming);
 		_sut.Start();
 	}
 
@@ -96,6 +116,15 @@ public sealed class ResumabilityPublisherTests : IDisposable
 
 		Assert.Equal(["node-1", "node-3"], WaitForChangedNodes(2).OrderBy(x => x));
 		Assert.DoesNotContain("node-2", nodes);
+	}
+
+	/// <summary>tdcp-spec 10.A16 (TC.ME.08): a process that exits while no turn runs (Stop, Reload, Streaming off) reaches the clients as streamingAlive false.</summary>
+	[Fact]
+	public void AStreamingProcessExit_PublishesSessionChanged()
+	{
+		_streaming.Exit("node-2");
+
+		Assert.Equal(["node-2"], WaitForChangedNodes(1));
 	}
 
 	[Fact]

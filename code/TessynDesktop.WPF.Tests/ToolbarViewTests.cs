@@ -85,7 +85,7 @@ public sealed class ToolbarViewTests
 
 			var toggles = FindAll<ToggleButton>(bar);
 			Assert.Equal(3, toggles.Count);
-			Assert.Equal(3, FindAll<Button>(bar).Count);   // Auto-Commit cycles, so it is a button: with Compact now and Terminate
+			Assert.Equal(4, FindAll<Button>(bar).Count);   // Auto-Commit cycles, so it is a button: with Compact now, Reload session (FR.11.15) and Terminate
 			Assert.All(toggles, t => Assert.True(t.IsEnabled));
 
 			var newBranch = toggles.Single(t => (string)t.GetValue(System.Windows.Automation.AutomationProperties.NameProperty) == "New Branch");

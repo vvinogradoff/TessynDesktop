@@ -7,7 +7,7 @@ namespace TessynDesktop.WPF.E2E.Tests;
 
 /// <summary>
 /// A test-only daemon side of the W4 controls: <c>session.setOptions</c> (remembers the options and answers a no-change call with them),
-/// <c>session.resetConversation</c>, <c>session.compact</c> and <c>localTools.get/set</c> (Streaming Session Mode is the real session module's). Every call is recorded.
+/// <c>session.resetConversation</c>, <c>session.reload</c> (FR.11.15), <c>session.compact</c> and <c>localTools.get/set</c> (Streaming Session Mode is the real session module's). Every call is recorded.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 internal sealed class ToolbarTestModule : IRemoteRpcModule
@@ -33,6 +33,7 @@ internal sealed class ToolbarTestModule : IRemoteRpcModule
 	{
 		registry.AddSync("session.setOptions", SetOptions, remoteCallable: false);
 		registry.AddSync("session.resetConversation", p => Record("reset:" + p!["nodeId"]!.GetValue<string>(), new SessionResetConversationResult(true)), remoteCallable: false);
+		registry.AddSync("session.reload", p => Record("reload:" + p!["nodeId"]!.GetValue<string>(), new SessionReloadResult(false)), remoteCallable: false);
 		registry.AddSync("session.compact", p => Record("compact:" + p!["nodeId"]!.GetValue<string>(), new SessionCompactResult(true, false)), remoteCallable: false);
 		registry.AddSync("localTools.get", p => Record("localTools.get", new LocalToolsDto(true, ["Read"], false, [], ["Read", "Bash"], [])), remoteCallable: false);
 		registry.AddSync("localTools.set", p => Record("localTools.set", new LocalToolsDto(true, ["Read"], false, [], ["Read", "Bash"], [])), remoteCallable: false);

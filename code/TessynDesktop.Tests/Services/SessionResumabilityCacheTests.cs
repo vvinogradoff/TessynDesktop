@@ -91,6 +91,45 @@ public sealed class SessionResumabilityCacheTests : IDisposable
 		Assert.Null(_env.Resumable.TryGet(gone.NodeId));
 	}
 
+	// ---- Invalidate (FR.11.15, TC.ME.08) ----
+
+	[Fact]
+	public void Invalidate_DropsTheFlagUntilTheNextSweep_WhichIsNotAFlip()
+	{
+		var dir = _env.AddDirectory("p");
+		var a = AddRun(dir, "A", "c-a", resumable: true);
+		var b = AddRun(dir, "B", "c-b", resumable: false);
+		_env.Resumable.Refresh();
+		var raised = new List<IReadOnlyList<string>>();
+		_env.Resumable.Changed += raised.Add;
+
+		_env.Resumable.Invalidate(a.NodeId);
+
+		Assert.Null(_env.Resumable.TryGet(a.NodeId));
+		Assert.False(_env.Resumable.TryGet(b.NodeId));   // the other sessions keep their flags
+
+		var flipped = _env.Resumable.Refresh();
+
+		Assert.True(_env.Resumable.TryGet(a.NodeId));   // repopulated by the sweep
+		Assert.Empty(flipped);
+		Assert.Empty(raised);
+	}
+
+	[Fact]
+	public void Invalidate_UnknownOrBeforeTheFirstSweep_DoesNothing()
+	{
+		var dir = _env.AddDirectory("p");
+		var a = AddRun(dir, "A", "c-a", resumable: true);
+
+		_env.Resumable.Invalidate(a.NodeId);   // no sweep yet
+		Assert.Null(_env.Resumable.TryGet(a.NodeId));
+
+		_env.Resumable.Refresh();
+		_env.Resumable.Invalidate("unknown");
+
+		Assert.True(_env.Resumable.TryGet(a.NodeId));
+	}
+
 	[Fact]
 	public void TheSweepIsOneBatch_NotAProbePerSession()
 	{

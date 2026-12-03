@@ -173,6 +173,30 @@ public sealed class WpfToolbarE2ETests : IDisposable
 		}
 	}
 
+	/// <summary>
+	/// FR.11.15 (TC.ME.09): the Reload session button is in the toolbar, enabled for the opened session (no live process, resumable flag unknown: the
+	/// harness's state builder has no resumability cache) and calls <c>session.reload</c> without a dialog. The app starts with no <c>--test-dialog</c>
+	/// answer, so a confirmation would block the call. The live-process case (and the disabled state) is covered by the view model tests only: the
+	/// harness runs no streaming process.
+	/// </summary>
+	[Fact]
+	public async Task Reload_session_button_sits_right_of_Compact_now_and_follows_the_session()
+	{
+		using var process = await StartAsync();
+		try
+		{
+			Assert.True(await _clicker.WaitForButtonAsync(process, "Reload session", StepTimeout), "No Reload session button. Log:\n" + _app.ReadLog());
+			Assert.True(await _clicker.ClickAsync(process, "Reload session", StepTimeout));   // an Invoke succeeds only on an enabled button
+			await WaitForCallAsync("reload:" + _main);
+			Assert.DoesNotContain(_toolbar.Calls, c => c.StartsWith("reset:", StringComparison.Ordinal));   // the conversation is kept: no detach
+			Assert.DoesNotContain("[ERR]", _app.ReadLog());
+		}
+		finally
+		{
+			_app.Stop(process);
+		}
+	}
+
 	[Fact]
 	public async Task Streaming_mode_toggle_is_stored_on_the_session()
 	{

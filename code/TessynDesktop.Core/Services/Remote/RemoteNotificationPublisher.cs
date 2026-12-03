@@ -37,6 +37,7 @@ public sealed class RemoteNotificationPublisher : IRemoteNotificationPublisher
 	private readonly ISchedulerService? _scheduler;
 	private readonly ISessionResumabilityCache? _resumable;
 	private readonly IElevatedRunService? _elevatedRuns;
+	private readonly IClaudeStreamingSessionManager? _streaming;
 	private readonly object _scheduleGate = new();
 	private Dictionary<string, string> _scheduleOwners = new(StringComparer.Ordinal);
 	private readonly DraftRevisions _revisions = new();
@@ -66,8 +67,10 @@ public sealed class RemoteNotificationPublisher : IRemoteNotificationPublisher
 		IDraftService? drafts = null,
 		ISchedulerService? scheduler = null,
 		ISessionResumabilityCache? resumable = null,
-		IElevatedRunService? elevatedRuns = null)
+		IElevatedRunService? elevatedRuns = null,
+		IClaudeStreamingSessionManager? streaming = null)
 	{
+		_streaming    = streaming;
 		_elevatedRuns = elevatedRuns;
 		_resumable   = resumable;
 		_scheduler   = scheduler;
@@ -105,6 +108,7 @@ public sealed class RemoteNotificationPublisher : IRemoteNotificationPublisher
 				if (_resumable != null) _resumable.Changed += OnResumabilityChanged;
 				if (_drafts != null) _drafts.DraftChanged += OnDraftChanged;
 				if (_elevatedRuns != null) _elevatedRuns.Changed += OnElevatedRunChanged;
+				if (_streaming != null) _streaming.ProcessExited += OnStreamingProcessExited;
 				if (_scheduler != null)
 				{
 					lock (_scheduleGate)
@@ -140,6 +144,7 @@ public sealed class RemoteNotificationPublisher : IRemoteNotificationPublisher
 			if (_resumable != null) _resumable.Changed -= OnResumabilityChanged;
 			if (_drafts != null) _drafts.DraftChanged -= OnDraftChanged;
 			if (_elevatedRuns != null) _elevatedRuns.Changed -= OnElevatedRunChanged;
+			if (_streaming != null) _streaming.ProcessExited -= OnStreamingProcessExited;
 			if (_scheduler != null) _daemon.ScheduleChanged -= OnScheduleChanged;
 		}
 	}
@@ -262,6 +267,10 @@ public sealed class RemoteNotificationPublisher : IRemoteNotificationPublisher
 
 	// The resumable flag is part of the session state too: a sweep that flipped some sessions publishes session.changed for each of them.
 	private void OnResumabilityChanged(IReadOnlyList<string> nodeIds) => Guard(() => { foreach (var nodeId in nodeIds) PublishSessionChangedByNode(nodeId); });
+
+	// streamingAlive is part of the session state: a process that exits while no turn runs (Stop, Reload, Streaming off, a crash) would otherwise
+	// publish nothing and the clients would keep the selectors locked (FR.11.16, tdcp-spec 10.A16). Raised after the handle is removed, so IsAlive is false.
+	private void OnStreamingProcessExited(string nodeId) => Guard(() => PublishSessionChangedByNode(nodeId));
 
 	// draft.changed is local-stream only (the relay filters it). The revision is read when the window ends, so a burst of keystrokes saves announces the last text only.
 	private void OnDraftChanged(object? sender, DraftChangedEventArgs e) => Guard(() =>

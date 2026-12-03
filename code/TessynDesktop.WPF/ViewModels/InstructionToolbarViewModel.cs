@@ -17,7 +17,8 @@ public readonly record struct OneShotFlags(bool NewBranch, bool AutoCompact)
 
 /// <summary>
 /// The instruction toolbar above the prompt box (FR.11.1): Auto-Commit (tri-state), New Branch and Auto-Compact (one-shot, they travel with the next
-/// <c>turn.send</c> and switch off), Auto-Document (sticky), Compact now and Terminate (detach the Claude session, FR.11.7). The sticky options are
+/// <c>turn.send</c> and switch off), Auto-Document (sticky), Compact now, Reload session (restart the client process, FR.11.15) and Terminate (detach the
+/// Claude session, FR.11.7). The sticky options are
 /// the daemon's (<see cref="SessionOptionsViewModel"/>); the one-shot flags are the client's, kept per session while the pane lives.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
@@ -36,8 +37,18 @@ public sealed partial class InstructionToolbarViewModel : ObservableObject
 	private bool _isRunning;
 
 	[ObservableProperty]
-	[NotifyCanExecuteChangedFor(nameof(CompactCommand), nameof(ClearCommand))]
+	[NotifyCanExecuteChangedFor(nameof(CompactCommand), nameof(ClearCommand), nameof(ReloadCommand))]
 	private bool _isBusy;
+
+	/// <summary>A streaming process is alive for the open session (from its detail and state pushes): Reload session has a process to restart.</summary>
+	[ObservableProperty]
+	[NotifyCanExecuteChangedFor(nameof(ReloadCommand))]
+	private bool _isStreamingAlive;
+
+	/// <summary>The open session's resumable flag (null = unknown: no sweep yet, or cleared by a reload). The client's view of "has a Claude conversation".</summary>
+	[ObservableProperty]
+	[NotifyCanExecuteChangedFor(nameof(ReloadCommand))]
+	private bool? _resumable;
 
 	[ObservableProperty]
 	private bool _newBranch;
@@ -92,6 +103,8 @@ public sealed partial class InstructionToolbarViewModel : ObservableObject
 	public void Open(string? nodeId)
 	{
 		HasSession = nodeId != null;
+		IsStreamingAlive = false;
+		Resumable = null;
 		var flags = nodeId != null && _flags.TryGetValue(nodeId, out var f) ? f : default;
 		NewBranch = flags.NewBranch;
 		AutoCompact = flags.AutoCompact;
@@ -107,6 +120,14 @@ public sealed partial class InstructionToolbarViewModel : ObservableObject
 		ToggleAutoCompactCommand.NotifyCanExecuteChanged();
 		CompactCommand.NotifyCanExecuteChanged();
 		ClearCommand.NotifyCanExecuteChanged();
+		ReloadCommand.NotifyCanExecuteChanged();
+	}
+
+	/// <summary>The open session's state (its detail or a state push): whether Reload session makes sense (FR.11.15).</summary>
+	public void ApplyState(bool streamingAlive, bool? resumable)
+	{
+		IsStreamingAlive = streamingAlive;
+		Resumable = resumable;
 	}
 
 	private void Remember()
@@ -240,6 +261,36 @@ public sealed partial class InstructionToolbarViewModel : ObservableObject
 		{
 			_logger.LogWarning(ex, "session.compact failed for {NodeId}", id);
 			Options.Notice = Constants.ToolbarTexts.CompactFailed + ex.Message;
+		}
+		finally
+		{
+			IsBusy = false;
+		}
+	}
+
+	/// <summary>
+	/// FR.11.15: enabled when the session has a Claude conversation or a live streaming process. The client does not see the Claude session id, so an
+	/// unknown resumable flag counts as having one; only a session the daemon reports as not resumable and with no live process has nothing to reload.
+	/// </summary>
+	private bool CanReload() => CanAct() && (IsStreamingAlive || Resumable != false);
+
+	/// <summary>Reload session (FR.11.15): restarts the client process, keeping the conversation. Safe, so no dialog.</summary>
+	[RelayCommand(CanExecute = nameof(CanReload))]
+	private async Task ReloadAsync()
+	{
+		var id = Options.NodeId;
+		if (id == null)
+			return;
+
+		IsBusy = true;
+		try
+		{
+			await _client.SessionReloadAsync(id);
+		}
+		catch (Exception ex)
+		{
+			_logger.LogWarning(ex, "session.reload failed for {NodeId}", id);
+			Options.Notice = Constants.ToolbarTexts.ReloadFailed + ex.Message;
 		}
 		finally
 		{

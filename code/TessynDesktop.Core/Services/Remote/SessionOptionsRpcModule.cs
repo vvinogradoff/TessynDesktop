@@ -5,7 +5,7 @@ using TessynDesktop.Models.Remote;
 namespace TessynDesktop.Services;
 
 /// <summary>
-/// <c>session.setOptions</c> and <c>session.resetConversation</c> (P1.J1), loopback only. The options are the instruction toggles of FR.11 that
+/// <c>session.setOptions</c>, <c>session.resetConversation</c> (P1.J1) and <c>session.reload</c> (FR.11.15), loopback only. The options are the instruction toggles of FR.11 that
 /// are stored on the session node; the new Auto-Compact and New Branch flags are per-run and travel with <c>turn.send</c>, not here.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
@@ -23,6 +23,7 @@ public sealed class SessionOptionsRpcModule : IRemoteRpcModule
 	{
 		registry.Add    (RemoteProtocol.SessionOptions.SetMethod,   (p, _) => SetAsync(p), remoteCallable: false);
 		registry.AddSync(RemoteProtocol.SessionOptions.ResetMethod, Reset,                 remoteCallable: false);
+		registry.AddSync(RemoteProtocol.SessionOptions.ReloadMethod, Reload,               remoteCallable: false);
 	}
 
 	private async Task<object?> SetAsync(JsonNode? @params)
@@ -44,4 +45,7 @@ public sealed class SessionOptionsRpcModule : IRemoteRpcModule
 
 	private object? Reset(JsonNode? @params) =>
 		_options.ResetConversation(TdcpParams.RequireString(@params, "nodeId"));
+
+	private object? Reload(JsonNode? @params) =>
+		_options.Reload(TdcpParams.RequireString(@params, "nodeId"));
 }

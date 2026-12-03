@@ -56,6 +56,11 @@ public sealed partial class LocalToolsViewModel : ObservableObject
 	[NotifyCanExecuteChangedFor(nameof(ToggleEnabledCommand))]
 	private bool _isLoaded;
 
+	/// <summary>FR.11.16 (c): a streaming process is alive for the open session, so the control is disabled (the process keeps its tools). Its state is kept.</summary>
+	[ObservableProperty]
+	[NotifyCanExecuteChangedFor(nameof(ToggleEnabledCommand))]
+	private bool _isLocked;
+
 	[ObservableProperty]
 	private bool _includeCmxMcp;
 
@@ -185,8 +190,10 @@ public sealed partial class LocalToolsViewModel : ObservableObject
 			Idle = StoreAsync(IsEnabled);
 	}
 
-	/// <summary>A short click: the master switch (FR.12.23.2); stored at once.</summary>
-	[RelayCommand(CanExecute = nameof(IsLoaded))]
+	private bool CanToggleEnabled() => IsLoaded && !IsLocked;
+
+	/// <summary>A short click: the master switch (FR.12.23.2); stored at once. Not while a streaming process is alive (FR.11.16).</summary>
+	[RelayCommand(CanExecute = nameof(CanToggleEnabled))]
 	private Task ToggleEnabledAsync() => Idle = StoreAsync(!IsEnabled);
 
 	private async Task StoreAsync(bool enabled)

@@ -38,6 +38,7 @@
         <ToggleButton Style="{StaticResource BarIconToggle}" Content="&#x29C9;" IsEnabled="{Binding IsToolbarEnabled}" IsChecked="{Binding AutoCompactChecked, Mode=TwoWay}"
                       ToolTip="Auto-Compact: compact the session after the next send. With an empty prompt, Send only compacts." AutomationProperties.Name="Auto-Compact" />
         <Button Style="{StaticResource BarIconButton}" Content="&#x21F2;" Command="{Binding CompactCommand}" ToolTip="Compact the session now, without a turn." AutomationProperties.Name="Compact now" />
+        <Button Style="{StaticResource BarIconButton}" Content="&#x21BB;" Command="{Binding ReloadCommand}" ToolTip="Reload session (restart the client process; the conversation is kept)" AutomationProperties.Name="Reload session" />
         <Button Style="{StaticResource BarIconButton}" Content="&#x2672;" Command="{Binding ClearCommand}" ToolTip="Terminate session: detach the Claude session; the next prompt continues from the text history." AutomationProperties.Name="Terminate session" />
         <TextBlock Text="{Binding Notice}" Margin="6,0,0,0" MaxWidth="260" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="11" ToolTip="{Binding Notice}"
                    AutomationProperties.Name="Instruction notice" Foreground="{DynamicResource TitleBarSubtleBrush}">
