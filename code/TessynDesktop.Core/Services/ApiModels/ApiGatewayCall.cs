@@ -10,6 +10,7 @@ namespace TessynDesktop.Services.ApiModels;
 /// <param name="Query">The query string as received, with the leading '?', or empty.</param>
 /// <param name="Body">The request body bytes.</param>
 /// <param name="Headers">The client's headers (name, value), unfiltered.</param>
+/// <param name="NodeId">The session node of the gateway token; null for the Test button (FR.34.34, FR.34.35 apply only to a session).</param>
 /// <remarks>Created by Claude</remarks>
 public sealed record ApiGatewayCall(
 	ApiModelDefinition Model,
@@ -17,4 +18,5 @@ public sealed record ApiGatewayCall(
 	ApiGatewayOperation Operation,
 	string Query,
 	byte[] Body,
-	IReadOnlyList<KeyValuePair<string, string>> Headers);
+	IReadOnlyList<KeyValuePair<string, string>> Headers,
+	string? NodeId = null);

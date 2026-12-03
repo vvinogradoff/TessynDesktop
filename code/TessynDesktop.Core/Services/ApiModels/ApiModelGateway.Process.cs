@@ -28,11 +28,16 @@ public sealed partial class ApiModelGateway
 		ApiGatewayResult result;
 		try
 		{
-			result = call.Operation == ApiGatewayOperation.CountTokens
-				? await CountTokensAsync(call, writer, requestId)
-				: call.Model.Type == ApiModelType.Anthropic
-					? await PassThroughAsync(call, writer, requestId, ct)
-					: await TranslateAsync(call, writer, requestId, ct);
+			if (call.Operation == ApiGatewayOperation.CountTokens)
+				result = await CountTokensAsync(call, writer, requestId);
+			else
+			{
+				// FR.34.34, FR.34.35: the guard sees every session request before it is sent (a no-op for the Test button).
+				var plan = _guard.Prepare(call, requestId);
+				result = call.Model.Type == ApiModelType.Anthropic
+					? await PassThroughAsync(call, plan, writer, requestId, ct)
+					: await TranslateAsync(call, plan, writer, requestId, ct);
+			}
 		}
 		catch (ApiGatewayClientGoneException)
 		{
@@ -72,6 +77,31 @@ public sealed partial class ApiModelGateway
 	}
 
 	// ---- shared helpers ----
+
+	/// <summary>The one shortened retry of FR.34.34 in flight, with the original 400 the CLI gets when the retry is refused too.</summary>
+	/// <param name="Retry">The shortened request.</param>
+	/// <param name="OriginalBody">The first error body as read (at most 64 KB).</param>
+	/// <param name="OriginalHeaders">The first error's forwarded headers (pass-through only).</param>
+	private sealed record RetryAttempt(ApiContextRetry Retry, byte[] OriginalBody, IReadOnlyList<KeyValuePair<string, string>> OriginalHeaders);
+
+	/// <summary>The body an attempt sends: the shortened retry, or the plan's body.</summary>
+	private static byte[] BodyOf(ApiContextPlan plan, RetryAttempt? attempt) => attempt?.Retry.Body ?? plan.Body;
+
+	/// <summary>Reads at most <paramref name="limit"/> bytes of an error body; the rest stays in the stream.</summary>
+	private static async Task<byte[]> ReadUpToAsync(Stream stream, int limit, CancellationToken ct)
+	{
+		using var buffer = new MemoryStream();
+		var chunk = new byte[CopyBufferBytes];
+		while (buffer.Length < limit)
+		{
+			var read = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, limit - buffer.Length)), ct);
+			if (read <= 0)
+				break;
+			buffer.Write(chunk, 0, read);
+		}
+
+		return buffer.ToArray();
+	}
 
 	private async Task<ApiGatewayResult> SendAndReturnAsync(IApiGatewayResponseWriter writer, AnthropicErrorInfo info, string requestId, string? retryAfter = null)
 	{

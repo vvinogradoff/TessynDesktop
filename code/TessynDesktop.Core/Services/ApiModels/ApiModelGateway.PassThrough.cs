@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
@@ -16,12 +17,14 @@ public sealed partial class ApiModelGateway
 	private readonly AnthropicBodyRewriter _rewriter = new();
 
 	/// <summary>Type Anthropic (FR.34.15): forward the body with two edits and the CLI's headers with the stored key, stream the answer back unchanged.</summary>
-	private async Task<ApiGatewayResult> PassThroughAsync(ApiGatewayCall call, IApiGatewayResponseWriter writer, string requestId, CancellationToken ct)
+	/// <remarks>FR.34.34: a 400 of the first attempt may be retried once, shortened (<paramref name="attempt"/>); a 400 of the retry gives the CLI the original error.</remarks>
+	private async Task<ApiGatewayResult> PassThroughAsync(ApiGatewayCall call, ApiContextPlan plan, IApiGatewayResponseWriter writer, string requestId,
+		CancellationToken ct, RetryAttempt? attempt = null)
 	{
 		byte[] body;
 		try
 		{
-			body = _rewriter.Rewrite(call.Body, call.Model.ModelName);
+			body = _rewriter.Rewrite(BodyOf(plan, attempt), call.Model.ModelName);
 		}
 		catch (JsonException)
 		{
@@ -60,24 +63,53 @@ public sealed partial class ApiModelGateway
 			return await FailUpstreamAsync(call, writer, requestId, ex, ct);
 		}
 
+		RetryAttempt? next = null;
 		using (response)
 		{
 			var status = (int)response.StatusCode;
 			if (status == 401)
 				return await ProviderRejectedKeyAsync(call, writer, requestId);
 
-			await writer.StartAsync(status, ResponseHeaders(response, requestId), null, ct);
 			try
 			{
 				await using var stream = await response.Content.ReadAsStreamAsync(idle.Token);
-				await CopyBodyAsync(stream, idle, chunk => writer.WriteAsync(chunk, ct));
+				byte[] head = [];
+				if (status == 400 && (attempt != null || plan.CanRetry))
+				{
+					head = await ReadUpToAsync(stream, MaxProviderErrorBodyBytes, idle.Token);
+					if (attempt != null)
+					{
+						_guard.RetryFailed(call, status, requestId);
+						await writer.StartAsync(status, attempt.OriginalHeaders, attempt.OriginalBody.Length, ct);
+						await writer.WriteAsync(attempt.OriginalBody, ct);
+						return new ApiGatewayResult(status, ApiGatewayFailure.None);
+					}
+
+					var retry = _guard.PlanRetry(call, plan, _errors.MessageOf(System.Text.Encoding.UTF8.GetString(head)), requestId);
+					if (retry != null)
+						next = new RetryAttempt(retry, head, ResponseHeaders(response, requestId));
+				}
+				else if (attempt != null && response.IsSuccessStatusCode)
+					_guard.RetrySucceeded(call, plan, attempt.Retry, requestId);
+
+				if (next == null)
+				{
+					await writer.StartAsync(status, ResponseHeaders(response, requestId), null, ct);
+					if (head.Length > 0)
+						await writer.WriteAsync(head, ct);
+					await CopyBodyAsync(stream, idle, chunk => writer.WriteAsync(chunk, ct));
+				}
 			}
 			catch (Exception ex) when (IsUpstreamFailure(ex) && !ct.IsCancellationRequested)
 			{
 				return await FailUpstreamAsync(call, writer, requestId, ex, ct);
 			}
 
-			return new ApiGatewayResult(status, ApiGatewayFailure.None);
+			if (next == null)
+				return new ApiGatewayResult(status, ApiGatewayFailure.None);
 		}
+
+		// FR.34.34: the first response is closed; the shortened request goes out once.
+		return await PassThroughAsync(call, plan, writer, requestId, ct, next);
 	}
 }

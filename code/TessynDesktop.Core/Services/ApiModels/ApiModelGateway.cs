@@ -28,6 +28,7 @@ public sealed partial class ApiModelGateway : IApiModelGateway
 	private readonly IAppSettingsService _settings;
 	private readonly TimeSpan _idleTimeout;
 	private readonly UpstreamErrorTranslator _errors = new();
+	private readonly ApiContextGuard _guard;
 	private readonly object _shutdownLock = new();
 	private CancellationTokenSource _shutdown = new();
 
@@ -37,7 +38,8 @@ public sealed partial class ApiModelGateway : IApiModelGateway
 		IApiGatewayTokenRegistry tokens,
 		IApiModelUpstreamClientFactory clients,
 		IAppSettingsService settings,
-		TimeSpan? idleTimeout = null)
+		TimeSpan? idleTimeout = null,
+		IApiModelSessionNotices? notices = null)
 	{
 		_registry = registry;
 		_keys = keys;
@@ -45,6 +47,7 @@ public sealed partial class ApiModelGateway : IApiModelGateway
 		_clients = clients;
 		_settings = settings;
 		_idleTimeout = idleTimeout ?? Constants.ApiModels.IdleTimeout;
+		_guard = new ApiContextGuard(notices);
 	}
 
 	public void CancelAll()
@@ -162,7 +165,7 @@ public sealed partial class ApiModelGateway : IApiModelGateway
 				headers.Add(new KeyValuePair<string, string>(name, value));
 		}
 
-		await ProcessAsync(new ApiGatewayCall(model, key, operation, query, body, headers), writer, ct, requestId);
+		await ProcessAsync(new ApiGatewayCall(model, key, operation, query, body, headers, grant.NodeId), writer, ct, requestId);
 	}
 
 	/// <summary>Splits <c>/api-models/{id}/v1/messages[/count_tokens][?query]</c>. The id may be percent-encoded.</summary>

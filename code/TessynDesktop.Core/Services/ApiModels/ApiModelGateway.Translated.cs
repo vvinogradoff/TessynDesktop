@@ -25,13 +25,15 @@ public sealed partial class ApiModelGateway
 		SupportsReasoning: model.SupportsReasoning);
 
 	/// <summary>Type OpenAI (FR.34.16): Anthropic Messages in, Chat Completions to the provider, Anthropic answer out.</summary>
-	private async Task<ApiGatewayResult> TranslateAsync(ApiGatewayCall call, IApiGatewayResponseWriter writer, string requestId, CancellationToken ct)
+	/// <remarks>FR.34.34: a 400 of the first attempt may be retried once, shortened (<paramref name="attempt"/>); a 400 of the retry gives the CLI the original error.</remarks>
+	private async Task<ApiGatewayResult> TranslateAsync(ApiGatewayCall call, ApiContextPlan plan, IApiGatewayResponseWriter writer, string requestId,
+		CancellationToken ct, RetryAttempt? attempt = null)
 	{
 		var options = OptionsOf(call.Model);
 		TranslatedRequest translated;
 		try
 		{
-			translated = _requestTranslator.Translate(Encoding.UTF8.GetString(call.Body), options);
+			translated = _requestTranslator.Translate(Encoding.UTF8.GetString(BodyOf(plan, attempt)), options);
 		}
 		catch (ArgumentException)
 		{
@@ -60,6 +62,7 @@ public sealed partial class ApiModelGateway
 			return await FailUpstreamAsync(call, writer, requestId, ex, ct);
 		}
 
+		RetryAttempt? next = null;
 		using (response)
 		{
 			var status = (int)response.StatusCode;
@@ -71,19 +74,37 @@ public sealed partial class ApiModelGateway
 				if (!response.IsSuccessStatusCode)
 				{
 					var errorBody = await ReadLimitedAsync(response, idle.Token);
-					var error = _errors.Describe(status, errorBody);
-					return await SendAndReturnAsync(writer, error, requestId, RetryAfter(response));
-				}
+					if (status == 400 && attempt != null)
+					{
+						_guard.RetryFailed(call, status, requestId);
+						return await SendAndReturnAsync(writer, _errors.Describe(status, Encoding.UTF8.GetString(attempt.OriginalBody)), requestId);
+					}
 
-				return translated.Stream
-					? await StreamAsync(call, writer, requestId, response, options, idle, ct)
-					: await RespondAsync(writer, requestId, response, options, idle.Token);
+					var retry = status == 400 ? _guard.PlanRetry(call, plan, _errors.MessageOf(errorBody), requestId) : null;
+					if (retry == null)
+					{
+						var error = _errors.Describe(status, errorBody);
+						return await SendAndReturnAsync(writer, error, requestId, RetryAfter(response));
+					}
+
+					next = new RetryAttempt(retry, Encoding.UTF8.GetBytes(errorBody), []);
+				}
+				else if (attempt != null)
+					_guard.RetrySucceeded(call, plan, attempt.Retry, requestId);
+
+				if (next == null)
+					return translated.Stream
+						? await StreamAsync(call, writer, requestId, response, options, idle, ct)
+						: await RespondAsync(writer, requestId, response, options, idle.Token);
 			}
 			catch (Exception ex) when (IsUpstreamFailure(ex) && !ct.IsCancellationRequested)
 			{
 				return await FailUpstreamAsync(call, writer, requestId, ex, ct);
 			}
 		}
+
+		// FR.34.34: the first response is closed; the shortened request goes out once.
+		return await TranslateAsync(call, plan, writer, requestId, ct, next);
 	}
 
 	/// <summary>A non-streamed 2xx answer translated whole.</summary>

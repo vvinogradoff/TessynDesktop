@@ -49,6 +49,9 @@ public sealed partial class UpstreamErrorTranslator
 		return Classify(upstreamStatus, message);
 	}
 
+	/// <summary>The provider's own error message of an error body, before any rewrite (FR.34.34 classifies it); empty when there is none.</summary>
+	public string MessageOf(string? body) => ExtractMessage(ParseBody(body)?["error"], body, 0);
+
 	/// <summary>Classifies an error object found inside an HTTP 200 body or a stream chunk; the status comes from error.code.</summary>
 	public AnthropicErrorInfo DescribeInline(JsonNode? error)
 	{
