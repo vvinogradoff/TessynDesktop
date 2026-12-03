@@ -69,7 +69,7 @@ This file covers Mailbox Delivery coalescing (FR.15.12, ISSUE.012), the session 
 ### TC.15.6 — Short Node Ids — FR.15.13
 - `ShortIds_AtLeast8Characters_ExtendedUntilUnique` (`SessionListPageBuilderTests`).
 - `ResolveNodeId_FullId_CaseInsensitive`; `ResolveNodeId_UniquePrefix_Resolved`; `ResolveNodeId_AmbiguousPrefix_ReturnsUpTo5Matches`; `ResolveNodeId_PrefixShorterThan6_TooShort`; `ResolveNodeId_Unknown_NotFound` (`SessionRegistryListingTests`).
-- `Tools_AcceptShortNodeIds` (`AgentMcpServerListSessionsTests`, theory) — `send_to_session` (`wait`), `read_session`, `stop_session` (cancels the resolved full NodeId), `set_session_model`, `schedule_wake` `target`, `spawn_session` `parentNodeId` and `list_sessions` `nodeId` each work with an 8-character prefix.
+- *(Amended 2026-12-03, FR.16.11; see TC.DOM.19)* `Tools_AcceptShortNodeIds` (`AgentMcpServerListSessionsTests`, theory) — the `spawn_session` row now passes a `model` the caller may start (a call without one is refused: `A worker needs a model. …`, and nothing is created, so it no longer proves the prefix); `send_to_session` (`wait`), `read_session`, `stop_session` (cancels the resolved full NodeId), `set_session_model`, `schedule_wake` `target`, `spawn_session` `parentNodeId` and `list_sessions` `nodeId` each work with an 8-character prefix.
 - `Tools_AmbiguousPrefix_ErrorListsMatches`; `Tools_PrefixTooShort_Error`; `Tools_IdArgumentsTrimmed` (`AgentMcpServerListSessionsTests`).
 - `Tools_UnknownId_KeepsEachToolsNotFoundWording` (`AgentMcpServerListSessionsTests`) — every tool that takes a session id; `stop_session` instead passes the unknown id on and reports `No active turn for <id>`.
 

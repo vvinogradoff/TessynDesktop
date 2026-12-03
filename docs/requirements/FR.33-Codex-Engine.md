@@ -36,6 +36,10 @@
 | FR.33.2 ("**No ids are hard-coded.** … never ships a curated GPT list") | FR.34.2 | API models are the User's own definitions, not a curated list, so the rule is not touched. The ids are namespaced `api:<slug>`. |
 | FR.33.4 Engine from the model ("`default` and models not in the catalog are Claude.") | FR.34.1, FR.34.23 | An `api:` id resolves to `claude`, and an `api:` id that is not in the catalog is **not** run as Claude: the turn is refused. |
 | FR.33.1 ("no Local Tool Profile (FR.12.21) and no Ollama routing") | FR.34.21 | Unchanged for Codex sessions. An API model is not a Codex session. |
+| FR.33.14 the examples "An Opus caller (3) can therefore start every GPT model …" and "A GPT `sol` session (2) can start Sonnet, Haiku, local and GPT tier-2 workers" | FR.16.8 | By default a Claude session starts no GPT workers and a GPT session starts no Claude workers. The tier examples apply only where the reach table allows. |
+| FR.33.15 Orchestration with GPT sessions | FR.16.8, FR.16.15 | GPT workers of a Claude supervisor only where the reach table allows it. A GPT supervisor's Claude workers are refused by default. The description sentence points at `list_models`. |
+| FR.33.16 Codex instructions and skill | FR.16.15 | The Codex skill gets the "Choosing worker models" section. |
+| FR.33.17 Settings > General | FR.16.16 | The **Orchestration** section, after GPT model tiers. |
 
 ### New requirements
 

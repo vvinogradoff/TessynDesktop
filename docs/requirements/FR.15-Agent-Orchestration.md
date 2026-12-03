@@ -307,3 +307,14 @@ Use cases: [UC.15.4](/docs/usecases/UC.15-Agent-Orchestration.md). Test cases: [
 | FR.15.1 `spawn_session`, `orchestrate_parallel`, `orchestrate_pipeline`, FR.15.10 `set_session_model`, FR.15.15 `create_session` | FR.34.22 | A `model` may be an `api:` id. The tier is the model's configured tier (FR.34.20). An `api:` id that is not in the registry is an error that lists the API models. A model whose key is missing is refused and no session is created. The tool descriptions add the sentence of FR.34.22. |
 | FR.15.14 Profile inheritance | FR.34.12 | An API worker inherits the supervisor's or directory's Claude profile as a Claude worker does. |
 | FR.15.5 Concurrency | FR.34.22 | API workers count in `MaxConcurrentWorkers`. |
+
+---
+
+## Amendments and additions (Orchestration across model domains, 2026-12-03)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.15.1 tool table | FR.16.11, FR.16.14, FR.16.15 | Adds `list_models`; `spawn_session`'s `model` is required; the description texts. |
+| FR.15.8 `orchestrate_*` | FR.16.11 | `model` is required. |
+| FR.15.10 `set_session_model` | FR.16.9 | Checks reach for the caller's own descendants. |
+| FR.15.11 skill | FR.16.15 | Adds the "Choosing worker models" section. |

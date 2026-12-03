@@ -1403,3 +1403,21 @@ Architect decision A4 (2026-12-02): an untracked API model answers `usage.get` w
 - [DONE] Web: render `engine: "api"` usage bars with the amount label and cumulative reset hidden.
 - [DONE] Tests TC.AM.87–TC.AM.100 (105 daemon, WPF view-model, web vitest; full WPF E2E 216/216 on 2026-12-02)
 - [ ] Manual TC.AM.101–TC.AM.102 with the real Venice and OpenRouter keys
+
+## FR.16 batch 2026-12-03 — Orchestration across model domains
+
+Architect decisions A1 (Q1–Q12) of 2026-12-03 are in the docs: FR.16.7–FR.16.17, UC.DOM.01, TC.DOM.01 and the amendments to FR.4, FR.12, FR.15, FR.33, FR.34 and TC.CX/TC.AM. Draft, awaiting review. Docs first; the code waits for the Architect's approval.
+
+- [ ] Architect: review the docs, including the supervisor's calls S1–S7 of FR.16, and commit them.
+- [ ] Domain resolver (`ISessionModelCatalog.DomainOf`) and the API host helper (FR.16.7).
+- [ ] Reach table settings model `OrchestrationReach` and its defaults (FR.16.8).
+- [ ] Policy service: reach check, normalisation, roster excerpt (FR.16.8, FR.16.11, FR.16.13).
+- [ ] Running-turn model registry on both turn paths (FR.16.10).
+- [ ] On-demand Ollama re-read, 30 s (FR.16.12).
+- [ ] Enforcement in `AgentMcpServer`: model required, order of checks, refusal texts and logging (FR.16.9, FR.16.11, FR.16.13).
+- [ ] `list_models` tool (FR.16.14).
+- [ ] Guidance texts: tool descriptions (`Constants.Agent.ProviderGuidance`) and both `cmx-orchestration` skills (FR.16.15).
+- [ ] WPF Settings grid, Settings > General > Orchestration (FR.16.16).
+- [ ] TDCP settings wire: `orchestrationReach`, `orchestrationReachAreDefaults`, `resetOrchestrationReach` (FR.16.16).
+- [ ] Unit, integration and E2E tests (FR.16.17, TC.DOM.01).
+- [ ] Manual checks of FR.16.17.

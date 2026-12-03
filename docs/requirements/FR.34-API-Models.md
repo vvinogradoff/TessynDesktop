@@ -39,6 +39,7 @@
 | FR.31.1 Attachment storage | FR.34.12 | `profileKey` for an API session is its profile as for Claude. |
 | FR.33.2 Catalog order, FR.33.4 | FR.34.9 | The picker order becomes Claude, GPT, Local, API. |
 | NR.5 Testability | FR.34.27, NR.8 | New contract and golden files; fake upstreams. |
+| FR.34.22 Orchestration with API models | FR.16.8, FR.16.15 | By default a Claude caller may start API workers. An API caller may start only models on its own endpoint (host and key) and local models. A GPT caller starts none. The description sentence points at `list_models`. |
 
 ### New requirements
 

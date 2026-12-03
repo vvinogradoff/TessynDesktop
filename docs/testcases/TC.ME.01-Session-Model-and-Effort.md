@@ -27,6 +27,7 @@ Related requirements: [FR.12.35](/docs/requirements/FR.12-Input-and-Composer.md)
 
 ### TC.ME.04 — The caller's tier (`AgentMcpServer` tests) — FR.16.6
 - `CallerTier_SessionDefaultModel_GivesDefaultTier`; `CallerTier_FollowsSessionThenDirectoryThenApp` (`AgentMcpServerCreateSessionTests`).
+- *(Amended 2026-12-03, FR.16.10; see TC.DOM.16–TC.DOM.18)* The two tests above hold **when no turn is running**. While a turn runs, the caller's domain and tier come from the model of that running turn (a session stored as Opus whose turn runs on `api:kimi-k3` is an API caller at its configured tier); `default` keeps `DefaultModelTier` and takes the domain of its engine's default.
 
 ## End to end (WPF, `TessynDesktop.WPF.E2E.Tests`)
 

@@ -253,3 +253,9 @@ The Default profile cannot be removed (the Remove button never appears while Def
 | Existing | Amended by | Change |
 |---|---|---|
 | FR.12.29 Collapsible input area, each view's default input area | FR.6.17 | The input area belongs to the Session view only; Focus is a panel with its own reply boxes. Collapse state and height (FR.12.36) unchanged. |
+
+## Amendments (2026-12-03, orchestration across model domains)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.12.13 Ollama discovery | FR.16.12 | On-demand re-read (30 s) when a local model is named or `list_models` runs. |

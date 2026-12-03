@@ -451,6 +451,11 @@ Part 2 adds `mcp.list`, `mcp.upsert`, `mcp.remove`, `mcp.setEnabled`, `mcp.disco
   - Capability `profiles.codex` (loopback clients only) says the login methods are available.
   - The provider value is sent as `"openAI"` (the enum's existing camelCase).
   - **Reset of the tier table** is a patch member of `settings.general`, `resetCodexModelTiers: true`, which goes through the same version check and change event as any other edit. `settings.general` also returns `codexModelTiersAreDefaults`.
+  - **`settings.general` also gains `orchestrationReach`, `orchestrationReachAreDefaults` and the patch member `resetOrchestrationReach: true` (FR.16.16, 2026-12-03, draft).**
+    - `orchestrationReach` is `[{ caller: "claude"|"gpt"|"api"|"local", targets: ["claude"|"gpt"|"apiSameEndpoint"|"apiOtherEndpoints"|"local", ...] }]`.
+    - The daemon normalises a written table: it adds the "always" cells and drops the "n/a" cells.
+    - The reset goes through the same version check and change event as any other edit, as `resetCodexModelTiers` does.
+    - Editing is loopback only (the FR.20.10 pattern). Tessyn Web does not show the table.
   - Other additions: `catalog.get` `gptHint` (the disabled picker line while no ChatGPT profile is signed in) and per-model `upgrade`; usage `statusLine` and `isExhausted` per window.
   - `session.get` `lastUsed` of a GPT session gives the model in the catalog's form, only an effort the model offers, and the ChatGPT pin as `ChatGPT · <email>`.
 - **Read-only Codex status for every client (decision 2026-11-22, FR.33.17).** `client.hello` gains `codex` `{ found, version?, testedVersion, note? }` for every client, Tessyn Web included (no path and no profile data). The full `codexStatus` with the path stays in the loopback-only `settings.general`. This gives the web its "read-only status" without opening `settings.get` to the relay.
