@@ -43,12 +43,31 @@ public abstract partial class DaemonSectionViewModel<TValues, TPatch> : Settings
 
 			try
 			{
-				return BuildPatch(Snapshot) != null;
+				return BuildPatch(Snapshot) is { } patch && CountsAsChange(patch);
 			}
 			catch (SettingsInputException)
 			{
 				return true;
 			}
+		}
+	}
+
+	/// <summary>
+	/// Whether a pending patch makes this section "changed" (<see cref="HasChanges"/>, the close guard). A section that carries the members of another
+	/// editor (General carries Orchestration) leaves those out, so the guard names each editor once.
+	/// </summary>
+	protected virtual bool CountsAsChange(TPatch patch) => true;
+
+	/// <summary>True when anything differs from the snapshot, whichever editor owns it; an invalid entry counts.</summary>
+	private bool HasAnyEdit()
+	{
+		try
+		{
+			return Snapshot != null && BuildPatch(Snapshot) != null;
+		}
+		catch (SettingsInputException)
+		{
+			return true;
 		}
 	}
 
@@ -149,7 +168,7 @@ public abstract partial class DaemonSectionViewModel<TValues, TPatch> : Settings
 		if (Snapshot == null || version <= _version)
 			return;
 
-		if (HasChanges)
+		if (HasAnyEdit())
 		{
 			StatusText = string.Format(Constants.Settings.ChangedElsewhereFormat, Title);
 			return;

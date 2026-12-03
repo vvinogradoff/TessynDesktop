@@ -310,7 +310,7 @@ public sealed class CodeReferencesSessionSuggestTests : IDisposable
 			new CodeSymbolModel { Name = "Alphabet", FullyQualifiedName = "Alphabet", Namespace = "My.Space", Kind = CodeSymbolKind.Class, FilePath = "A.cs", Line = 1 },
 		];
 		_env.CodeIndex.SetReady();
-		using var sections = new SettingsSectionService(_env.Settings, [new GeneralSettingsSection()]);
+		using var sections = new SettingsSectionService(_env.Settings, [new GeneralSettingsSection(new OrchestrationReachTable(_env.Settings))]);
 
 		Assert.Equal("session", Mode(await SuggestAsync("#alpha")));
 

@@ -45,7 +45,15 @@ public sealed partial class GeneralSectionViewModel : DaemonSectionViewModel<Gen
 	{
 		_filePicker = filePicker;
 		_codexLogger = logger;
+		Orchestration = new OrchestrationSectionViewModel(this);
 	}
+
+	/// <summary>FR.16.16: the Orchestration section (the reach grid), an editor of the window's Save; its values travel in this section's patch.</summary>
+	public OrchestrationSectionViewModel Orchestration { get; }
+
+	/// <summary>The reach members are the Orchestration editor's: a patch holding only those leaves General unchanged for the close guard.</summary>
+	protected override bool CountsAsChange(GeneralSettingsPatch patch) =>
+		patch with { OrchestrationReach = null, ResetOrchestrationReach = null } != new GeneralSettingsPatch();
 
 	public override string Title => "General";
 
@@ -69,6 +77,7 @@ public sealed partial class GeneralSectionViewModel : DaemonSectionViewModel<Gen
 		FileAccessMode = values.FileAccess.Mode;
 		MediaHostsText = string.Join(Environment.NewLine, values.MediaPreviewHosts);
 		ReadCodexFrom(values);
+		Orchestration.ReadFrom(values);
 	}
 
 	protected override Task AfterLoadAsync() => LoadCatalogProfilesAsync();
@@ -79,6 +88,7 @@ public sealed partial class GeneralSectionViewModel : DaemonSectionViewModel<Gen
 		var ollama = OllamaBaseUrl.Trim();
 		var hosts = ParseHosts();
 		var codex = BuildCodexPatch(snapshot);
+		var reach = Orchestration.BuildPatch();
 
 		var patch = new GeneralSettingsPatch(
 			HttpsProxy: proxy != snapshot.HttpsProxy ? proxy : null,
@@ -90,7 +100,9 @@ public sealed partial class GeneralSectionViewModel : DaemonSectionViewModel<Gen
 			CodexPath: codex.Path,
 			CodexCatalogProfileId: codex.CatalogProfile,
 			CodexModelTiers: codex.Tiers,
-			ResetCodexModelTiers: codex.Reset);
+			ResetCodexModelTiers: codex.Reset,
+			OrchestrationReach: reach.Rows,
+			ResetOrchestrationReach: reach.Reset);
 
 		return patch == new GeneralSettingsPatch() ? null : patch;
 	}
@@ -110,6 +122,7 @@ public sealed partial class GeneralSectionViewModel : DaemonSectionViewModel<Gen
 		if (edits.MediaPreviewHosts != null)
 			MediaHostsText = string.Join(Environment.NewLine, edits.MediaPreviewHosts);
 		ApplyCodexEdits(edits);
+		Orchestration.ApplyEdits(edits);
 	}
 
 	private List<string> ParseHosts()

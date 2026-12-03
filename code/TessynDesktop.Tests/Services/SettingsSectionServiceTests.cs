@@ -57,7 +57,7 @@ public sealed class SettingsSectionServiceTests : IDisposable
 	}
 
 	private SettingsSectionService NewService(IAppSettingsService settings) =>
-		new(settings, [new GeneralSettingsSection(), new NotificationsSettingsSection(), new TelegramSettingsSection()], _bus);
+		new(settings, [new GeneralSettingsSection(new OrchestrationReachTable(settings)), new NotificationsSettingsSection(), new TelegramSettingsSection()], _bus);
 
 	private static JsonNode Patch(string json) => JsonNode.Parse(json)!;
 
@@ -290,8 +290,8 @@ public sealed class SettingsSectionServiceTests : IDisposable
 		{
 			var dtoNames = dto.GetProperties().Select(p => p.Name).Order().ToArray();
 			// FR.33.17 (tdcp-spec 10.A14): codexStatus and codexModelTiersAreDefaults are read-only; resetCodexModelTiers is the Reset to defaults action.
-			string[] readOnly = dto == typeof(GeneralSettingsDto) ? ["ClaudePath", "CodexModelTiersAreDefaults", "CodexStatus", "SessionFilesRoot", "SourceCodesLocation"] : [];
-			string[] actions = dto == typeof(GeneralSettingsDto) ? ["ResetCodexModelTiers"] : [];
+			string[] readOnly = dto == typeof(GeneralSettingsDto) ? ["ClaudePath", "CodexModelTiersAreDefaults", "CodexStatus", "OrchestrationReachAreDefaults", "SessionFilesRoot", "SourceCodesLocation"] : [];
+			string[] actions = dto == typeof(GeneralSettingsDto) ? ["ResetCodexModelTiers", "ResetOrchestrationReach"] : [];
 			Assert.Equal(dtoNames.Except(readOnly).Concat(actions).Order(), patch.GetProperties().Select(p => p.Name).Order());
 			Assert.DoesNotContain(dtoNames, n => n.Contains("token", StringComparison.OrdinalIgnoreCase) || n.Contains("secret", StringComparison.OrdinalIgnoreCase)
 				|| n.Contains("password", StringComparison.OrdinalIgnoreCase) || n.Contains("topic", StringComparison.OrdinalIgnoreCase));
@@ -299,7 +299,7 @@ public sealed class SettingsSectionServiceTests : IDisposable
 
 		Assert.Equal(
 			["AgentToolsEnabled", "ClaudePath", "CodeReferencesEnabled", "CodexCatalogProfileId", "CodexModelTiers", "CodexModelTiersAreDefaults", "CodexPath", "CodexStatus",
-				"FileAccess", "HttpsProxy", "MediaPreviewHosts", "OllamaBaseUrl", "SessionFilesRoot", "SourceCodesLocation"],
+				"FileAccess", "HttpsProxy", "MediaPreviewHosts", "OllamaBaseUrl", "OrchestrationReach", "OrchestrationReachAreDefaults", "SessionFilesRoot", "SourceCodesLocation"],
 			typeof(GeneralSettingsDto).GetProperties().Select(p => p.Name).Order());
 		Assert.Equal(
 			["NotificationsEnabled", "SessionCompletionSoundFile", "SessionCompletionSoundThrottleSeconds"],

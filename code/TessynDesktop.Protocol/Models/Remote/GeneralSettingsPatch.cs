@@ -11,6 +11,8 @@ namespace TessynDesktop.Models.Remote;
 /// <param name="CodexCatalogProfileId">FR.33.2: <c>codex-default</c> or a stored <c>codex_N</c>; empty clears it (automatic).</param>
 /// <param name="CodexModelTiers">FR.33.14: the whole edited table, top row first (at most 200 rows; each match 1-64 characters, unique in any case; tier 0-4).</param>
 /// <param name="ResetCodexModelTiers"><c>true</c> is <b>Reset to defaults</b>: the stored table is dropped so this build's defaults apply. Not combinable with <see cref="CodexModelTiers"/>.</param>
+/// <param name="OrchestrationReach">FR.16.16: the whole edited reach table; the daemon normalises it (4 rows, the "always" cells on, the "n/a" cells off, a missing row gets its defaults).</param>
+/// <param name="ResetOrchestrationReach"><c>true</c> is <b>Reset to defaults</b>: the stored table is dropped. Not combinable with <see cref="OrchestrationReach"/>.</param>
 /// <remarks>Created by Claude</remarks>
 public sealed record GeneralSettingsPatch(
 	string? HttpsProxy = null,
@@ -22,4 +24,6 @@ public sealed record GeneralSettingsPatch(
 	string? CodexPath = null,
 	string? CodexCatalogProfileId = null,
 	IReadOnlyList<CodexModelTierDto>? CodexModelTiers = null,
-	bool? ResetCodexModelTiers = null);
+	bool? ResetCodexModelTiers = null,
+		IReadOnlyList<OrchestrationReachRowDto>? OrchestrationReach = null,
+		bool? ResetOrchestrationReach = null);
