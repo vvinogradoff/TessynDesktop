@@ -475,6 +475,20 @@ public sealed class AgentMcpServerCreateSessionTests : IDisposable
 		Assert.Single(_env.Added);
 	}
 
+	[Fact]
+	public async Task CallerTier_WhileATurnRuns_ComesFromTheRunningTurnsModel()
+	{
+		// TC.ME.04 (amended, FR.16.10): a session stored as Opus whose turn runs on Haiku is a Haiku caller; after the turn it is Opus again.
+		var caller = _env.AddCaller(modelId: Opus);
+
+		using (_env.TurnModels.Track(caller.NodeId, Haiku))
+			Assert.StartsWith("Tier violation: a Haiku session cannot create a Sonnet session. Caller model: '" + Haiku + "'",
+				await ErrorOf(() => _env.Create(Args("A", ("model", Sonnet)), caller)));
+
+		await _env.Create(Args("B", ("model", Opus)), caller);
+		Assert.Single(_env.Added);
+	}
+
 	// ── Review follow-ups (L6) ──────────────────────────────────────────────────
 
 	[Fact]

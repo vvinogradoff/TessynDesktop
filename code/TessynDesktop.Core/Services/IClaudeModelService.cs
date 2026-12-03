@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using TessynDesktop.Models;
@@ -28,6 +29,17 @@ public interface IClaudeModelService
     /// <see cref="EnsureModelsLoadedAsync"/> it is not once-per-launch. The default only ensures the first load, so a stand-in need not implement it.
     /// </summary>
     Task RefreshAsync(CancellationToken cancellationToken = default) => EnsureModelsLoadedAsync();
+
+    /// <summary>
+    /// FR.16.12: re-reads the Ollama list when the last discovery is older than <paramref name="maxAge"/>, else answers from it; there is no timer.
+    /// A successful read replaces the list and raises <see cref="ModelsUpdated"/>; a failed read empties the list. The default, for a stand-in, reports
+    /// the cached Ollama models as just read.
+    /// </summary>
+    Task<OllamaAvailabilityModel> RefreshOllamaAsync(TimeSpan maxAge, CancellationToken cancellationToken = default)
+    {
+        var models = GetCachedModels().Where(m => m.Provider == ModelProvider.Ollama).ToList();
+        return Task.FromResult(new OllamaAvailabilityModel(models.Count > 0, Constants.Ollama.DefaultBaseUrl, models, DateTimeOffset.UtcNow));
+    }
 
     /// <summary>Raised on the UI thread after the model list has been refreshed.</summary>
     event EventHandler? ModelsUpdated;

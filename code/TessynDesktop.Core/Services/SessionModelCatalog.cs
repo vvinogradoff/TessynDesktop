@@ -18,10 +18,52 @@ public sealed partial class SessionModelCatalog : ISessionModelCatalog
 	private readonly IClaudeModelService _claude;
 	private readonly ICodexModelCatalog? _codex;
 
-	public SessionModelCatalog(IClaudeModelService claude, ICodexModelCatalog? codex = null)
+	private readonly IApiModelRegistry? _apiModels;
+
+	public SessionModelCatalog(IClaudeModelService claude, ICodexModelCatalog? codex = null, IApiModelRegistry? apiModels = null)
 	{
-		_claude = claude;
-		_codex  = codex;
+		_claude    = claude;
+		_codex     = codex;
+		_apiModels = apiModels;
+	}
+
+	/// <inheritdoc />
+	public ModelDomain DomainOf(string? modelId)
+	{
+		// Default and no model are Claude here. FR.33.21's Codex default state is the caller's concern: the orchestration policy resolves
+		// default like a turn before calling this (the fallback policy depends on this catalog, so it cannot be read here).
+		if (string.IsNullOrWhiteSpace(modelId) || string.Equals(modelId, Constants.Remote.DefaultOptionId, StringComparison.OrdinalIgnoreCase))
+			return ModelDomain.Claude;
+
+		if (ApiModelIds.IsApiModelId(modelId))
+		{
+			return _apiModels?.Find(modelId) is { } api
+				? ModelDomain.Api(ApiEndpointResolver.Host(api.EndpointUrl), api.ApiKeyName)
+				: ModelDomain.ApiUnregistered;
+		}
+
+		if (IsGpt(modelId))
+			return ModelDomain.Gpt;
+
+		var cached = _claude.GetCachedModels();
+		if (cached.Any(m => m.Provider == ModelProvider.Ollama && string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase)))
+			return ModelDomain.Local;
+
+		if (cached.Any(m => m.Provider == ModelProvider.Anthropic
+				&& (string.Equals(m.Id, modelId, StringComparison.OrdinalIgnoreCase) || (!string.IsNullOrEmpty(m.Alias) && string.Equals(m.Alias, modelId, StringComparison.OrdinalIgnoreCase)))))
+			return ModelDomain.Claude;
+
+		if (LooksLikeGpt(modelId))
+			return ModelDomain.Gpt;
+
+		return HasOllamaTag(modelId) ? ModelDomain.LocalUnavailable : ModelDomain.Claude;
+	}
+
+	/// <summary><c>name:tag</c> with both parts present (FR.16.7); an <c>api:</c> id was handled before.</summary>
+	private static bool HasOllamaTag(string modelId)
+	{
+		var colon = modelId.IndexOf(':');
+		return colon > 0 && colon < modelId.Length - 1;
 	}
 
 	/// <inheritdoc />

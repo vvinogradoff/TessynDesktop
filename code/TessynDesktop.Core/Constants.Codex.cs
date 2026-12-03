@@ -366,7 +366,7 @@ public static partial class Constants
 			public const string HostStoppedOnPurpose = "Codex was stopped. Send again to continue.";
 
 			/// <summary>FR.33.15: the line added to the orchestration tool descriptions.</summary>
-			public const string GptToolDescription = " GPT models (ids from catalog.get / the model list, for example the ids Codex reports) run on the user's ChatGPT plan through Codex.";
+			public const string GptToolDescription = " GPT models (ids from list_models / the model list, for example the ids Codex reports) run on the user's ChatGPT plan through Codex.";
 
 			/// <summary>FR.33.15: <c>create_session</c>'s streaming for a GPT model.</summary>
 			public const string StreamingNotApplicable = "n/a";

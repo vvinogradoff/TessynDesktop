@@ -52,6 +52,37 @@
         "tier": 2
       }
     ],
-    "codexModelTiersAreDefaults": true
+    "codexModelTiersAreDefaults": true,
+    "orchestrationReach": [
+      {
+        "caller": "claude",
+        "targets": [
+          "claude",
+          "apiOtherEndpoints",
+          "local"
+        ]
+      },
+      {
+        "caller": "gpt",
+        "targets": [
+          "gpt",
+          "local"
+        ]
+      },
+      {
+        "caller": "api",
+        "targets": [
+          "apiSameEndpoint",
+          "local"
+        ]
+      },
+      {
+        "caller": "local",
+        "targets": [
+          "local"
+        ]
+      }
+    ],
+    "orchestrationReachAreDefaults": true
   }
 }

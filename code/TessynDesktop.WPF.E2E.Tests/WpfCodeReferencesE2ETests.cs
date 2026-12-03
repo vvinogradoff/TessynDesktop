@@ -56,7 +56,7 @@ public sealed class WpfCodeReferencesE2ETests : IDisposable
 		];
 		Assert.False(_env.Base.Settings.Settings.CodeReferencesEnabled);   // the default: off
 		_autocomplete = new AutocompleteRpcModule(registry, _codeIndex, _env.Base.Settings);
-		_sections = new SettingsSectionService(_env.Base.Settings, [new GeneralSettingsSection(), new NotificationsSettingsSection()]);
+		_sections = new SettingsSectionService(_env.Base.Settings, [new GeneralSettingsSection(new OrchestrationReachTable(_env.Base.Settings)), new NotificationsSettingsSection()]);
 
 		var activity = new ActivityByNodeService();
 		var states = new SessionStateBuilder(registry, TestEngines.Claude(new StubStreamingManager()), _env.Attention, activity, new SessionAuthErrorTracker());

@@ -223,6 +223,9 @@ public sealed class AppSettingsModel
 	/// <summary>FR.33.14: the GPT tier table, top row first; null means the defaults (<c>Constants.Codex.Tiers.Defaults</c>).</summary>
 	public List<CodexModelTierModel>? CodexModelTiers { get; set; }
 
+	/// <summary>FR.16.8: the reach table, which domains a session's workers may use; null means the defaults (<c>Constants.Orchestration.DefaultReach</c>).</summary>
+	public List<OrchestrationReachRowModel>? OrchestrationReach { get; set; }
+
 	/// <summary>FR.33.5: the highest stored ChatGPT profile number ever added; a deleted profile's id is never given out again.</summary>
 	public int CodexLastProfileNumber { get; set; }
 

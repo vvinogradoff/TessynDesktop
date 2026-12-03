@@ -113,7 +113,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 	public bool HasError => !string.IsNullOrEmpty(ErrorText);
 
 	/// <summary>The sections the window's Save button applies.</summary>
-	private IEnumerable<ISettingsEditor> Editors => Previews == null ? [General, Notifications, Telegram, ApiModels, Appearance, Colours, Screensaver, Keyboard, Startup, FocusGuard] : [General, Notifications, Telegram, ApiModels, Appearance, Colours, Screensaver, Keyboard, Startup, Previews, FocusGuard];
+	private IEnumerable<ISettingsEditor> Editors => Previews == null ? [General, General.Orchestration, Notifications, Telegram, ApiModels, Appearance, Colours, Screensaver, Keyboard, Startup, FocusGuard] : [General, General.Orchestration, Notifications, Telegram, ApiModels, Appearance, Colours, Screensaver, Keyboard, Startup, Previews, FocusGuard];
 
 	public bool HasChanges => Editors.Any(e => e.HasChanges);
 

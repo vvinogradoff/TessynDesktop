@@ -41,6 +41,13 @@ public interface ISessionModelCatalog
 	/// <summary>The left status-bar section of a GPT session (FR.33.10): <c>&lt;display name&gt;  ·  ChatGPT plan</c>; null for any other model.</summary>
 	string? StatusBarModelLabel(string? modelId);
 
+	/// <summary>
+	/// The model domain of an id (FR.16.7), the single source of truth. Order: <c>api:</c> (registry lookup; an unknown id is
+	/// <see cref="ModelDomain.ApiUnregistered"/>), the GPT list, the Ollama list, the Anthropic list, GPT-looking, an Ollama tag (local, not
+	/// available), anything else (Claude). Null, blank and <c>default</c> are Claude here; the orchestration policy resolves <c>default</c> as its turn would (FR.33.21) before asking.
+	/// </summary>
+	ModelDomain DomainOf(string? modelId);
+
 	/// <summary>The disabled picker line when there are no GPT entries (FR.33.2), else null.</summary>
 	string? GptHintLine { get; }
 }

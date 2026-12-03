@@ -95,7 +95,7 @@ internal sealed class SettingsAdminEnv : IDisposable
 		Mcp            = new McpRegistryService(Settings, McpTokens, McpOAuth, Bus, discoverTimeout: TimeSpan.FromMilliseconds(400));
 		TelegramBridge = new IntegrationTelegramBridge(Settings);
 
-		Sections     = new SettingsSectionService(Settings, [new GeneralSettingsSection(), new NotificationsSettingsSection(), new TelegramSettingsSection()], Bus);
+		Sections     = new SettingsSectionService(Settings, [new GeneralSettingsSection(new OrchestrationReachTable(Settings)), new NotificationsSettingsSection(), new TelegramSettingsSection()], Bus);
 		ProfileAdmin = new ProfileAdminService(ProfileService, Settings, Bus);
 
 		var runInfo  = new DaemonRunInfo();

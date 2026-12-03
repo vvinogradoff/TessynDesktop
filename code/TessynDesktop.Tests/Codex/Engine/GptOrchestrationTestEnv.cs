@@ -31,6 +31,7 @@ internal sealed class GptOrchestrationTestEnv : IAsyncDisposable
 	public FakeSessionFileService Files { get; } = new();
 	public SessionRegistry Registry { get; }
 	public GatedTurnService Turns { get; } = new();
+	public TurnModelRegistry TurnModels { get; } = new();
 	public CodexServicesFixture S { get; }
 	public AgentMcpServer Server { get; private set; } = null!;
 	public DirectoryNodeModel Dir { get; private set; } = null!;
@@ -64,7 +65,8 @@ internal sealed class GptOrchestrationTestEnv : IAsyncDisposable
 			clock: new ManualTimeProvider(),
 			sessionModels: env.S.Models,
 			codexProfiles: env.S.Resolver,
-			tiers: env.S.Tiers);
+			tiers: env.S.Tiers,
+			orchestrationPolicy: TessynDesktop.Tests.Services.Orchestration.McpPolicyHelper.Create(env.Settings, env.S.Claude, env.S.Models, env.S.Tiers, turnModels: env.TurnModels));
 
 		env.Dir = env.Registry.AddDirectory(Path.Combine(env.Root, "dir"));
 		return env;

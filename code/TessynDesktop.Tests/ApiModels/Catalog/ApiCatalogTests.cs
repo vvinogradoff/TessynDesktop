@@ -256,6 +256,28 @@ public sealed class ApiCatalogTests : IDisposable
 	}
 
 	[Fact]
+	public async Task TC_AM_64_amended_reach_comes_before_the_tier_for_api_callers_and_a_gpt_caller_may_start_no_api_model()
+	{
+		var kimi     = Add("Kimi K3", 3);
+		var flash    = Add("DeepSeek V4 Flash", 2);
+		var elsewhere = Add("Elsewhere", 2, url: "https://other-host.test/v1");
+		var models   = NewModels();
+		var catalog  = new SessionModelCatalog(models, null, _registry);
+		var policy   = TessynDesktop.Tests.Services.Orchestration.McpPolicyHelper.Create(_settings, models, catalog, new ModelTierResolver(_settings, catalog, _registry), _registry);
+		var ap       = TessynDesktop.Tests.Services.Orchestration.OrchestrationFixture.Node("ap", kimi.Id);
+		var gp       = TessynDesktop.Tests.Services.Orchestration.OrchestrationFixture.Node("gp", "gpt-x-sol");
+		var opus     = TessynDesktop.Tests.Services.Orchestration.OrchestrationFixture.Node("opus", "claude-opus-5-5");
+
+		Assert.True((await policy.CheckWorkerModelAsync(opus, kimi.Id, default)).Allowed);                 // a Claude caller may start API models of other endpoints
+		Assert.True((await policy.CheckWorkerModelAsync(ap, flash.Id, default)).Allowed);                  // same host and key
+		Assert.Equal(ReachRefusal.Domain, (await policy.CheckWorkerModelAsync(ap, elsewhere.Id, default)).Refusal);   // another host
+		Assert.Equal(ReachRefusal.Domain, (await policy.CheckWorkerModelAsync(ap, "claude-haiku-5-5", default)).Refusal);
+		Assert.Equal(ReachRefusal.Domain, (await policy.CheckWorkerModelAsync(gp, flash.Id, default)).Refusal);
+		Assert.Equal(ReachRefusal.Domain, (await policy.CheckWorkerModelAsync(gp, kimi.Id, default)).Refusal);
+		Assert.True((await policy.CheckWorkerModelAsync(ap, "qwen3:8b", default)).Allowed);                 // local models stay allowed
+	}
+
+	[Fact]
 	public void TC_AM_64_the_claude_rules_are_unchanged()
 	{
 		var tiers = new ModelTierResolver(_settings, new SessionModelCatalog(NewModels()), _registry);

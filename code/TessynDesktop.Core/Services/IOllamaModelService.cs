@@ -12,4 +12,14 @@ namespace TessynDesktop.Services;
 public interface IOllamaModelService
 {
     Task<IReadOnlyList<ClaudeModelInfo>> GetModelsAsync(string baseUrl, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Like <see cref="GetModelsAsync"/>, but tells "Ollama did not answer" from "no models" (FR.16.12). The default, for a stand-in that only
+    /// implements <see cref="GetModelsAsync"/>, takes an empty list as "did not answer", as discovery did before.
+    /// </summary>
+    async Task<OllamaDiscoveryResult> DiscoverAsync(string baseUrl, CancellationToken cancellationToken = default)
+    {
+        var models = await GetModelsAsync(baseUrl, cancellationToken);
+        return new OllamaDiscoveryResult(models.Count > 0, models);
+    }
 }

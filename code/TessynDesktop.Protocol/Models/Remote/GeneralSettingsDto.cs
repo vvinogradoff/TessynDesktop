@@ -8,6 +8,8 @@ namespace TessynDesktop.Models.Remote;
 /// <param name="CodexCatalogProfileId">The ChatGPT profile the GPT model list is read from (FR.33.2); omitted = automatic (Codex Default, else the first signed-in one).</param>
 /// <param name="CodexModelTiers">The GPT model tier table in use, top row first (FR.33.14): the edited one, or this build's defaults.</param>
 /// <param name="CodexModelTiersAreDefaults">True while no edited table is stored, so <see cref="CodexModelTiers"/> are this build's defaults.</param>
+/// <param name="OrchestrationReach">The reach table in use (FR.16.8, FR.16.16), normalised: always 4 rows (claude, gpt, api, local). Additive (tdcp-spec 10.A14); an older client ignores it.</param>
+/// <param name="OrchestrationReachAreDefaults">True while the table in use equals the defaults of FR.16.8.</param>
 /// <remarks>Created by Claude</remarks>
 public sealed record GeneralSettingsDto(
 	string SessionFilesRoot,
@@ -23,4 +25,6 @@ public sealed record GeneralSettingsDto(
 	CodexStatusDto? CodexStatus = null,
 	string? CodexCatalogProfileId = null,
 	IReadOnlyList<CodexModelTierDto>? CodexModelTiers = null,
-	bool CodexModelTiersAreDefaults = true);
+	bool CodexModelTiersAreDefaults = true,
+		IReadOnlyList<OrchestrationReachRowDto>? OrchestrationReach = null,
+		bool OrchestrationReachAreDefaults = true);

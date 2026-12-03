@@ -49,6 +49,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	private readonly ISessionModelCatalog?     _sessionModels;
 	private readonly TessynDesktop.Codex.ICodexProfileResolver? _codexProfiles;
 	private readonly IModelTierResolver?       _tiers;
+	private readonly IOrchestrationPolicy?     _policy;
 	private readonly TessynDesktop.Codex.CodexProfileNaming _codexNaming = new();
 	private readonly IElevatedRunService?      _elevatedRuns;
 	private readonly TessynDesktop.Services.ApiModels.IApiModelGateway? _apiGateway;
@@ -97,8 +98,10 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		IModelTierResolver? tiers = null,
 		IElevatedRunService? elevatedRuns = null,
 		TessynDesktop.Services.ApiModels.IApiModelRegistry? apiModels = null,
-		TessynDesktop.Services.ApiModels.IApiModelGateway? apiGateway = null)
+		TessynDesktop.Services.ApiModels.IApiModelGateway? apiGateway = null,
+		IOrchestrationPolicy? orchestrationPolicy = null)
 	{
+		_policy        = orchestrationPolicy;
 		_apiModels     = apiModels;
 		_apiGateway    = apiGateway;
 		_sessionModels = sessionModels;
@@ -435,6 +438,9 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			""serverInfo"": {{ ""name"": ""{Constants.Agent.McpServerName}"", ""version"": ""1.0"" }}
 		}}")!;
 
+	/// <summary>FR.16.15: the same guidance ends the descriptions of the five model-choosing tools, for every caller.</summary>
+	private const string GuidanceSuffix = " " + Constants.Agent.ProviderGuidance;
+
 	private static JsonNode HandleToolsList()
 	{
 		var tools = new JsonArray(
@@ -451,10 +457,13 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				"Find sessions. With no arguments: your project's top-level sessions plus you and your own workers (nested under you), newest first, 30 rows per page. Each row: <id> <name> <age> [flags]; flags: running, fav, no-resume (next turn starts a fresh Claude session seeded from the transcript), N workers, worker of <id>, [other directory], (you); every row also states the profile it runs on as profile=<name> (and switching-to=<name> while a profile switch waits for a running turn). Narrow with query/running/activeWithinHours, filter by tags=[...] (see search_tags), widen with scope=all, see a session's workers with scope=children|subtree nodeId=<id>, page with offset. Short ids work wherever a session id is taken.",
 				ListSessionsSchema()),
 			BuildToolDef("spawn_session",
-				"Create a new persistent session node and optionally run the first turn. Model is tier-enforced (FR.16)." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription,
+				"Create a new persistent session node and optionally run the first turn. Model is tier-enforced (FR.16)." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription + GuidanceSuffix,
 				SpawnSessionSchema()),
+			BuildToolDef(Constants.Orchestration.ListModelsToolName,
+				Constants.Orchestration.ListModelsToolDescription,
+				ListModelsSchema()),
 			BuildToolDef(Constants.CreateSession.ToolName,
-				Constants.CreateSession.ToolDescription + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription,
+				Constants.CreateSession.ToolDescription + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription + GuidanceSuffix,
 				CreateSessionSchema()),
 			BuildToolDef("send_to_session",
 				"Resume an existing session and run a turn on the profile it is pinned to (the result states it as [profile=<name>]). A target whose pinned profile is removed or logged out returns an error naming the profile; migrate=true (only for your own descendants) first moves it to your profile. Use mode=async to not block. Supports an optional markdown outputFormat hint.",
@@ -466,13 +475,13 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				"Cancel the currently running turn for a session.",
 				StopSessionSchema()),
 			BuildToolDef("set_session_model",
-				"Change the model for an existing session. Tier-enforced (FR.16.2). Takes effect on next turn." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription,
+				"Change the model for an existing session. Tier-enforced (FR.16.2). Takes effect on next turn." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription + GuidanceSuffix,
 				SetSessionModelSchema()),
 			BuildToolDef("orchestrate_parallel",
-				"Barrier fan-out: spawns one session per task, runs all concurrently, returns all results as one markdown document when done (FR.15.8)." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription,
+				"Barrier fan-out: spawns one session per task, runs all concurrently, returns all results as one markdown document when done (FR.15.8)." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription + GuidanceSuffix,
 				OrchestrateParallelSchema()),
 			BuildToolDef("orchestrate_pipeline",
-				"Item pipeline: one session per item through sequential stages, all items run concurrently, returns all results as one markdown document (FR.15.8)." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription,
+				"Item pipeline: one session per item through sequential stages, all items run concurrently, returns all results as one markdown document (FR.15.8)." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription + GuidanceSuffix,
 				OrchestratePipelineSchema()),
 			BuildToolDef("workflow_phase",
 				"Write a [Phase: title] progress marker to the supervisor session file (FR.15.9).",
@@ -536,6 +545,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			"cancel_schedule"      => CancelSchedule(arguments),
 			"list_sessions"        => ListSessions(arguments, callerNode),
 			"spawn_session"        => await SpawnSessionAsync(arguments, callerNode),
+			Constants.Orchestration.ListModelsToolName => await ListModelsAsync(arguments, callerNode),
 			Constants.CreateSession.ToolName => await CreateSessionAsync(arguments, callerNode),
 			"send_to_session"      => await SendToSessionAsync(arguments, callerNode),
 			"read_session"         => await ReadSessionAsync(arguments),
@@ -880,9 +890,8 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		var outputFormat = args?["outputFormat"]?.GetValue<string>();
 		var brief        = ParseBriefDetail(args);
 
-		// Tier enforcement (FR.16.2).
-		if (!string.IsNullOrEmpty(modelArg))
-			EnforceModelTier(callerNode, modelArg);
+		// FR.16.13: model given, model known, domain, tier; then depth.
+		await ValidateWorkerModelAsync(callerNode, modelArg);
 
 		// Depth enforcement (FR.15.5).
 		var childDepth = callerNode.OrchestrationDepth + 1;
@@ -1097,7 +1106,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 
 	// ── New orchestration tools (FR.15.6–FR.15.10, FR.16) ───────────────────
 
-	private Task<JsonNode> SetSessionModelAsync(JsonNode? args, SessionNodeModel callerNode)
+	private async Task<JsonNode> SetSessionModelAsync(JsonNode? args, SessionNodeModel callerNode)
 	{
 		var targetNodeId = args?["nodeId"]?.GetValue<string>()
 		                   ?? throw new McpToolException("'nodeId' is required");
@@ -1105,14 +1114,19 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		                   ?? throw new McpToolException("'model' is required");
 
 		ValidateGptModel(model);
-		EnforceModelTier(callerNode, model);
 
 		var target = ResolveSession(targetNodeId, "Session not found");
 		targetNodeId = target.NodeId;
 
+		// FR.16.9: reach (with local availability, domain and tier) only for the caller's own descendants; any other target keeps the FR.16.2 tier check.
+		if (_policy is not null && IsDescendantOf(target, callerNode))
+			ThrowIfRefused(await _policy.CheckWorkerModelAsync(callerNode, model, CancellationToken.None));
+		else
+			EnforceModelTier(callerNode, model);
+
 		target.ModelId = model;
 		_appSettings.Save();
-		return Task.FromResult(BuildTextContent($"Session '{target.Name}' ({targetNodeId}) model set to '{model}'. Effective from next turn."));
+		return BuildTextContent($"Session '{target.Name}' ({targetNodeId}) model set to '{model}'. Effective from next turn.");
 	}
 
 	private async Task<JsonNode> OrchestrateParallelAsync(JsonNode? args, SessionNodeModel callerNode)
@@ -1125,8 +1139,8 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		var budgetTokens = args?["budgetTokens"]?.GetValue<int>() ?? 0;
 		var brief        = ParseBriefDetail(args);
 
-		if (!string.IsNullOrEmpty(modelArg))
-			EnforceModelTier(callerNode, modelArg);
+		// FR.16.13: the one model is checked once, before any worker exists.
+		await ValidateWorkerModelAsync(callerNode, modelArg);
 
 		var childDepth = callerNode.OrchestrationDepth + 1;
 		if (childDepth > Constants.Agent.MaxOrchestrationDepth)
@@ -1176,8 +1190,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		var budgetTokens = args?["budgetTokens"]?.GetValue<int>() ?? 0;
 		var brief        = ParseBriefDetail(args);
 
-		if (!string.IsNullOrEmpty(modelArg))
-			EnforceModelTier(callerNode, modelArg);
+		await ValidateWorkerModelAsync(callerNode, modelArg);
 
 		var childDepth = callerNode.OrchestrationDepth + 1;
 		if (childDepth > Constants.Agent.MaxOrchestrationDepth)
@@ -1717,7 +1730,60 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 
 	/// <summary>Resolves the caller's effective model for tier comparison (FR.16.4, FR.16.6): the session's model rule of FR.12.35 without a pick.</summary>
 	private string? GetCallerEffectiveModel(SessionNodeModel callerNode) =>
-		_modelSettings.ResolveSession(callerNode).ModelId;
+		_policy is not null ? _policy.ResolveCallerModel(callerNode) : _modelSettings.ResolveSession(callerNode).ModelId;   // FR.16.10: the running turn's model first
+
+	/// <summary>Throws the refusal text of a failed policy check.</summary>
+	private static void ThrowIfRefused(ReachCheck check)
+	{
+		if (!check.Allowed)
+			throw new McpToolException(check.Message!);
+	}
+
+	/// <summary>
+	/// The model checks of a worker tool, in the order of FR.16.13: a model is given, the model is known (API registry and key, GPT catalog),
+	/// then local availability, domain and tier. Without a policy (a host that does not register one) only the known-model and tier checks run.
+	/// </summary>
+	private async Task ValidateWorkerModelAsync(SessionNodeModel callerNode, string? model)
+	{
+		if (_policy is null)
+		{
+			if (!string.IsNullOrEmpty(model))
+				EnforceModelTier(callerNode, model);
+			return;
+		}
+
+		ThrowIfRefused(await _policy.CheckModelGivenAsync(callerNode, model, CancellationToken.None));
+		ValidateGptModel(model);   // FR.34.22 first: an unregistered api: id must not reach the policy
+		ThrowIfRefused(await _policy.CheckWorkerModelAsync(callerNode, model!, CancellationToken.None));
+	}
+
+	/// <summary>True when <paramref name="target"/> is below <paramref name="caller"/> in the supervisor chain.</summary>
+	private bool IsDescendantOf(SessionNodeModel target, SessionNodeModel caller)
+	{
+		var current = target;
+		for (var hops = 0; hops < 64 && !string.IsNullOrEmpty(current.SupervisorNodeId); hops++)
+		{
+			if (string.Equals(current.SupervisorNodeId, caller.NodeId, StringComparison.OrdinalIgnoreCase))
+				return true;
+
+			var next = _registry.FindModelByNodeId(current.SupervisorNodeId);
+			if (next is null)
+				return false;
+
+			current = next;
+		}
+
+		return false;
+	}
+
+	private async Task<JsonNode> ListModelsAsync(JsonNode? args, SessionNodeModel callerNode)
+	{
+		if (_policy is null)
+			throw new McpToolException("list_models is not available in this host.");
+
+		var all = args?["all"]?.GetValue<bool>() ?? false;
+		return BuildTextContent(await _policy.BuildModelListAsync(callerNode, all, CancellationToken.None));
+	}
 
 	/// <summary>
 	/// Throws <see cref="McpToolException"/> when the caller's tier is lower than the requested model's tier. <paramref name="violationFormat"/>
@@ -1737,10 +1803,8 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			throw new McpToolException(string.Format(violationFormat,
 				TierName(callerTier), TierName(targetTier), callerModel ?? Constants.Remote.DefaultOptionId, requestedModel));
 
-		throw new McpToolException(
-			$"Tier violation: a {TierName(callerTier)} session cannot spawn " +
-			$"a {TierName(targetTier)} worker. " +
-			$"Caller model: '{callerModel ?? Constants.Remote.DefaultOptionId}', requested: '{requestedModel}'.");
+		throw new McpToolException(string.Format(Constants.Agent.TierViolationSpawnFormat,
+			TierName(callerTier), TierName(targetTier), callerModel ?? Constants.Remote.DefaultOptionId, requestedModel));
 	}
 
 	/// <summary>
@@ -1967,12 +2031,21 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				"parentNodeId": { "type": "string", "description": "Inherit working dir from this node (full NodeId or a unique prefix of at least 6 characters). Mutually exclusive with workingDir." },
 				"prompt":       { "type": "string", "description": "Optional first prompt to run on the new session." },
 				"group":        { "type": "string", "description": "Optional group name to place the session under." },
-				"model":        { "type": "string", "description": "Model ID for the new session (tier-enforced, FR.16)." },
+				"model":        { "type": "string", "description": "Required. A model id from list_models; checked against your provider and tier (FR.16)." },
 				"outputFormat": { "type": "string", "description": "Optional markdown/free-text description of the desired response shape for the first prompt (e.g. a section outline). Advisory guidance appended to the prompt — not validated. For a large or structured artifact, tell the worker to write a file and return its path instead of inlining it (FR.15.7)." }
 			},
-			"required": ["name"]
+			"required": ["name", "model"]
 		}
 		""")!);
+
+	private static JsonNode ListModelsSchema() => JsonNode.Parse("""
+		{
+			"type": "object",
+			"properties": {
+				"all": { "type": "boolean", "description": "true: also list the models of the other providers the reach table lets you start. Default false." }
+			}
+		}
+		""")!;
 
 	private static JsonNode CreateSessionSchema() => JsonNode.Parse("""
 		{
@@ -2055,12 +2128,12 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 						"required": ["name", "prompt"]
 					}
 				},
-				"model":        { "type": "string", "description": "Model override for all workers (tier-enforced)." },
+				"model":        { "type": "string", "description": "Required. A model id from list_models; checked against your provider and tier (FR.16)." },
 				"group":        { "type": "string", "description": "Group name for worker sessions in the tree." },
 				"outputFormat": { "type": "string", "description": "Optional markdown/free-text description of the desired response shape, applied to every worker. Advisory guidance appended to each worker's prompt — not validated. Results come back as one markdown document, one section per worker (FR.15.7)." },
 				"budgetTokens": { "type": "integer", "description": "Max total input+output tokens for this orchestration." }
 			},
-			"required": ["tasks"]
+			"required": ["tasks", "model"]
 		}
 		""")!);
 
@@ -2084,12 +2157,12 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 						"required": ["prompt"]
 					}
 				},
-				"model":        { "type": "string", "description": "Model override for all item sessions (tier-enforced)." },
+				"model":        { "type": "string", "description": "Required. A model id from list_models; checked against your provider and tier (FR.16)." },
 				"group":        { "type": "string", "description": "Group name for item sessions in the tree." },
 				"outputFormat": { "type": "string", "description": "Optional markdown/free-text description of the desired response shape, applied to the LAST stage prompt only. Advisory guidance — not validated. Results come back as one markdown document, one section per item (FR.15.7)." },
 				"budgetTokens": { "type": "integer", "description": "Max total tokens for this pipeline run." }
 			},
-			"required": ["items", "stages"]
+			"required": ["items", "stages", "model"]
 		}
 		""")!);
 
