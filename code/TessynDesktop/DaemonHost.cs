@@ -441,6 +441,7 @@ public sealed class DaemonHost
 		services.AddSingleton<ITurnEngine, TurnEngine>();
 		services.AddSingleton<IAgentMcpServer, AgentMcpServer>();
 		services.AddSingleton<ISchedulerService, SchedulerService>();
+		services.AddSingleton<IResumedTurnRouter, ResumedTurnRouter>();
 		services.AddSingleton<ISkillProvisioningService, SkillProvisioningService>();
 		// Package J2: the host's toast and completion sound stay silent while a connected client has registered to present them
 		// (notifications.local). The presence registry is a singleton: registrations and open streams must be one shared state.
