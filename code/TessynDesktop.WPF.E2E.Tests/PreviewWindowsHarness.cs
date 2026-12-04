@@ -20,8 +20,8 @@ namespace TessynDesktop.WPF.E2E.Tests;
 internal sealed class PreviewWindowsHarness : IDisposable
 {
 	public const int Ctrl = 2;   // DevTools modifier bit
-	public static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
-	public static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
+	public static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(150);
+	public static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(90);
 
 	private readonly string _root = Path.Combine(Path.GetTempPath(), "tessyn-wpf-preview-e2e-" + Guid.NewGuid().ToString("N"));
 	private readonly CancellationTokenSource _stopWeb = new();

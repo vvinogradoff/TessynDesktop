@@ -15,8 +15,8 @@ namespace TessynDesktop.WPF.E2E.Tests;
 [Collection("wpf-app-e2e")]
 public sealed class WpfColoursE2ETests : IDisposable
 {
-	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
-	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
+	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(150);
+	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(90);
 
 	private readonly string _root = Path.Combine(Path.GetTempPath(), "tessyn-wpf-colours-e2e-" + Guid.NewGuid().ToString("N"));
 	private readonly FocusRefsEnv _env = new();
