@@ -182,12 +182,16 @@ internal sealed class TurnRecoveryEnv : IDisposable
 		public RecordingFiles(TurnRecoveryEnv env) => _env = env;
 		public List<(string File, string Role, string Text)> Appended { get; } = [];
 
+		/// <summary>Raised after each append, as the daemon's file tap does for its subscribers (the Telegram mirror, TC.RCV.24).</summary>
+		public event Action<string, string, string>? LineAppended;
+
 		public override void AppendMessage(string fileName, string role, string content, string? profileName = null, string? modelId = null, string? effort = null, string? source = null)
 		{
 			base.AppendMessage(fileName, role, content, profileName, modelId, effort, source);
 			lock (Appended)
 				Appended.Add((fileName, role, content));
 			_env.Log($"line:{fileName}:{content}");
+			LineAppended?.Invoke(fileName, role, content);
 		}
 
 	}
