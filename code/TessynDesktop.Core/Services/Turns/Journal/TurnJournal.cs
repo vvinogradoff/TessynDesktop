@@ -70,7 +70,8 @@ public sealed class TurnJournal : ITurnJournal
 			for (var i = _live.Count - 1; i >= 0; i--)
 			{
 				var record = _live[i].Record;
-				if (record.State == TurnJournalState.Running && string.Equals(record.NodeId, nodeId, StringComparison.Ordinal))
+				// The idle background-task record of a streaming session (FR.36.6) is no running turn.
+				if (record.State == TurnJournalState.Running && record.Origin.Kind != TurnJournalKind.BackgroundTasks && string.Equals(record.NodeId, nodeId, StringComparison.Ordinal))
 				{
 					modelId = record.ModelId;
 					return true;

@@ -107,6 +107,21 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 	public ModelRoute? GetRoute(string nodeId) =>
 		_handles.TryGetValue(nodeId, out var handle) && IsAlive(nodeId) ? handle.Route : null;
 
+	public StreamingProcessIdentity? GetProcessIdentity(string nodeId)
+	{
+		if (!_handles.TryGetValue(nodeId, out var handle))
+			return null;
+		try { return handle.Process.HasExited ? null : new StreamingProcessIdentity(handle.Process.Id, handle.Process.StartTime.ToUniversalTime()); }
+		catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { return null; }
+	}
+
+	public bool IsTurnPending(string nodeId)
+	{
+		if (!_handles.TryGetValue(nodeId, out var handle))
+			return false;
+		lock (handle.Lock) return handle.PendingTurn != null;
+	}
+
 	public bool IsAlive(string nodeId)
 	{
 		if (!_handles.TryGetValue(nodeId, out var handle))
