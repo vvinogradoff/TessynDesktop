@@ -34,6 +34,13 @@ public static partial class Constants
 		/// <summary>How long a stopped orphan is given to be gone.</summary>
 		public const int KillWaitSeconds = 5;
 
+		/// <summary>A record file that cannot be read is renamed with this extension appended, once.</summary>
+		public const string BadFileExtension = ".bad";
+
+		/// <summary>A failed delete of a record file is tried this often, with a growing pause, before it is left for the next journal write.</summary>
+		public const int DeleteAttempts = 3;
+		public const int DeleteBackoffMilliseconds = 20;
+
 		/// <summary>The process id of the Windows System process, whose start time is the boot time.</summary>
 		public const int SystemProcessId = 4;
 

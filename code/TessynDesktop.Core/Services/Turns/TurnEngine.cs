@@ -262,7 +262,7 @@ public sealed class TurnEngine : ITurnEngine
 				// FR.36.1: every end this code sees is a normal end (success, error, Stop, a failed start), so the record goes; after an
 				// orderly stop the journal is frozen and keeps it.
 				journalScope?.Dispose();
-				journalEntry?.Complete();
+				journalEntry?.Complete(endedCleanly: !sendCancelled && run.SendErrorText == null);
 				journalEntry?.Dispose();
 
 				// From here on the process's output belongs to no turn.

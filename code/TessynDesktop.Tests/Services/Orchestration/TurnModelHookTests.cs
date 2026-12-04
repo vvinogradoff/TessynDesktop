@@ -134,6 +134,9 @@ public sealed class TurnModelHookTests : IDisposable
 
 		public bool TryGetRunning(string nodeId, out string? modelId) => _inner.TryGetRunning(nodeId, out modelId);
 		public void MarkAllStoppedByRestart() => _inner.MarkAllStoppedByRestart();
+		public void FreezeForSessionEnd() => _inner.FreezeForSessionEnd();
+		public void UnfreezeAfterCancelledSessionEnd() => _inner.UnfreezeAfterCancelledSessionEnd();
+		public void SetConversationIdOfRunningTurn(string nodeId, string conversationId) => _inner.SetConversationIdOfRunningTurn(nodeId, conversationId);
 		public IReadOnlyList<TurnJournalRecordModel> LoadInterrupted(string currentRunId) => _inner.LoadInterrupted(currentRunId);
 		public void Remove(string turnId) => _inner.Remove(turnId);
 	}
@@ -162,7 +165,7 @@ public sealed class TurnModelHookTests : IDisposable
 		}
 
 		public void MarkRunning() => _inner.MarkRunning();
-		public void Complete() => _inner.Complete();
+		public void Complete(bool endedCleanly = false) => _inner.Complete(endedCleanly);
 		public void Dispose() => _inner.Dispose();
 	}
 }

@@ -16,6 +16,21 @@ public interface ITurnJournal
 	/// <summary>True when a turn is running on the node; <paramref name="modelId"/> is its model (null for <c>default</c>). Queued records do not count.</summary>
 	bool TryGetRunning(string nodeId, out string? modelId);
 
+	/// <summary>
+	/// The Windows session is ending (WM_QUERYENDSESSION): like <see cref="MarkAllStoppedByRestart"/>, but the freeze can be lifted again by
+	/// <see cref="UnfreezeAfterCancelledSessionEnd"/> when the shutdown is cancelled.
+	/// </summary>
+	void FreezeForSessionEnd();
+
+	/// <summary>
+	/// The shutdown was cancelled (WM_ENDSESSION, wParam FALSE): lifts the session-end freeze, clears the mark on the records of turns still running and deletes
+	/// the records of turns that ended during it. Does nothing after the permanent freeze of the orderly stop.
+	/// </summary>
+	void UnfreezeAfterCancelledSessionEnd();
+
+	/// <summary>Records <paramref name="conversationId"/> on the running turn of the node, if any (a persistent process reports its <c>init</c> id here, FR.36.6).</summary>
+	void SetConversationIdOfRunningTurn(string nodeId, string conversationId);
+
 	/// <summary>An orderly stop: marks every record <c>stoppedBy: "restart"</c> before the processes are stopped (FR.36.1).</summary>
 	void MarkAllStoppedByRestart();
 

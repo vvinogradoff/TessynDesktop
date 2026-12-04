@@ -401,7 +401,7 @@ public sealed class SessionTurnService : ISessionTurnService
 			// FR.36.1: every way this code ends a turn is a normal end (success, error, refusal, Stop), so the record goes. After an orderly stop the
 			// journal is frozen and keeps it.
 			journalScope?.Dispose();
-			journalEntry?.Complete();
+			journalEntry?.Complete(endedCleanly: !turnCancelled && turnErrorText == null);
 			journalEntry?.Dispose();
 
 			// The progress sinks flush first, so a turn's last notifications precede its turn.completed.

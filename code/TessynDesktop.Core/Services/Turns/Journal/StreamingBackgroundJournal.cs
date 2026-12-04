@@ -74,7 +74,7 @@ internal sealed class StreamingBackgroundJournal
 			if (evt.Type == Constants.Turns.EventTypes.Result)
 			{
 				state.SeenResult = true;
-				End(ref state.BackgroundTurn);
+				End(ref state.BackgroundTurn, endedCleanly: !evt.IsError);
 				RefreshIdle(node, state);
 				return;
 			}
@@ -95,7 +95,12 @@ internal sealed class StreamingBackgroundJournal
 
 				case Constants.Turns.EventSubtypes.Init:
 					if (turnPending)
-						End(ref state.Idle);
+					{
+						End(ref state.Idle, endedCleanly: true);
+						// A persistent process serves many turns, so the turn's own journal scope can be stale: the init id goes to the node's running turn.
+						if (!string.IsNullOrEmpty(evt.SessionId))
+							_journal.SetConversationIdOfRunningTurn(node.NodeId, evt.SessionId);
+					}
 					else if (state.SeenResult && state.BackgroundTurn == null)
 						BeginBackgroundTurn(node, state);
 					break;
@@ -108,7 +113,7 @@ internal sealed class StreamingBackgroundJournal
 	{
 		if (state.Tasks.Count == 0)
 		{
-			End(ref state.Idle);
+			End(ref state.Idle, endedCleanly: true);
 			return;
 		}
 
@@ -129,7 +134,7 @@ internal sealed class StreamingBackgroundJournal
 	/// <summary>The CLI started a turn by itself (S4): journaled like any turn, kind User (no origin), path background task.</summary>
 	private void BeginBackgroundTurn(SessionNodeModel node, NodeState state)
 	{
-		End(ref state.Idle);
+		End(ref state.Idle, endedCleanly: true);
 		var prompt = string.IsNullOrWhiteSpace(state.LastSummary)
 			? Constants.StreamingTasks.TurnPromptDefault
 			: string.Format(Constants.StreamingTasks.TurnPromptFormat, state.LastSummary);
@@ -151,11 +156,11 @@ internal sealed class StreamingBackgroundJournal
 
 	private string? EffortOf(SessionNodeModel node) => _modelSettings?.ResolveSession(node).Effort;
 
-	private static void End(ref ITurnJournalEntry? entry)
+	private static void End(ref ITurnJournalEntry? entry, bool endedCleanly = false)
 	{
 		if (entry == null)
 			return;
-		entry.Complete();
+		entry.Complete(endedCleanly);
 		entry.Dispose();
 		entry = null;
 	}

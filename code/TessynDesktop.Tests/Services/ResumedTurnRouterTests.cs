@@ -97,6 +97,16 @@ public sealed class ResumedTurnRouterTests : IDisposable
 	}
 
 	[Fact]
+	public async Task AnErrorResultWithNoText_IsDeliveredAsTheErrorMessage()
+	{
+		var error = new TurnResultModel(string.Empty, null, IsError: true, ErrorMessage: "the turn failed");
+
+		await _router.OnResumedTurnCompletedAsync(Record(TurnJournalKind.WorkerSendAsync), error, CancellationToken.None);
+
+		Assert.Equal("Error: the turn failed", Assert.Single(_scheduler.ResumedDeliveries).text);
+	}
+
+	[Fact]
 	public async Task ABriefRecord_CapsALongResultAndFilesTheFullText()
 	{
 		var full = new string('x', Constants.Agent.DetailCapChars * 3);

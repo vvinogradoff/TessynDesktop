@@ -11,17 +11,27 @@ public sealed class OrderlyStop
 {
 	private readonly ITurnJournal _journal;
 	private readonly Action _stopProcesses;
+	private readonly System.Threading.CancellationTokenSource? _recovery;
 
 	/// <param name="stopProcesses">What stops the engines' processes (<c>ISessionEngineRouter.TerminateAll</c>).</param>
-	public OrderlyStop(ITurnJournal journal, Action stopProcesses)
+	/// <param name="recovery">The recovery pass's token source: cancelled first, so no new resume starts once the stop begins (the records not yet handled stay for the next start).</param>
+	public OrderlyStop(ITurnJournal journal, Action stopProcesses, System.Threading.CancellationTokenSource? recovery = null)
 	{
 		_journal       = journal;
 		_stopProcesses = stopProcesses;
+		_recovery      = recovery;
 	}
 
-	/// <summary>Marks the journal, then stops the processes.</summary>
+	/// <summary>Stops the recovery pass, marks the journal, then stops the processes.</summary>
 	public void Run()
 	{
+		try
+		{
+			_recovery?.Cancel();
+		}
+		catch (ObjectDisposedException)
+		{
+		}
 		_journal.MarkAllStoppedByRestart();
 		_stopProcesses();
 	}
