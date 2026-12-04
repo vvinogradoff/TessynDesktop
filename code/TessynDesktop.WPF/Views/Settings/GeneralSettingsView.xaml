@@ -148,6 +148,22 @@
                     </StackPanel>
                 </StackPanel>
 
+                <!-- FR.36.7: what the daemon does with interrupted turns at its start. The text boxes stretch; nothing else moves. -->
+                <StackPanel x:Name="ResumeSection" DataContext="{Binding Resume}">
+                    <TextBlock Style="{StaticResource SettingsLabel}" Margin="0,20,0,3" FontSize="14" Text="After a restart" />
+                    <TextBlock Style="{StaticResource SettingsHint}" Margin="0,0,0,4" TextWrapping="Wrap"
+                               Text="When the daemon stops in the middle of work (a PC restart, a crash, an update), it resumes the turns that were running when it starts again." />
+                    <CheckBox Margin="0,4,0,0" Content="Resume interrupted turns" IsChecked="{Binding Enabled}" AutomationProperties.Name="Resume interrupted turns" />
+                    <TextBlock Style="{StaticResource SettingsLabel}" Text="Maximum age (hours)" />
+                    <TextBox Text="{Binding MaxAgeHoursText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Maximum age of an interrupted turn (hours)" />
+                    <TextBlock Style="{StaticResource SettingsHint}" Text="1 to 720. An older interruption is not resumed." />
+                    <TextBlock Style="{StaticResource SettingsLabel}" Text="Resume attempts per turn" />
+                    <TextBox Text="{Binding MaxAttemptsText, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Resume attempts per turn" />
+                    <TextBlock Style="{StaticResource SettingsHint}" Text="1 to 5. A turn interrupted again after that many attempts is left alone." />
+                </StackPanel>
+
                 <s:SectionMessages Margin="0,8,0,0" />
                 <Button Style="{StaticResource SettingsButton}" HorizontalAlignment="Left" Margin="0,8,0,0" Content="Reload" Command="{Binding ReloadCommand}" AutomationProperties.Name="Reload General" />
             </StackPanel>
