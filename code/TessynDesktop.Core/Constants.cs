@@ -962,6 +962,12 @@ SESSION TRANSCRIPT TO COMPACT:
 		/// <summary>Note of a Mailbox Delivery carrying one worker result (FR.15.3). Arg 0 = worker name.</summary>
 		public const string MailboxSingleNoteFormat = "Worker '{0}' result";
 
+		/// <summary>Note of a Mailbox Delivery carrying the result of a worker turn that was resumed after a restart (FR.36.5). Arg 0 = worker name.</summary>
+		public const string MailboxResumedNoteFormat = "Worker '{0}' result (resumed after a restart)";
+
+		/// <summary>Note of a delivery carrying an elevated-run outcome starts with this (<see cref="ElevatedRuns.MailboxNoteFormat"/>); it tells the elevated-outcome turn origin (FR.36.2) from a worker delivery.</summary>
+		public const string ElevatedRunNotePrefix = "Elevated run ";
+
 		/// <summary>Note of a Mailbox Delivery that merged several worker results (FR.15.12). Arg 0 = count, arg 1 = names in arrival order.</summary>
 		public const string MailboxMergedNoteFormat = "Worker results ({0}): {1}";
 
