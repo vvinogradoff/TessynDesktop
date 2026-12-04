@@ -31,7 +31,7 @@ internal sealed class RecordingTurnService : ISessionTurnService
 	}
 
 	public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt,
-		TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default) =>
+		TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default, TurnOriginModel? origin = null) =>
 		RunTurnAsync(node, prompt, source, cancellationToken);
 
 	/// <summary>What <see cref="CancelTurn"/> reports: whether a turn was running.</summary>

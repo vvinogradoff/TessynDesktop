@@ -47,7 +47,7 @@ internal sealed class OrchestrationFixture : IDisposable
 		Catalog = new SessionModelCatalog(Models, Gpt, Registry);
 		Tiers   = new ModelTierResolver(Settings, Catalog, Registry);
 		Reach   = new OrchestrationReachTable(Settings);
-		Turns   = new TurnModelRegistry();
+		Turns   = new JournalTurnModels();
 		Policy  = new OrchestrationPolicy(Catalog, Tiers, Reach, Turns, new SessionModelSettings(Settings, Models, Catalog, Fallback), Models, Registry, Clock, claudeCli: Cli);
 
 		Cl  = Caller("cl", Opus);
@@ -67,7 +67,7 @@ internal sealed class OrchestrationFixture : IDisposable
 	public SessionModelCatalog Catalog { get; }
 	public ModelTierResolver Tiers { get; }
 	public OrchestrationReachTable Reach { get; }
-	public TurnModelRegistry Turns { get; }
+	internal JournalTurnModels Turns { get; }
 	public OrchestrationPolicy Policy { get; }
 
 	/// <summary>FR.33.21 fakes: Claude Code installed and the Normal state until a test changes them.</summary>

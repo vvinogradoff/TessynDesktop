@@ -35,7 +35,7 @@ public sealed class SessionTurnService : ISessionTurnService
 	private readonly TessynDesktop.Codex.ICodexProfileResolver? _codexProfiles;
 	private readonly UserEntryIdLocator _userEntries;
 	private readonly IModelRouteResolver _routes;
-	private readonly ITurnModelRegistry? _turnModels;
+	private readonly ITurnJournal? _journal;
 
 	// Per-node SemaphoreSlim(1,1): prevents concurrent --resume on the same ClaudeSessionId.
 	private readonly ConcurrentDictionary<string, SemaphoreSlim> _turnLocks = new();
@@ -61,9 +61,9 @@ public sealed class SessionTurnService : ISessionTurnService
 		TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null,
 		ISessionEntryReader? entries = null,
 		IModelRouteResolver? routes = null,
-		ITurnModelRegistry? turnModels = null)
+		ITurnJournal? journal = null)
 	{
-		_turnModels       = turnModels;
+		_journal          = journal;
 		_routes           = routes ?? new ModelRouteResolver(appSettings, modelService);
 		_codexProfiles    = codexProfiles;
 		_userEntries      = new UserEntryIdLocator(entries);
@@ -130,7 +130,8 @@ public sealed class SessionTurnService : ISessionTurnService
 		string prompt,
 		TurnSource source,
 		TurnOptionsModel? turnOptions,
-		CancellationToken cancellationToken = default)
+		CancellationToken cancellationToken = default,
+		TurnOriginModel? origin = null)
 	{
 		// FR.33.1, FR.33.4: the turn's model and effort (FR.16.5, FR.12.35: the per-turn choice, else the session's own setting, else (model only) the
 		// directory's and the app's setting), then the engine of that model, resolved (and stored) before anything is written to the transcript.
@@ -144,8 +145,15 @@ public sealed class SessionTurnService : ISessionTurnService
 		progress.Started(null);
 
 		var turnLock = GetTurnLock(node.NodeId);
+
+		// FR.36.1: a send queued behind a running turn is journaled as queued; the same record moves to running when its turn starts.
+		ITurnJournalEntry? journalEntry = null;
 		if (turnLock.CurrentCount == 0)
+		{
 			progress.Status(TurnState.Queued);
+			journalEntry = _journal?.Begin(TurnJournalRecords.Create(_fileService, node, prompt, source, origin, TurnJournalPath.Headless,
+				TurnJournalState.Queued, turnModel.ModelId, turnModel.Effort, engine.EngineId, null));
+		}
 
 		try
 		{
@@ -153,6 +161,8 @@ public sealed class SessionTurnService : ISessionTurnService
 		}
 		catch (Exception ex)
 		{
+			journalEntry?.Complete();
+			journalEntry?.Dispose();
 			// Stopped while queued: the turn never ran, so the progress sink reports its end.
 			progress.Finished(ex is OperationCanceledException, ex is OperationCanceledException ? null : ex.Message, ran: false);
 			throw;
@@ -172,11 +182,9 @@ public sealed class SessionTurnService : ISessionTurnService
 		var turnCancelled = false;
 		string? turnErrorText = null;
 
+		IDisposable? journalScope = null;
 		try
 		{
-			// FR.16.10: the model this turn runs on, for the orchestration policy; cleared when the turn ends, however it ends.
-			using var trackedModel = _turnModels?.Track(node.NodeId, turnModel.ModelId);
-
 			// FR.21.2 — lazily ensure a Telegram topic exists for this session on its first activity
 			// since the bridge was enabled. Fire-and-forget: EnsureTopicForSessionAsync never throws
 			// and must never delay or fail the turn it was piggybacked on. Inside the try so that a failing
@@ -189,6 +197,24 @@ public sealed class SessionTurnService : ISessionTurnService
 			// FR.33.4: the turn's engine, stored on the session now that no other turn of it runs.
 			engine      = _engines.ForTurn(node, turnModel.ModelId);
 			var isCodex = string.Equals(engine.EngineId, Constants.SessionEngines.Codex, StringComparison.OrdinalIgnoreCase);
+
+			// FR.36.6 (amending FR.19.6 for a resume only): the resumed turn of a streaming session whose process is gone starts the session's persistent
+			// process and runs in it, resuming the record's conversation; no other source ever respawns a streaming process.
+			var startsStreamingProcess = source == TurnSource.Resumed && node.IsStreamingMode && !isCodex && !engine.IsAlive(node.NodeId);
+
+			// FR.36.1, FR.16.10: this turn's record (the one registry of running turns); the model it holds is the one the orchestration policy sees.
+			// A resumed turn (FR.36.3) continues the interrupted conversation, so it is applied to the session first.
+			ApplyResumedConversation(node, engine, origin);
+			if (journalEntry == null)
+				journalEntry = _journal?.Begin(TurnJournalRecords.Create(_fileService, node, prompt, source, origin, TurnJournalPath.Headless,
+					TurnJournalState.Running, turnModel.ModelId, turnModel.Effort, engine.EngineId, engine.GetConversationId(node)));
+			else
+			{
+				journalEntry.MarkRunning();
+				if (engine.GetConversationId(node) is { } conversationId)
+					journalEntry.SetConversationId(conversationId);
+			}
+			journalScope = TurnJournalScope.Enter(journalEntry);
 
 			// The profile this turn uses: the per-turn choice, else the pinned (ProfileId) / last-recorded one, else Default.
 			// A pinned profile that no longer resolves is an error, never a silent fallback to Default.
@@ -213,6 +239,7 @@ public sealed class SessionTurnService : ISessionTurnService
 				profile = _profileResolver.Resolve(node, ResolveProfileName(node), perTurnProfile);
 				refusal = profile.IsResolved ? null : profile.Error;
 			}
+			journalEntry?.SetProfileId(profile?.ProfileId ?? codexProfile?.Profile?.ProfileId);
 
 			// FR.34.23: an API model that is gone, has no key, or has no listener refuses the turn before any process starts, like a pin to a
 			// missing profile (FR.12.27): nothing is written to the transcript.
@@ -254,8 +281,9 @@ public sealed class SessionTurnService : ISessionTurnService
 				if (turnOptions != null && (turnOptions.ModelId != null || turnOptions.Effort != null || turnOptions.ProfileName != null))
 					_log.Information("Turn for node {NodeId} is redirected into the live streaming process: per-turn model/effort/profile options are ignored", node.NodeId);
 
-				// FR.16.10: the live process keeps its own model and ignores the per-turn pick, so the session's resolved model governs.
-				using var redirectedModel = _turnModels?.Track(node.NodeId, _modelSettings.ResolveSession(node).ModelId);
+				// FR.16.10, FR.36.6: the live process keeps its own model and ignores the per-turn pick, so the session's resolved model governs.
+				// It stays one record of the turn: the model changes, and the path becomes the streaming redirect.
+				journalEntry?.Redirect(_modelSettings.ResolveSession(node).ModelId, TurnJournalPath.StreamingRedirect);
 				var streamed  = await RunTurnViaStreamingAsync(engine, node, prompt, source, progress, ct);
 				turnErrorText = streamed.IsError ? streamed.ErrorMessage : null;
 				return streamed;
@@ -314,7 +342,7 @@ public sealed class SessionTurnService : ISessionTurnService
 			var tagGuidanceDue   = TakeTagGuidanceDueFor(node);
 			var options          = new InstructionOptionsModel(
 				node.IsAutoCommit, false, node.IsAutoDocument,
-				_appSettings.Settings.AgentToolsEnabled, engine.GetConversationId(node) == null, IsStreamingMode: false,
+				_appSettings.Settings.AgentToolsEnabled, engine.GetConversationId(node) == null, IsStreamingMode: startsStreamingProcess,
 				IsTelegramEnabled: _appSettings.Settings.TelegramEnabled, IsWorkerSession: node.OrchestrationDepth > 0,
 				IsScheduledTurn: source == TurnSource.Scheduled,
 				PinnedAttentionItems: PinnedItemsFor(node), UserClosedAttentionItems: TakeUserClosuresFor(node),
@@ -340,9 +368,12 @@ public sealed class SessionTurnService : ISessionTurnService
 				effectiveModelId ?? Constants.Remote.DefaultOptionId, effort ?? Constants.Remote.DefaultOptionId);
 
 			// The one-shot --resume process with its single silent OAuth-race retry (ISSUE.010) runs in the engine.
-			await engine.RunTurnAsync(
-				new EngineTurnRequest(node, messageToSend, augmentedPrompt, sessionId, settings, preparation, EngineTurnMode.Headless, UserEntryId: userEntryId),
-				sink, ct);
+			// A resumed streaming turn goes through the engine's persistent path: the turn's sink is also the process's sink (the progress tracker
+			// reports nothing once the turn finished, so later output of the process is only persisted).
+			var request = startsStreamingProcess
+				? new EngineTurnRequest(node, messageToSend, augmentedPrompt, sessionId, settings, preparation, EngineTurnMode.Interactive, true, sink, userEntryId)
+				: new EngineTurnRequest(node, messageToSend, augmentedPrompt, sessionId, settings, preparation, EngineTurnMode.Headless, UserEntryId: userEntryId);
+			await engine.RunTurnAsync(request, sink, ct);
 
 			// Errors the retry above recovered from never reach errorMessage (the race result is not
 			// recorded as an error), so a successful retry reports no error text.
@@ -367,6 +398,12 @@ public sealed class SessionTurnService : ISessionTurnService
 		}
 		finally
 		{
+			// FR.36.1: every way this code ends a turn is a normal end (success, error, refusal, Stop), so the record goes. After an orderly stop the
+			// journal is frozen and keeps it.
+			journalScope?.Dispose();
+			journalEntry?.Complete(endedCleanly: !turnCancelled && turnErrorText == null);
+			journalEntry?.Dispose();
+
 			// The progress sinks flush first, so a turn's last notifications precede its turn.completed.
 			progress.Finished(turnCancelled, turnErrorText, ran: true);
 
@@ -386,6 +423,22 @@ public sealed class SessionTurnService : ISessionTurnService
 
 			_registry.SetSessionRunning(node.NodeId, false);
 		}
+	}
+
+	/// <summary>
+	/// FR.36.3: a resumed turn continues the conversation of the interrupted one. On a first-turn death the node holds no id yet (the Claude id is
+	/// stored at the end of a turn), while the journal holds the one from the <c>init</c> event; the resumed turn must <c>--resume</c> that id.
+	/// </summary>
+	private static void ApplyResumedConversation(SessionNodeModel node, ISessionEngine engine, TurnOriginModel? origin)
+	{
+		var id = origin?.ResumeConversationId;
+		if (string.IsNullOrEmpty(id) || string.Equals(engine.GetConversationId(node), id, StringComparison.Ordinal))
+			return;
+
+		if (string.Equals(engine.EngineId, Constants.SessionEngines.Codex, StringComparison.OrdinalIgnoreCase))
+			node.CodexThreadId = id;
+		else
+			node.ClaudeSessionId = id;
 	}
 
 	/// <summary>

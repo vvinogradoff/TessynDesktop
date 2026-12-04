@@ -95,7 +95,47 @@ public static class ClaudeStreamEventParser
 			content = tool != null ? $"[{tool}] {description}" : description;
 		}
 
-		return new ClaudeStreamEvent { Type = type, Subtype = subtype, Content = content };
+		// FR.36.1: the init event's session id is the one --resume takes (it is the conversation of an interrupted turn).
+		var sessionId = subtype == Constants.Turns.EventSubtypes.Init && root.TryGetProperty("session_id", out var sidEl) && sidEl.ValueKind == JsonValueKind.String
+			? sidEl.GetString()
+			: null;
+
+		if (subtype == Constants.Turns.EventSubtypes.BackgroundTasksChanged)
+			return new ClaudeStreamEvent { Type = type, Subtype = subtype, BackgroundTasks = ParseBackgroundTasks(root) };
+
+		if (subtype == Constants.Turns.EventSubtypes.TaskNotification)
+		{
+			return new ClaudeStreamEvent
+			{
+				Type       = type,
+				Subtype    = subtype,
+				Content    = content,
+				TaskId     = root.TryGetProperty("task_id", out var idEl) && idEl.ValueKind == JsonValueKind.String ? idEl.GetString() : null,
+				TaskStatus = root.TryGetProperty("status", out var stEl) && stEl.ValueKind == JsonValueKind.String ? stEl.GetString() : null,
+			};
+		}
+
+		return new ClaudeStreamEvent { Type = type, Subtype = subtype, Content = content, SessionId = sessionId };
+	}
+
+	/// <summary>The <c>tasks[]</c> of a <c>background_tasks_changed</c> event (FR.36.6): each task's id and description; entries without an id are skipped.</summary>
+	private static List<TurnJournalBackgroundTaskModel> ParseBackgroundTasks(JsonElement root)
+	{
+		var tasks = new List<TurnJournalBackgroundTaskModel>();
+		if (!root.TryGetProperty("tasks", out var list) || list.ValueKind != JsonValueKind.Array)
+			return tasks;
+
+		foreach (var item in list.EnumerateArray())
+		{
+			var id = item.TryGetProperty("task_id", out var idEl) && idEl.ValueKind == JsonValueKind.String ? idEl.GetString() : null;
+			if (string.IsNullOrEmpty(id))
+				continue;
+
+			var description = item.TryGetProperty("description", out var descEl) && descEl.ValueKind == JsonValueKind.String ? descEl.GetString() : null;
+			tasks.Add(new TurnJournalBackgroundTaskModel { Id = id, Description = description ?? string.Empty });
+		}
+
+		return tasks;
 	}
 
 	private static ClaudeStreamEvent ParseResultEvent(JsonElement root, string type, string? subtype)

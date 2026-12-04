@@ -54,7 +54,7 @@ internal sealed class CompactionTurnServiceFake : ISessionTurnService
 	public string? ResolveProfileName(SessionNodeModel node) => ProfileName;
 	public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt, TurnSource source, CancellationToken cancellationToken = default) =>
 		throw new NotSupportedException();
-	public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt, TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default) =>
+	public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt, TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default, TurnOriginModel? origin = null) =>
 		throw new NotSupportedException();
 }
 

@@ -51,6 +51,16 @@ public sealed class CodexProcessLauncher : ICodexProcessLauncher
 		var process = Process.Start(psi)
 			?? throw new InvalidOperationException($"Codex did not start from '{spec.ExecutablePath}'.");
 
+		try
+		{
+			// FR.36.1: the pid and start time identify the app-server for the orphan check after a crash.
+			TessynDesktop.Services.TurnJournalScope.Current?.AddProcess(process.Id, process.StartTime.ToUniversalTime(), TessynDesktop.Models.ProcessKind.CodexHost);
+		}
+		catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+		{
+			_log.Debug(ex, "The start time of the Codex app-server could not be read");
+		}
+
 		_log.Information("Started Codex app-server {Pid}: {Exe} {Arguments} (CODEX_HOME {CodexHome})",
 			process.Id, spec.ExecutablePath, string.Join(' ', spec.Arguments.Select(a => a.Contains(' ') ? $"\"{a}\"" : a)), spec.CodexHome ?? "(default)");
 

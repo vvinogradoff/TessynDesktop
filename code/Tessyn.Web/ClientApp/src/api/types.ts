@@ -96,7 +96,7 @@ export interface SessionDetailDto {
 
 export type EntryRole = 'user' | 'assistant' | 'system' | 'compaction';
 /** What produced a user entry; omitted for the desktop user. */
-export type EntrySource = 'scheduled' | 'orchestrated' | 'telegram' | 'web';
+export type EntrySource = 'scheduled' | 'orchestrated' | 'telegram' | 'web' | 'resumed';
 export interface SessionEntryDto {
 	index: number;
 	timestamp: string;

@@ -141,7 +141,7 @@ internal sealed class ScriptedStreamingManager : IClaudeStreamingSessionManager
 /// was written when. <see cref="NotifyTurnCompleted"/> also records whether the node's turn lock was still held.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
-internal sealed class InMemorySessionFileService : ISessionFileService
+internal class InMemorySessionFileService : ISessionFileService
 {
 	private readonly object _gate = new();
 	private readonly List<SessionEntryModel> _entries = [];
@@ -173,7 +173,7 @@ internal sealed class InMemorySessionFileService : ISessionFileService
 		get { lock (_gate) return [.. _entries]; }
 	}
 
-	public void AppendMessage(string fileName, string role, string content, string? profileName = null, string? modelId = null, string? effort = null, string? source = null)
+	public virtual void AppendMessage(string fileName, string role, string content, string? profileName = null, string? modelId = null, string? effort = null, string? source = null)
 	{
 		lock (_gate)
 		{
@@ -185,6 +185,7 @@ internal sealed class InMemorySessionFileService : ISessionFileService
 				ProfileName = profileName,
 				ModelId     = modelId,
 				Effort      = effort,
+				Source      = source,
 			});
 			Log.Add($"append:{role}:{content}");
 		}
@@ -249,7 +250,7 @@ internal sealed class SharedLockTurnService : ISessionTurnService
 		throw new NotSupportedException();
 
 	public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt, TurnSource source, TurnOptionsModel? options,
-		CancellationToken cancellationToken = default) => throw new NotSupportedException();
+		CancellationToken cancellationToken = default, TurnOriginModel? origin = null) => throw new NotSupportedException();
 
 	public bool CancelTurn(string nodeId) => false;
 	public string? ResolveProfileName(SessionNodeModel node) => null;

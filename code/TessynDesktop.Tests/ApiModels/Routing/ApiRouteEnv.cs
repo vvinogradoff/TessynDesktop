@@ -62,8 +62,13 @@ internal sealed class ApiRouteEnv : IDisposable
 
 	public void Dispose()
 	{
-		try { Directory.Delete(Root, recursive: true); }
-		catch (IOException) { }
-		catch (UnauthorizedAccessException) { }
+		// ISSUE.017: the fake's processes can hold files in the folder for a moment after the kill; retry the delete under a deadline.
+		for (var attempt = 0; attempt < 40; attempt++)
+		{
+			try { Directory.Delete(Root, recursive: true); return; }
+			catch (IOException) { }
+			catch (UnauthorizedAccessException) { }
+			Thread.Sleep(250);
+		}
 	}
 }

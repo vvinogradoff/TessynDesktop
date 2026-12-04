@@ -7,7 +7,7 @@ namespace TessynDesktop.Tests.Services.Orchestration;
 /// <remarks>Created by Claude</remarks>
 public sealed class TurnModelRegistryTests
 {
-	private readonly TessynDesktop.Services.TurnModelRegistry _registry = new();
+	private readonly JournalTurnModels _registry = new();
 
 	[Fact]
 	public void A_tracked_turn_is_running_until_disposed_and_null_means_default()

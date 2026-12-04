@@ -108,7 +108,7 @@ internal sealed class FakeUpstreamContext
 /// </summary>
 internal sealed class FakeUpstream : IDisposable
 {
-	private readonly HttpListener _listener = new();
+	private readonly HttpListener _listener;
 	private readonly CancellationTokenSource _stop = new();
 	private readonly ConcurrentQueue<FakeUpstreamRequest> _requests = new();
 	private readonly TaskCompletionSource _clientDisconnected = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -116,9 +116,27 @@ internal sealed class FakeUpstream : IDisposable
 
 	public FakeUpstream()
 	{
-		Port = FreePort();
-		_listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
-		_listener.Start();
+		// ISSUE.017: the probed port can be taken by another process before the listener binds; try a fresh port a few times.
+		for (var attempt = 0; ; attempt++)
+		{
+			var port = FreePort();
+			var listener = new HttpListener();
+			listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+			try
+			{
+				listener.Start();
+			}
+			catch (HttpListenerException) when (attempt < 10)
+			{
+				listener.Close();
+				continue;
+			}
+
+			_listener = listener;
+			Port = port;
+			break;
+		}
+
 		_ = AcceptLoopAsync();
 	}
 

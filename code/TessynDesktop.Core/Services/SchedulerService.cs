@@ -100,6 +100,14 @@ public sealed class SchedulerService : ISchedulerService
 			string.Format(Constants.Agent.MailboxSingleNoteFormat, workerName),
 			workerName);
 
+	public void AddOrMergeResumedMailboxDelivery(string supervisorNodeId, string workerName, string resultText) =>
+		AddOrMergeBlock(
+			supervisorNodeId,
+			$"{Constants.Agent.WorkerFinishedPrefix} {workerName}\n{resultText}",
+			workerName,
+			string.Format(Constants.Agent.MailboxResumedNoteFormat, workerName),
+			workerName);
+
 	public void AddOrMergeElevatedRunDelivery(string targetNodeId, string runId, string outcomeText) =>
 		AddOrMergeBlock(
 			targetNodeId,
@@ -310,7 +318,7 @@ public sealed class SchedulerService : ISchedulerService
 	}
 
 	private static readonly Regex _singleNote = new(
-		"^Worker '(?<name>.*)' result$", RegexOptions.Singleline | RegexOptions.Compiled);
+		"^Worker '(?<name>.*)' result( \\(resumed after a restart\\))?$", RegexOptions.Singleline | RegexOptions.Compiled);
 	private static readonly Regex _mergedNote = new(
 		@"^Worker results \((?<n>\d+)\): (?<names>.*)$", RegexOptions.Singleline | RegexOptions.Compiled);
 
@@ -443,14 +451,24 @@ public sealed class SchedulerService : ISchedulerService
 			? schedule.Prompt
 			: $"{Constants.Agent.ScheduledTurnSystemPrefix} {schedule.Note}\n{schedule.Prompt}";
 
+		// FR.36.2: the delivery row is gone before the turn runs, so the record keeps the composed prompt and the note.
+		var origin = new TurnOriginModel
+		{
+			Kind           = !schedule.IsMailboxDelivery ? TurnJournalKind.Schedule
+				: schedule.Note.StartsWith(Constants.Agent.ElevatedRunNotePrefix, StringComparison.Ordinal) ? TurnJournalKind.ElevatedOutcome
+				: TurnJournalKind.MailboxDelivery,
+			ComposedPrompt = prompt,
+			Note           = schedule.Note,
+		};
+
 		using var cts = new CancellationTokenSource(Constants.Agent.ScheduledTurnTimeoutMs);
 		try
 		{
 			// A14: a delayed send keeps the profile, model and effort the user picked when scheduling it, through the path an interactive send uses.
 			var options = await ResolvePicksAsync(schedule, targetNode);
 			var result = options == null
-				? await _turnService.RunTurnAsync(targetNode, prompt, TurnSource.Scheduled, cts.Token)
-				: await _turnService.RunTurnAsync(targetNode, prompt, TurnSource.Scheduled, options, cts.Token);
+				? await _turnService.RunTurnAsync(targetNode, prompt, TurnSource.Scheduled, options: null, cts.Token, origin)
+				: await _turnService.RunTurnAsync(targetNode, prompt, TurnSource.Scheduled, options, cts.Token, origin);
 
 			// ISSUE.013: a refused turn (its pinned profile does not exist) is logged and reported to the supervisor's mailbox, not lost.
 			if (result?.Refused == true)

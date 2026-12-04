@@ -17,6 +17,7 @@ namespace TessynDesktop.Tests.Codex.Engine;
 /// (TC.CX.11), queued corrections (FR.33.12) and what <see cref="TessynDesktop.Services.CodexSessionEngine.IsAlive"/> reports.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
+[Collection(TessynDesktop.Tests.Support.ProcessSpawnCollection.Name)]
 public sealed class CodexSessionEngineStopAndHostTests : IAsyncLifetime
 {
 	private readonly CodexEngineFixture _f = new();

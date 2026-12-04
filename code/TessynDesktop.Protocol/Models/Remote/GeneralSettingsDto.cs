@@ -10,6 +10,9 @@ namespace TessynDesktop.Models.Remote;
 /// <param name="CodexModelTiersAreDefaults">True while no edited table is stored, so <see cref="CodexModelTiers"/> are this build's defaults.</param>
 /// <param name="OrchestrationReach">The reach table in use (FR.16.8, FR.16.16), normalised: always 4 rows (claude, gpt, api, local). Additive (tdcp-spec 10.A14); an older client ignores it.</param>
 /// <param name="OrchestrationReachAreDefaults">True while the table in use equals the defaults of FR.16.8.</param>
+/// <param name="ResumeInterruptedTurns">FR.36.7: whether the daemon resumes interrupted turns at its start. Additive (tdcp-spec 10.A17); an older client ignores it.</param>
+/// <param name="ResumeMaxAgeHours">FR.36.7: the oldest interruption that is still resumed, 1 to 720 hours.</param>
+/// <param name="ResumeMaxAttempts">FR.36.7: automatic resume attempts per turn, 1 to 5.</param>
 /// <remarks>Created by Claude</remarks>
 public sealed record GeneralSettingsDto(
 	string SessionFilesRoot,
@@ -27,4 +30,7 @@ public sealed record GeneralSettingsDto(
 	IReadOnlyList<CodexModelTierDto>? CodexModelTiers = null,
 	bool CodexModelTiersAreDefaults = true,
 		IReadOnlyList<OrchestrationReachRowDto>? OrchestrationReach = null,
-		bool OrchestrationReachAreDefaults = true);
+		bool OrchestrationReachAreDefaults = true,
+	bool ResumeInterruptedTurns = true,
+	int ResumeMaxAgeHours = 24,
+	int ResumeMaxAttempts = 1);

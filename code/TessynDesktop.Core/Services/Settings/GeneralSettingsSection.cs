@@ -61,7 +61,10 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 			[.. (settings.CodexModelTiers?.Select(r => (r.Match, r.Tier)) ?? Constants.Codex.Tiers.Defaults).Select(r => new CodexModelTierDto(r.Match, r.Tier))],
 			settings.CodexModelTiers == null,
 			[.. _reach.Normalise(settings.OrchestrationReach).Select(ToDto)],
-			_reach.AreDefaults(settings.OrchestrationReach));
+			_reach.AreDefaults(settings.OrchestrationReach),
+			settings.ResumeInterruptedTurns,
+			settings.ResumeMaxAgeHours,
+			settings.ResumeMaxAttempts);
 	}
 
 	/// <inheritdoc />
@@ -83,6 +86,7 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 		var (proxy, ollama, agentTools, codeRefs, hosts) = (settings.HttpsProxy, settings.OllamaBaseUrl, settings.AgentToolsEnabled, settings.CodeReferencesEnabled, settings.MediaPreviewHosts);
 		var (codexPath, catalogProfile, tiers) = (settings.CodexPath, settings.CodexCatalogProfileId, settings.CodexModelTiers);
 		var reach = settings.OrchestrationReach;
+		var (resume, resumeHours, resumeAttempts) = (settings.ResumeInterruptedTurns, settings.ResumeMaxAgeHours, settings.ResumeMaxAttempts);
 		var hadAccess = settings.FileAccess;
 		var access = hadAccess == null ? ((FileAccessMode, int, long, long, long, long)?)null
 			: (hadAccess.Mode, hadAccess.MaxRelayChunkBytes, hadAccess.MaxTextFileBytes, hadAccess.MaxImageFileBytes, hadAccess.MaxPdfFileBytes, hadAccess.MaxVideoFileBytes);
@@ -91,6 +95,7 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 			(settings.HttpsProxy, settings.OllamaBaseUrl, settings.AgentToolsEnabled, settings.CodeReferencesEnabled, settings.MediaPreviewHosts) = (proxy, ollama, agentTools, codeRefs, hosts);
 			(settings.CodexPath, settings.CodexCatalogProfileId, settings.CodexModelTiers) = (codexPath, catalogProfile, tiers);
 			settings.OrchestrationReach = reach;
+			(settings.ResumeInterruptedTurns, settings.ResumeMaxAgeHours, settings.ResumeMaxAttempts) = (resume, resumeHours, resumeAttempts);
 			settings.FileAccess = hadAccess;
 			if (hadAccess != null && access is { } v)
 				(hadAccess.Mode, hadAccess.MaxRelayChunkBytes, hadAccess.MaxTextFileBytes, hadAccess.MaxImageFileBytes, hadAccess.MaxPdfFileBytes, hadAccess.MaxVideoFileBytes) = v;
@@ -115,6 +120,10 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 		var reach            = p.OrchestrationReach == null ? null : ReadReach(p.OrchestrationReach);
 		if (reach != null && p.ResetOrchestrationReach == true)
 			throw new TdcpInvalidParamsException($"'{nameof(GeneralSettingsPatch.OrchestrationReach)}' and '{nameof(GeneralSettingsPatch.ResetOrchestrationReach)}' cannot be combined");
+		var resumeHours      = p.ResumeMaxAgeHours is { } hours
+			? SettingsPatchReader.InRange(nameof(p.ResumeMaxAgeHours), hours, Constants.TurnRecovery.MinResumeMaxAgeHours, Constants.TurnRecovery.MaxResumeMaxAgeHours) : (int?)null;
+		var resumeAttempts   = p.ResumeMaxAttempts is { } attempts
+			? SettingsPatchReader.InRange(nameof(p.ResumeMaxAttempts), attempts, Constants.TurnRecovery.MinResumeMaxAttempts, Constants.TurnRecovery.MaxResumeMaxAttempts) : (int?)null;
 
 		if (proxy != null)            settings.HttpsProxy = proxy;
 		if (ollama != null)           settings.OllamaBaseUrl = ollama;
@@ -129,6 +138,9 @@ public sealed partial class GeneralSettingsSection : ISettingsSection
 		if (p.ResetCodexModelTiers == true) settings.CodexModelTiers = null;
 		if (reach != null)            settings.OrchestrationReach = reach;
 		if (p.ResetOrchestrationReach == true) settings.OrchestrationReach = null;
+		if (p.ResumeInterruptedTurns is { } resume) settings.ResumeInterruptedTurns = resume;
+		if (resumeHours is { } rh)    settings.ResumeMaxAgeHours = rh;
+		if (resumeAttempts is { } ra) settings.ResumeMaxAttempts = ra;
 	}
 
 	/// <summary>

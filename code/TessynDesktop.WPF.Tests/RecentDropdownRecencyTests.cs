@@ -471,21 +471,34 @@ public sealed class RecentDropdownRecencyTests : IDisposable
 			Layout(dropdown);
 			Changed("fresh", "Work");
 			Changed("quiet", "Home");
-			dropdown.UpdateLayout();
-			Assert.Equal("Work", ProfileOf(dropdown).Text);
+			WaitForProfile(dropdown, "Work");
 
 			_main.Tree.SelectNodeById("quiet");   // another session opens: its profile
-			dropdown.UpdateLayout();
-			Assert.Equal("Home", ProfileOf(dropdown).Text);
+			WaitForProfile(dropdown, "Home");
 
 			Changed("quiet", "Home", pinned: "Work");   // a live change of the open session
-			dropdown.UpdateLayout();
-			Assert.Equal("Work", ProfileOf(dropdown).Text);
+			WaitForProfile(dropdown, "Work");
 
 			Changed("fresh", "Elsewhere");   // another session changing does not touch the button
+			Thread.Sleep(300);
 			dropdown.UpdateLayout();
 			Assert.Equal("Work", ProfileOf(dropdown).Text);
 		});
+	}
+
+	/// <summary>ISSUE.017: the notification reaches the view model on its own schedule; under load the layout pass ran before it did. Poll under a deadline.</summary>
+	private static void WaitForProfile(RecentDropdown dropdown, string expected)
+	{
+		var deadline = DateTime.UtcNow.AddSeconds(15);
+		while (true)
+		{
+			dropdown.UpdateLayout();
+			if (ProfileOf(dropdown).Text == expected || DateTime.UtcNow >= deadline)
+				break;
+			Thread.Sleep(25);
+		}
+
+		Assert.Equal(expected, ProfileOf(dropdown).Text);
 	}
 
 	private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject

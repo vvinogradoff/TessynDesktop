@@ -94,6 +94,19 @@ public sealed class ClaudeProcessLauncher
 		}
 	}
 
+	/// <summary>FR.36.1: the pid and the start time identify the claude process for the orphan check after a crash.</summary>
+	private static void ReportToJournal(Process process)
+	{
+		try
+		{
+			TurnJournalScope.Current?.AddProcess(process.Id, process.StartTime.ToUniversalTime(), ProcessKind.ClaudeCli);
+		}
+		catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+		{
+			// A process that already exited has no start time to read; there is no orphan to look for then.
+		}
+	}
+
 	private void Revoke(string? gatewayToken)
 	{
 		if (gatewayToken != null)
@@ -147,6 +160,8 @@ public sealed class ClaudeProcessLauncher
 				Revoke(gatewayToken);
 				return null;
 			}
+
+			ReportToJournal(process);
 
 			if (gatewayToken != null)
 			{

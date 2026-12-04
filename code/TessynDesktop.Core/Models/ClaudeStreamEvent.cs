@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace TessynDesktop.Models;
 
@@ -51,6 +52,15 @@ public sealed class ClaudeStreamEvent
 
 	/// <summary>For assistant events: the CLI's <c>quotaLimits.status</c> says the request was rejected (a usage or rate limit).</summary>
 	public bool QuotaRejected { get; init; }
+
+	/// <summary>For <c>system/background_tasks_changed</c> (FR.36.6): the whole list of running background tasks now, empty when none; null for every other event.</summary>
+	public IReadOnlyList<TurnJournalBackgroundTaskModel>? BackgroundTasks { get; init; }
+
+	/// <summary>For <c>system/task_notification</c> (FR.36.6): the CLI's task id.</summary>
+	public string? TaskId { get; init; }
+
+	/// <summary>For <c>system/task_notification</c> (FR.36.6): the task's end status (<c>completed</c>, <c>stopped</c>, ...).</summary>
+	public string? TaskStatus { get; init; }
 
 	public DateTimeOffset Timestamp { get; init; } = DateTimeOffset.UtcNow;
 }

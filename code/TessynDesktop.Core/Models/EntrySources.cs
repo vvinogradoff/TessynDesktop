@@ -11,6 +11,7 @@ public static class EntrySources
 	public const string Orchestrated = "orchestrated";
 	public const string Telegram     = "telegram";
 	public const string Web          = "web";
+	public const string Resumed      = "resumed";
 
 	/// <summary>The header value for a turn source; null for <see cref="TurnSource.User"/>, which is the unmarked default.</summary>
 	public static string? FromTurnSource(TurnSource source) => source switch
@@ -19,6 +20,7 @@ public static class EntrySources
 		TurnSource.Orchestrated => Orchestrated,
 		TurnSource.Telegram     => Telegram,
 		TurnSource.Web          => Web,
+		TurnSource.Resumed      => Resumed,
 		_                       => null,
 	};
 

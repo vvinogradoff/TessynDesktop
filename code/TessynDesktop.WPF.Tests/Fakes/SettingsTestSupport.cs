@@ -80,6 +80,9 @@ public static class SettingsTestSupport
 					CodeReferencesEnabled = g.CodeReferencesEnabled ?? general.CodeReferencesEnabled,
 					FileAccess = g.FileAccess?.Mode != null ? general.FileAccess with { Mode = g.FileAccess.Mode.Value } : general.FileAccess,
 					MediaPreviewHosts = g.MediaPreviewHosts ?? general.MediaPreviewHosts,
+					ResumeInterruptedTurns = g.ResumeInterruptedTurns ?? general.ResumeInterruptedTurns,
+					ResumeMaxAgeHours = g.ResumeMaxAgeHours ?? general.ResumeMaxAgeHours,
+					ResumeMaxAttempts = g.ResumeMaxAttempts ?? general.ResumeMaxAttempts,
 				};
 			case NotificationsSettingsPatch n:
 				var notifications = (NotificationsSettingsDto)client.SettingsValues[section];

@@ -18,4 +18,7 @@ public enum TurnSource
 
 	/// <summary>Turn was submitted by the web client through the remote API (session.send, attention.reply).</summary>
 	Web,
+
+	/// <summary>Turn was resumed by the daemon after a restart interrupted it (FR.36.8); wire value <c>resumed</c>.</summary>
+	Resumed,
 }

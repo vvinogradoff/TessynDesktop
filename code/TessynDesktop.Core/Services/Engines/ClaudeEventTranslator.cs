@@ -23,6 +23,7 @@ internal sealed class ClaudeEventTranslator
 	private readonly bool _ownsConversation;
 	private readonly ClaudeTurnState _state;
 	private readonly bool _reportsCost;
+	private readonly ITurnJournalEntry? _journal = TurnJournalScope.Current;
 
 	/// <param name="ownsConversation">
 	/// The translator stores the captured or lost session id on the node. False for an observer that sees the events next to the sink that owns
@@ -55,6 +56,12 @@ internal sealed class ClaudeEventTranslator
 		{
 			case Constants.Turns.EventTypes.Assistant when !string.IsNullOrWhiteSpace(evt.Content):
 				_sink.AssistantText(new EngineAssistantText(evt.Content, evt.Timestamp, LimitErrorDetector.IsStructuredLimit(evt)));
+				break;
+
+			case Constants.Turns.EventTypes.System when evt.Subtype is Constants.Turns.EventSubtypes.Init:
+				// FR.36.1: the id of the conversation this turn runs in; a killed turn leaves its prompt in the CLI's JSONL under it (even a first turn).
+				if (!string.IsNullOrEmpty(evt.SessionId))
+					_journal?.SetConversationId(evt.SessionId);
 				break;
 
 			case Constants.Turns.EventTypes.System when evt.Subtype is Constants.Turns.EventSubtypes.Compact:

@@ -299,7 +299,7 @@ public sealed class SettingsSectionServiceTests : IDisposable
 
 		Assert.Equal(
 			["AgentToolsEnabled", "ClaudePath", "CodeReferencesEnabled", "CodexCatalogProfileId", "CodexModelTiers", "CodexModelTiersAreDefaults", "CodexPath", "CodexStatus",
-				"FileAccess", "HttpsProxy", "MediaPreviewHosts", "OllamaBaseUrl", "OrchestrationReach", "OrchestrationReachAreDefaults", "SessionFilesRoot", "SourceCodesLocation"],
+				"FileAccess", "HttpsProxy", "MediaPreviewHosts", "OllamaBaseUrl", "OrchestrationReach", "OrchestrationReachAreDefaults", "ResumeInterruptedTurns", "ResumeMaxAgeHours", "ResumeMaxAttempts", "SessionFilesRoot", "SourceCodesLocation"],
 			typeof(GeneralSettingsDto).GetProperties().Select(p => p.Name).Order());
 		Assert.Equal(
 			["NotificationsEnabled", "SessionCompletionSoundFile", "SessionCompletionSoundThrottleSeconds"],

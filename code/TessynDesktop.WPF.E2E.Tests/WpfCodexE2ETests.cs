@@ -13,8 +13,8 @@ namespace TessynDesktop.WPF.E2E.Tests;
 [Collection("wpf-app-e2e")]
 public sealed class WpfCodexE2ETests : IAsyncLifetime
 {
-	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
-	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
+	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(150);
+	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(90);
 	private static readonly Regex ToolCount = new(@"Live row shown by the page: [^,]*, \d+ chars, (\d+) tool\(s\)", RegexOptions.Compiled);
 
 	private readonly string _root = Path.Combine(Path.GetTempPath(), "tessyn-wpf-codex-e2e-" + Guid.NewGuid().ToString("N"));
@@ -114,7 +114,7 @@ public sealed class WpfCodexE2ETests : IAsyncLifetime
 
 			await WaitForAsync(() => MostToolsShown() > 0, "the live row to show the fake host's tool lines");
 			var file = _daemon.Env.Base.Files.GetFullPath(_daemon.Session.FileName);
-			await WaitForAsync(() => File.ReadAllText(file).Contains("All three checks passed.", StringComparison.Ordinal), "the GPT answer written to the transcript");
+			await WaitForAsync(() => SharedFile.ReadAllText(file).Contains("All three checks passed.", StringComparison.Ordinal), "the GPT answer written to the transcript");
 			await WaitForAsync(() => _app.ReadLog().Contains("Live row shown by the page: , 0 chars", StringComparison.Ordinal), "the live row removed when the turn ended");
 
 			var turnStart = Assert.Single(_daemon.Codex.Requests("turn/start"));

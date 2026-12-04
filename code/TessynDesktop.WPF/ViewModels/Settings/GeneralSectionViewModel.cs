@@ -46,14 +46,18 @@ public sealed partial class GeneralSectionViewModel : DaemonSectionViewModel<Gen
 		_filePicker = filePicker;
 		_codexLogger = logger;
 		Orchestration = new OrchestrationSectionViewModel(this);
+		Resume = new ResumeSectionViewModel(this);
 	}
+
+	/// <summary>FR.36.7: the "After a restart" section; an editor of the window's Save, its values travel in this section's patch.</summary>
+	public ResumeSectionViewModel Resume { get; }
 
 	/// <summary>FR.16.16: the Orchestration section (the reach grid), an editor of the window's Save; its values travel in this section's patch.</summary>
 	public OrchestrationSectionViewModel Orchestration { get; }
 
 	/// <summary>The reach members are the Orchestration editor's: a patch holding only those leaves General unchanged for the close guard.</summary>
 	protected override bool CountsAsChange(GeneralSettingsPatch patch) =>
-		patch with { OrchestrationReach = null, ResetOrchestrationReach = null } != new GeneralSettingsPatch();
+		patch with { OrchestrationReach = null, ResetOrchestrationReach = null, ResumeInterruptedTurns = null, ResumeMaxAgeHours = null, ResumeMaxAttempts = null } != new GeneralSettingsPatch();
 
 	public override string Title => "General";
 
@@ -78,6 +82,7 @@ public sealed partial class GeneralSectionViewModel : DaemonSectionViewModel<Gen
 		MediaHostsText = string.Join(Environment.NewLine, values.MediaPreviewHosts);
 		ReadCodexFrom(values);
 		Orchestration.ReadFrom(values);
+		Resume.ReadFrom(values);
 	}
 
 	protected override Task AfterLoadAsync() => LoadCatalogProfilesAsync();
@@ -89,6 +94,7 @@ public sealed partial class GeneralSectionViewModel : DaemonSectionViewModel<Gen
 		var hosts = ParseHosts();
 		var codex = BuildCodexPatch(snapshot);
 		var reach = Orchestration.BuildPatch();
+		var resume = Resume.BuildPatch();
 
 		var patch = new GeneralSettingsPatch(
 			HttpsProxy: proxy != snapshot.HttpsProxy ? proxy : null,
@@ -102,7 +108,10 @@ public sealed partial class GeneralSectionViewModel : DaemonSectionViewModel<Gen
 			CodexModelTiers: codex.Tiers,
 			ResetCodexModelTiers: codex.Reset,
 			OrchestrationReach: reach.Rows,
-			ResetOrchestrationReach: reach.Reset);
+			ResetOrchestrationReach: reach.Reset,
+			ResumeInterruptedTurns: resume.Enabled,
+			ResumeMaxAgeHours: resume.MaxAgeHours,
+			ResumeMaxAttempts: resume.MaxAttempts);
 
 		return patch == new GeneralSettingsPatch() ? null : patch;
 	}
@@ -123,6 +132,7 @@ public sealed partial class GeneralSectionViewModel : DaemonSectionViewModel<Gen
 			MediaHostsText = string.Join(Environment.NewLine, edits.MediaPreviewHosts);
 		ApplyCodexEdits(edits);
 		Orchestration.ApplyEdits(edits);
+		Resume.ApplyEdits(edits);
 	}
 
 	private List<string> ParseHosts()

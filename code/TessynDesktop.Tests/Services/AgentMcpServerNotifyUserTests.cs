@@ -60,6 +60,13 @@ internal sealed class RecordingScheduler : ISchedulerService
 		lock (Deliveries) Deliveries.Add((supervisorNodeId, workerName, resultText));
 	}
 
+	public void AddOrMergeResumedMailboxDelivery(string supervisorNodeId, string workerName, string resultText)
+	{
+		lock (ResumedDeliveries) ResumedDeliveries.Add((supervisorNodeId, workerName, resultText));
+	}
+
+	public List<(string supervisor, string worker, string text)> ResumedDeliveries { get; } = new();
+
 	public List<(string target, string runId, string text)> ElevatedDeliveries { get; } = new();
 
 	public void AddOrMergeElevatedRunDelivery(string targetNodeId, string runId, string outcomeText)

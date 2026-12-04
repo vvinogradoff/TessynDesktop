@@ -21,6 +21,9 @@ internal sealed class LiveProcessStreamingManager : IClaudeStreamingSessionManag
 	public List<string> Sends { get; } = [];
 	public int EnsureCalls { get; private set; }
 
+	/// <summary>Runs when a turn is sent into the process, before its events, for tests that look at the world at that moment.</summary>
+	public Action? OnSend { get; set; }
+
 	public void ScriptTurn(params ClaudeStreamEvent[] events) => _turns.Enqueue(events);
 
 	public bool EnsureStarted(string nodeId, StreamingSpawnParams spawnParams, Action<ClaudeStreamEvent> onEvent)
@@ -34,6 +37,7 @@ internal sealed class LiveProcessStreamingManager : IClaudeStreamingSessionManag
 	public Task SendTurnAsync(string nodeId, string userMessage, CancellationToken cancellationToken, Action<ClaudeStreamEvent>? onTurnEvent = null)
 	{
 		Sends.Add(userMessage);
+		OnSend?.Invoke();
 		if (_turns.Count == 0)
 			return Task.CompletedTask;
 

@@ -19,6 +19,15 @@ internal sealed class FakeTurnService : ISessionTurnService
 
     /// <summary>The per-turn options of every turn, in order of the calls: null for a turn started without options.</summary>
     public List<TurnOptionsModel?> OptionsSeen { get; } = new();
+
+    /// <summary>The turn origin of every turn, in order of the calls: null for a turn started without one (FR.36.2).</summary>
+    public List<TurnOriginModel?> OriginsSeen { get; } = new();
+
+    /// <summary>The source of every turn, in order of the calls.</summary>
+    public List<TurnSource> SourcesSeen { get; } = new();
+
+    /// <summary>When set, picks the result of a turn from its prompt; otherwise <see cref="Result"/> is returned.</summary>
+    public Func<string, TurnResultModel>? ResultFor { get; set; }
     private readonly SemaphoreSlim _lock = new(1, 1);
 
     /// <summary>What every turn returns.</summary>
@@ -32,15 +41,15 @@ internal sealed class FakeTurnService : ISessionTurnService
     public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt,
         TurnSource source, CancellationToken cancellationToken = default)
     {
-        lock (Calls) { Calls.Add((node.NodeId, prompt)); OptionsSeen.Add(null); }
-        return Task.FromResult(Result);
+        lock (Calls) { Calls.Add((node.NodeId, prompt)); OptionsSeen.Add(null); OriginsSeen.Add(null); SourcesSeen.Add(source); }
+        return Task.FromResult(ResultFor?.Invoke(prompt) ?? Result);
     }
 
     public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt,
-        TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default)
+        TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default, TurnOriginModel? origin = null)
     {
-        lock (Calls) { Calls.Add((node.NodeId, prompt)); OptionsSeen.Add(options); }
-        return Task.FromResult(Result);
+        lock (Calls) { Calls.Add((node.NodeId, prompt)); OptionsSeen.Add(options); OriginsSeen.Add(origin); SourcesSeen.Add(source); }
+        return Task.FromResult(ResultFor?.Invoke(prompt) ?? Result);
     }
 
     public bool CancelTurn(string nodeId) => false;
@@ -98,7 +107,17 @@ internal sealed class FakeSessionRegistry : ISessionRegistry
     public bool ReorderGroup(DirectoryNodeModel directory, GroupNodeModel? parentGroup, GroupNodeModel group, int index) => throw new System.NotSupportedException();
     public void RaiseTreeModified() { }
     public void RaiseDaemonTreeMutation() { }
-    public SessionNodeModel? CreateSessionForAgent(string workingDir, string name, string? group, int orchestrationDepth = 0, string? supervisorNodeId = null) => null;
+    /// <summary>When set, <see cref="CreateSessionForAgent"/> creates and registers the session it returns; otherwise it returns null.</summary>
+    public Func<string, string, int, string?, SessionNodeModel>? AgentSessionFactory { get; set; }
+
+    public SessionNodeModel? CreateSessionForAgent(string workingDir, string name, string? group, int orchestrationDepth = 0, string? supervisorNodeId = null)
+    {
+        if (AgentSessionFactory == null)
+            return null;
+        var node = AgentSessionFactory(workingDir, name, orchestrationDepth, supervisorNodeId);
+        AddNode(node);
+        return node;
+    }
     public List<SessionSummaryModel> BuildAgentSessionSummaries() => new();
     public IReadOnlyList<SessionSnapshotModel> SnapshotSessionsForListing() => new List<SessionSnapshotModel>();
     public List<SessionTagIndexSessionModel> SnapshotSessionsForTagIndex() => new();
@@ -333,7 +352,11 @@ public sealed class SchedulerServiceTests : IDisposable
         _appSettings.Settings.Schedules.Add(schedule);
 
         svc.Start();
-        await Task.Delay(300);
+        // Poll under a generous deadline instead of a fixed 300 ms sleep (ISSUE.017).
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline
+            && !(_appSettings.Settings.Schedules.FirstOrDefault(s => s.ScheduleId == schedule.ScheduleId) is { FireCount: >= 1 }))
+            await Task.Delay(25);
 
         var saved = _appSettings.Settings.Schedules.FirstOrDefault(s => s.ScheduleId == schedule.ScheduleId);
 

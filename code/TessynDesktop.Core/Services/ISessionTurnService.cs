@@ -34,13 +34,16 @@ public interface ISessionTurnService
 	/// Same as <see cref="RunTurnAsync(SessionNodeModel, string, TurnSource, CancellationToken)"/> with per-turn
 	/// <paramref name="options"/> (model, effort, profile) that override the session's resolution for this turn only.
 	/// A null <paramref name="options"/> behaves exactly like the overload above.
+	/// <paramref name="origin"/> (FR.36.2) tells the turn journal what the turn is and where its result goes, so it can be resumed and routed after a
+	/// restart; null means a plain User turn. It changes nothing about how the turn runs.
 	/// </summary>
 	Task<TurnResultModel> RunTurnAsync(
 		SessionNodeModel node,
 		string prompt,
 		TurnSource source,
 		TurnOptionsModel? options,
-		CancellationToken cancellationToken = default);
+		CancellationToken cancellationToken = default,
+		TurnOriginModel? origin = null);
 
 	/// <summary>
 	/// Cancels any running turn for the given node by cancelling its CancellationTokenSource.

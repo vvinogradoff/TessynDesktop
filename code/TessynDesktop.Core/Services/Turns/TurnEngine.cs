@@ -34,7 +34,7 @@ public sealed class TurnEngine : ITurnEngine
 	private readonly IProfileSwitchService? _profileSwitch;
 	private readonly ISessionCompactionService? _compaction;
 	private readonly ISessionAuthErrorTracker? _authErrors;
-	private readonly ITurnModelRegistry? _turnModels;
+	private readonly ITurnJournal? _journal;
 
 	private readonly ConcurrentDictionary<string, TurnNodeContext> _nodes = new();
 	private readonly UserEntryIdLocator _userEntries;
@@ -53,9 +53,9 @@ public sealed class TurnEngine : ITurnEngine
 		ISessionCompactionService? compaction = null,
 		ISessionAuthErrorTracker? authErrors = null,
 		ISessionEntryReader? entries = null,
-		ITurnModelRegistry? turnModels = null)
+		ITurnJournal? journal = null)
 	{
-		_turnModels       = turnModels;
+		_journal          = journal;
 		_userEntries      = new UserEntryIdLocator(entries);
 		_files            = files;
 		_registry         = registry;
@@ -119,7 +119,8 @@ public sealed class TurnEngine : ITurnEngine
 
 		SemaphoreSlim? turnLock = null;
 		var lockAcquired  = false;
-		IDisposable? trackedModel = null;
+		ITurnJournalEntry? journalEntry = null;
+		IDisposable? journalScope = null;
 		var sendCancelled = false;
 		string? sendErrorText = null;
 
@@ -153,7 +154,13 @@ public sealed class TurnEngine : ITurnEngine
 				if (turnLock != null)
 				{
 					if (turnLock.CurrentCount == 0)
+					{
 						progress.Status(TurnState.Queued);
+
+						// FR.36.1: a send queued behind a running turn is journaled as queued; the same record moves to running below.
+						journalEntry = _journal?.Begin(TurnJournalRecords.Create(_files, node, request.Message, TurnSource.User, null, TurnJournalPath.Interactive,
+							TurnJournalState.Queued, settings.ModelId, settings.Effort, engine.EngineId, null));
+					}
 
 					await turnLock.WaitAsync(ct);
 
@@ -167,10 +174,6 @@ public sealed class TurnEngine : ITurnEngine
 
 					lockAcquired = true;
 				}
-
-				// FR.16.10: the model this turn runs on, for the orchestration policy. Tracked once the turn really runs (a queued send does not
-				// govern the running one) and cleared in the finally below, however the turn ends.
-				trackedModel = _turnModels?.Track(nodeId, settings.ModelId);
 
 				// ISSUE.013: the turn runs on the profile of its settings. A session that was on another profile is switched (no
 				// cascade; transcript and session folder move, a live streaming process stops) and the ProfileId pin is recorded - the
@@ -189,6 +192,19 @@ public sealed class TurnEngine : ITurnEngine
 
 				if (_engines.ApplyEngineChange(node, engine) is { } engineChanged)
 					_files.AppendMessage(node.FileName, Constants.SessionFile.RoleSystem, engineChanged);
+
+				// FR.36.1, FR.16.10: this turn's record, the one registry of running turns (a queued send does not govern the running one). The
+				// record is begun once the turn really runs, or its queued record moves to running; the finally below removes it.
+				if (journalEntry == null)
+					journalEntry = _journal?.Begin(TurnJournalRecords.Create(_files, node, request.Message, TurnSource.User, null, TurnJournalPath.Interactive,
+						TurnJournalState.Running, settings.ModelId, settings.Effort, engine.EngineId, engine.GetConversationId(node)));
+				else
+				{
+					journalEntry.MarkRunning();
+					if (engine.GetConversationId(node) is { } knownConversation)
+						journalEntry.SetConversationId(knownConversation);
+				}
+				journalScope = TurnJournalScope.Enter(journalEntry);
 
 				var sessionId        = engine.GetConversationId(node);
 				var augmentedMessage = request.Message + BuildInstructionBlock(node, engine, request.IsNewBranch, sessionId == null);
@@ -243,7 +259,11 @@ public sealed class TurnEngine : ITurnEngine
 			}
 			finally
 			{
-				trackedModel?.Dispose();
+				// FR.36.1: every end this code sees is a normal end (success, error, Stop, a failed start), so the record goes; after an
+				// orderly stop the journal is frozen and keeps it.
+				journalScope?.Dispose();
+				journalEntry?.Complete(endedCleanly: !sendCancelled && run.SendErrorText == null);
+				journalEntry?.Dispose();
 
 				// From here on the process's output belongs to no turn.
 				context.Active = null;

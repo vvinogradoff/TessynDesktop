@@ -2,7 +2,7 @@
   "nodeId": "<id1>",
   "fileId": "<id2>",
   "fromSeq": 1,
-  "toSeq": 3,
+  "toSeq": 4,
   "entries": [
     {
       "index": 1,
@@ -11,6 +11,14 @@
       "content": "tick",
       "source": "scheduled",
       "entryId": "<id2>:1"
+    },
+    {
+      "index": 3,
+      "timestamp": "2026-11-14T08:03:00+00:00",
+      "role": "user",
+      "content": "[Resumed] Your previous turn was interrupted",
+      "source": "resumed",
+      "entryId": "<id2>:3"
     },
     {
       "index": 2,

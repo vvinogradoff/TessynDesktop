@@ -106,7 +106,7 @@ internal sealed class StubTurnService : ISessionTurnService
 	public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt, TurnSource source, CancellationToken cancellationToken = default) =>
 		RunTurnAsync(node, prompt, source, null, cancellationToken);
 
-	public async Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt, TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default)
+	public async Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt, TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default, TurnOriginModel? origin = null)
 	{
 		lock (Runs)
 			Runs.Add((node, prompt, source, options));

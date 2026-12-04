@@ -934,7 +934,8 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		TurnResultModel? result = null;
 		if (!string.IsNullOrEmpty(prompt))
 			result = await _turnService.Value.RunTurnAsync(
-				newModel, ApplyOutputFormat(prompt, outputFormat), TurnSource.Orchestrated);
+				newModel, ApplyOutputFormat(prompt, outputFormat), TurnSource.Orchestrated, options: null,
+				origin: WorkerOrigin(TurnJournalKind.WorkerSpawn, callerNode, name, brief));
 
 		return BuildTextContent(result == null
 			? $"Session '{name}' created (nodeId={newModel.NodeId}). No prompt run."
@@ -969,7 +970,8 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				try
 				{
 					var result = await _turnService.Value.RunTurnAsync(
-						targetSnapshot, augmentedPrompt, TurnSource.Orchestrated);
+						targetSnapshot, augmentedPrompt, TurnSource.Orchestrated, options: null,
+						origin: WorkerOrigin(TurnJournalKind.WorkerSendAsync, callerSnapshot, targetSnapshot.Name, brief));
 					// FR.15.21: the caller's detail applies before the merge, so the delivery carries the capped text and the marker.
 					var delivered = result.IsError ? result.AssistantText : ShapeResult(callerSnapshot, targetSnapshot.Name, result.AssistantText, brief).Text;
 					_scheduler.Value.AddOrMergeMailboxDelivery(callerSnapshot.NodeId, targetSnapshot.Name, delivered);
@@ -983,7 +985,9 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		}
 		else
 		{
-			var result = await _turnService.Value.RunTurnAsync(targetModel, augmentedPrompt, TurnSource.Orchestrated);
+			var result = await _turnService.Value.RunTurnAsync(
+				targetModel, augmentedPrompt, TurnSource.Orchestrated, options: null,
+				origin: WorkerOrigin(TurnJournalKind.WorkerSendWait, callerNode, targetModel.Name, brief));
 			return BuildTextContent((result.IsError
 				? $"Error: {result.ErrorMessage}"
 				: ShapeResult(callerNode, targetModel.Name, result.AssistantText, brief).Text) + profileNote?.Footer);
@@ -1246,7 +1250,8 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			ApplyChildEngine(session, callerNode, model, childEngine);
 
 			var result = await _turnService.Value.RunTurnAsync(
-				session, ApplyOutputFormat(prompt, outputFormat), TurnSource.Orchestrated);
+				session, ApplyOutputFormat(prompt, outputFormat), TurnSource.Orchestrated, options: null,
+				origin: WorkerOrigin(TurnJournalKind.WorkerParallel, callerNode, name, brief));
 
 			if (budgetKey != null)
 				_budgets[budgetKey].Accrue(result.InputTokens + result.OutputTokens);
@@ -1290,7 +1295,11 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				var isLastStage = s == stages.Count - 1;
 				var stagePrompt = stages[s].Replace("{{item}}", item);
 				stagePrompt = isLastStage ? ApplyOutputFormat(stagePrompt, outputFormat) : stagePrompt;
-				lastResult = await _turnService.Value.RunTurnAsync(session, stagePrompt, TurnSource.Orchestrated);
+				var origin = WorkerOrigin(TurnJournalKind.WorkerPipeline, callerNode, item, brief);
+				origin.PipelineRemainingStages = stages.Skip(s + 1).Select(r => r.Replace("{{item}}", item)).ToList();
+				origin.PipelineOutputFormat    = outputFormat;
+				lastResult = await _turnService.Value.RunTurnAsync(
+					session, stagePrompt, TurnSource.Orchestrated, options: null, origin: origin);
 				totalIn  += lastResult.InputTokens;
 				totalOut += lastResult.OutputTokens;
 
@@ -1813,7 +1822,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	/// reads markdown far better than JSON. A worker that needs to hand back a large or structured
 	/// artifact is told to persist it to a file and return the path instead.
 	/// </summary>
-	private static string ApplyOutputFormat(string prompt, string? outputFormat)
+	internal static string ApplyOutputFormat(string prompt, string? outputFormat)
 	{
 		if (string.IsNullOrWhiteSpace(outputFormat))
 			return prompt;
@@ -1840,7 +1849,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	/// A worker's result text as the caller gets it (FR.15.21): unchanged for <c>full</c>; for <c>brief</c>, a text longer than
 	/// <see cref="Constants.Agent.DetailCapChars"/> is filed under the caller's working directory and replaced by its head and the file's path.
 	/// </summary>
-	private static ShapedResult ShapeResult(SessionNodeModel caller, string workerName, string text, bool brief)
+	internal static ShapedResult ShapeResult(SessionNodeModel caller, string workerName, string text, bool brief)
 	{
 		if (!brief)
 			return new ShapedResult(text, false);
@@ -1849,6 +1858,15 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			caller.WorkingDirectory, workerName, text, Constants.Agent.DetailCapChars, out var inline, out _);
 		return new ShapedResult(inline, filed);
 	}
+
+	/// <summary>The turn origin of a worker's turn (FR.36.2): the caller gets the result, under <paramref name="workerName"/>, shaped by its <c>detail</c>.</summary>
+	private static TurnOriginModel WorkerOrigin(TurnJournalKind kind, SessionNodeModel caller, string workerName, bool brief) => new()
+	{
+		Kind             = kind,
+		SupervisorNodeId = caller.NodeId,
+		WorkerName       = workerName,
+		Detail           = brief ? Constants.Agent.DetailBrief : Constants.Agent.DetailFull,
+	};
 
 	/// <summary>Assembles orchestrate_parallel worker results into one markdown document, with the FR.15.23 footer when any result was filed.</summary>
 	private static string BuildWorkerResultsMarkdown(WorkerResult[] results) =>
@@ -2323,7 +2341,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	private sealed record PipelineResult(string Item, string Result, int InputTokens, int OutputTokens, bool Filed = false);
 
 	/// <summary>A result text as returned to the caller, and whether its full text was filed (FR.15.21).</summary>
-	private sealed record ShapedResult(string Text, bool Filed);
+	internal sealed record ShapedResult(string Text, bool Filed);
 }
 
 // ── Private exceptions ────────────────────────────────────────────────────────

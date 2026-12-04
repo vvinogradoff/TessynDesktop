@@ -77,6 +77,8 @@ public sealed class OrchestrationIntegrationTests : IAsyncLifetime
 		services.AddSingleton<ISessionModelSettings>(new SessionModelSettings(_e.F.Settings, _e.F.Models, _e.F.Catalog));
 		services.AddTransient<IModelTierResolver, ModelTierResolver>();
 		services.AddTransient<IOrchestrationReachTable, OrchestrationReachTable>();
+		services.AddSingleton<IDaemonRunInfo, DaemonRunInfo>();
+		services.AddSingleton<ITurnJournal, TurnJournal>();
 		services.AddSingleton<ITurnModelRegistry, TurnModelRegistry>();
 		services.AddTransient<IOrchestrationPolicy, OrchestrationPolicy>();
 		services.AddSingleton<ISettingsSection, GeneralSettingsSection>();

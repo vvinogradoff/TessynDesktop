@@ -30,6 +30,12 @@ public interface ISchedulerService
 	void AddOrMergeMailboxDelivery(string supervisorNodeId, string workerName, string resultText);
 
 	/// <summary>
+	/// Same as <see cref="AddOrMergeMailboxDelivery"/> for the result of a worker turn resumed after a restart (FR.36.5): the delivery's note says so
+	/// (<see cref="Constants.Agent.MailboxResumedNoteFormat"/>).
+	/// </summary>
+	void AddOrMergeResumedMailboxDelivery(string supervisorNodeId, string workerName, string resultText);
+
+	/// <summary>
 	/// Hands the outcome of an elevated run to the requesting session as a delivery with its own header (FR.15.19): merged with the session's pending delivery when
 	/// there is one, held while the session has a turn in progress, exactly as worker results are (FR.15.12).
 	/// </summary>

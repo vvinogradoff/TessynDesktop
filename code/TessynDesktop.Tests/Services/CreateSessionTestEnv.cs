@@ -30,7 +30,7 @@ internal sealed class CreateSessionTestEnv : IDisposable
 	public SessionRegistry Registry { get; }
 	public ScriptedModelService Models { get; } = new();
 	public GatedTurnService Turns { get; } = new();
-	public TurnModelRegistry TurnModels { get; } = new();
+	internal TessynDesktop.Tests.Services.Orchestration.JournalTurnModels TurnModels { get; } = new();
 	public RecordingScheduler Scheduler { get; } = new();
 	public ManualTimeProvider Clock { get; } = new();
 	public AgentMcpServer Server { get; }
