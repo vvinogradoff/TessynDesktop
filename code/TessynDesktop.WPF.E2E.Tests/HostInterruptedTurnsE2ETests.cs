@@ -31,7 +31,7 @@ public sealed class HostInterruptedTurnsE2ETests : IDisposable
 	public HostInterruptedTurnsE2ETests()
 	{
 		Directory.CreateDirectory(_root);
-		_work = Path.Combine(_root, "work");
+		_work = Path.Combine(Path.GetTempPath(), "tessyn-fr36-work-" + Guid.NewGuid().ToString("N"));   // not under the data root: the daemon refuses a directory inside it
 		Directory.CreateDirectory(_work);
 		_daemonFile = Path.Combine(_root, "daemon.json");
 		File.WriteAllText(Path.Combine(_root, "appsettings.json"), JsonSerializer.Serialize(new { ClaudePath = _claude.ClaudePath }));
@@ -43,6 +43,17 @@ public sealed class HostInterruptedTurnsE2ETests : IDisposable
 			_host.Kill(entireProcessTree: true);
 		_host?.Dispose();
 		_claude.Dispose();
+		// The fake wrote its transcripts where the real CLI does (the default home); nothing else is under this unique slug.
+		try
+		{
+			var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+			Directory.Delete(Path.Combine(home, Constants.ClaudeSessions.ClaudeHomeFolderName, Constants.ClaudeSessions.ProjectsFolderName, Constants.ClaudeSessions.BuildProjectSlug(_work)), recursive: true);
+		}
+		catch (IOException) { }
+		catch (UnauthorizedAccessException) { }
+		try { Directory.Delete(_work, recursive: true); }
+		catch (IOException) { }
+		catch (UnauthorizedAccessException) { }
 		try { Directory.Delete(_root, recursive: true); }
 		catch (IOException) { }
 		catch (UnauthorizedAccessException) { }
@@ -147,7 +158,9 @@ public sealed class HostInterruptedTurnsE2ETests : IDisposable
 		}, Recovery, "the orphan to end by itself");
 
 		await WaitAsync(() => _claude.Runs().Count >= 2, Recovery, "the resumed run");
-		var resumed = Assert.Single(_claude.Runs(), run => run.Resume != null);
+		var resumedRuns = _claude.Runs().Where(run => run.Resume != null).ToList();
+		Assert.True(resumedRuns.Count == 1, $"Expected one resumed run.\n{Diagnostics()}");
+		var resumed = resumedRuns[0];
 		Assert.True(resumed.StartedUtc >= _claude.OrphanEndedUtc!.Value, $"The resumed run started at {resumed.StartedUtc:o}, before the orphan ended at {_claude.OrphanEndedUtc:o}");
 		Assert.StartsWith("[Resumed] Your previous turn was interrupted at ", resumed.Prompt, StringComparison.Ordinal);
 
@@ -189,9 +202,12 @@ public sealed class HostInterruptedTurnsE2ETests : IDisposable
 		var info = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)!, RedirectStandardError = true };
 		foreach (var argument in new[] { "--background", "--data-root", _root, "--daemon-file", _daemonFile, "--instance", _instance })
 			info.ArgumentList.Add(argument);
+		// The default profile: the fake writes its transcripts to ~/.claude (as the real CLI would), which is where the daemon looks, whatever the shell running the tests has set.
+		info.Environment.Remove("CLAUDE_CONFIG_DIR");
 		_host = Process.Start(info)!;
 		await WaitAsync(() => File.Exists(_daemonFile) || _host.HasExited, TimeSpan.FromSeconds(60), "daemon.json");
-		Assert.False(_host.HasExited, $"The host ended with exit code {_host.ExitCode}. Log:\n{ReadLog()}");
+		if (_host.HasExited)
+			Assert.Fail($"The host ended with exit code {_host.ExitCode}. Log:\n{ReadLog()}");
 	}
 
 	private Task WaitAsync(Func<bool> condition, TimeSpan timeout, string what) => WaitAsync(() => Task.FromResult(condition()), timeout, what);
@@ -206,7 +222,22 @@ public sealed class HostInterruptedTurnsE2ETests : IDisposable
 			await Task.Delay(500);
 		}
 
-		Assert.Fail($"Timed out after {timeout.TotalSeconds:0} s waiting for {what}. Fake claude runs: {_claude.Runs().Count}. Log:\n{ReadLog()}");
+		Assert.Fail($"Timed out after {timeout.TotalSeconds:0} s waiting for {what}.\n{Diagnostics()}");
+	}
+
+	/// <summary>What a failure needs: the fake's starts (resume id, first part of the prompt), the journal files, and the log without the import noise.</summary>
+	private string Diagnostics()
+	{
+		var runs = string.Join("\n", _claude.Runs().Select(r => $"  run pid {r.Pid} at {r.StartedUtc:HH:mm:ss.fff} resume={r.Resume ?? "-"} args=[{Trim(r.Args, 120)}] prompt=[{Trim(r.Prompt, 160)}]"));
+		var journal = string.Join(", ", JournalFiles().Select(f => Path.GetFileName(f) + " " + Trim(File.ReadAllText(f), 700))) + (File.Exists(Path.Combine(_claude.Dir, "spawn-error.txt")) ? "\nspawn-error.txt: " + File.ReadAllText(Path.Combine(_claude.Dir, "spawn-error.txt")) : "");
+		var log = string.Join("\n", ReadLog().Split('\n').Where(l => !l.Contains("ClaudeSessionImportService") && !l.Contains("ClaudeSessionIndexService") && l.Length > 0).TakeLast(150));
+		return $"Fake claude runs:\n{runs}\nJournal files: {journal}\nLog (last 150 lines):\n{log}";
+	}
+
+	private static string Trim(string text, int max)
+	{
+		var flat = text.Replace("\r", " ").Replace("\n", " ");
+		return flat.Length <= max ? flat : flat[..max] + "...";
 	}
 
 	private string ReadLog()

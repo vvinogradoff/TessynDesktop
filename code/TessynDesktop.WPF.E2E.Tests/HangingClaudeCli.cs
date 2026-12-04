@@ -43,6 +43,13 @@ internal sealed class HangingClaudeCli : IDisposable
 		($rec | ConvertTo-Json -Depth 4) | Set-Content -Encoding UTF8 $tmp
 		Move-Item $tmp (Join-Path $dir ($name + '.json'))
 		$ErrorActionPreference = 'SilentlyContinue'
+		# Like the real CLI the conversation is a transcript under <home>\projects\<slug of the working directory>\<id>.jsonl; the daemon only resumes (--resume) a conversation it finds there.
+		$home1 = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.claude'
+		$cfgHome = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { $home1 }
+		$slug = ((Get-Location).Path.TrimEnd('\', '/') -replace '[^A-Za-z0-9-]', '-')
+		$projDir = Join-Path (Join-Path $cfgHome 'projects') $slug
+		New-Item -ItemType Directory -Force $projDir | Out-Null
+		Set-Content -Path (Join-Path $projDir ($sid + '.jsonl')) '{"type":"user","message":{"role":"user","content":"x"}}'
 		Write-Output ('{"type":"system","subtype":"init","session_id":"' + $sid + '"}')
 		$text = 'ok'
 		if (-not $resume) {
@@ -50,12 +57,13 @@ internal sealed class HangingClaudeCli : IDisposable
 				$cfg = Get-Content $mcp -Raw | ConvertFrom-Json
 				$cmx = $cfg.mcpServers.cmx
 				$token = $cmx.headers.'X-CMX-Token'
-				$body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"spawn_session","arguments":{"name":"' + $Matches[1] + '","prompt":"' + $Matches[2] + '"}}}'
+				$body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"spawn_session","arguments":{"name":"' + $Matches[1] + '","model":"haiku","prompt":"' + $Matches[2] + '"}}}'
 				[System.Net.WebRequest]::DefaultWebProxy = $null
 				try {
 					$resp = Invoke-RestMethod -Method Post -Uri $cmx.url -Headers @{ 'X-CMX-Token' = $token } -ContentType 'application/json' -Body $body -TimeoutSec 900
+					Set-Content (Join-Path $dir 'spawn-error.txt') ('response: ' + ($resp | ConvertTo-Json -Depth 6 -Compress))
 					$text = 'spawned'
-				} catch { $text = 'spawn failed' }
+				} catch { $text = 'spawn failed'; Set-Content (Join-Path $dir 'spawn-error.txt') (($_ | Out-String) + ' url=' + $cmx.url + ' mcp=' + $mcp) }
 			}
 			elseif ($prompt -match 'HANGHERE') { Start-Sleep -Seconds 86400 }
 			elseif ($prompt -match 'ORPHAN-SECONDS:(\d+)') {
