@@ -1427,9 +1427,9 @@ Architect decisions A1 (Q1–Q12) of 2026-12-03 are in the docs: FR.16.7–FR.16
 
 ## FR.36 — Interrupted turns: journal and recovery
 
-Architect decisions A11 (Q1–Q10) of 2026-12-03 and the supervisor's calls S1–S7 are in the draft docs: FR.36.1–FR.36.10, UC.RCV.01, TC.RCV.01, tdcp-spec 10.A17, glossary and the amendment rows (FR.2, FR.4, FR.11, FR.14, FR.15, FR.16, FR.19, FR.32, FR.33). Not built.
+Architect decisions A11 (Q1–Q10) of 2026-12-03 and the supervisor's calls S1–S7 are in the docs: FR.36.1–FR.36.10, UC.RCV.01, TC.RCV.01, tdcp-spec 10.A17, glossary and the amendment rows (FR.2, FR.4, FR.11, FR.14, FR.15, FR.16, FR.19, FR.32, FR.33). Approved (A13) and committed in `3b632bb`. Not built.
 
-- [ ] Architect: review the FR.36 docs, including the supervisor's calls S1–S7, and commit them (FR.36).
+- [DONE] Architect: review the FR.36 docs, including the supervisor's calls S1–S7, and commit them (FR.36, A13, `3b632bb`).
 - [ ] The turn journal: records, atomic writes, created and deleted at every start and end point, `stoppedBy: "restart"` at an orderly stop (FR.36.1, FR.36.2)
 - [ ] The orphan wait: Claude 120 s, Codex 5 s, pid plus process start time (FR.36.3)
 - [ ] Recovery and the decisions: reason, the four "not resumed" texts, the SYSTEM line, order and concurrency (FR.36.3)
@@ -1441,3 +1441,16 @@ Architect decisions A11 (Q1–Q10) of 2026-12-03 and the supervisor's calls S1�
 - [ ] FR.16.10 consolidation: the journal's in-memory index replaces the turn-model registry (FR.36.1)
 - [ ] Tests: unit, integration, daemon E2E (fake `claude` that hangs, kill and restart) and WPF E2E (FR.36.10, TC.RCV.01)
 - [ ] The manual checks: a PC restart during a real two-worker orchestration, a streaming session with a background task, a Codex worker (FR.36.10)
+
+## ISSUE.017 — Tests that fail only under full-suite load
+
+Approved by the Architect (A15, 2026-12-04): fix in parallel with FR.36, one worker, test-only changes. See `docs/issues/ISSUE.017.load-flaky-tests.md`.
+
+- [ ] Diagnostic: the Defender Operational log at the time of a `TC_ER_33` Access-denied
+- [ ] Process-spawning test classes in a serial xUnit collection (ElevatedRunWrapperTests, ApiRouteStreamingTests)
+- [ ] Deadlines with polling instead of fixed sleeps, or a fake clock (CronRearm, SessionLastActivityScanOrderTests, X6, TC_ER_35, PassThroughTests)
+- [ ] Tolerant reads of files that are being written (FileShare.ReadWrite with retry; TC_AM_81)
+- [ ] WPF E2E render and startup waits on explicit signals with load-tolerant deadlines (TC_LK_45_46, inline video, TC_PW_90, TC_CX_40, Colours tab)
+- [ ] The clipboard test is inconclusive, not failed, when the clipboard cannot be opened (TC_FX_02)
+- [ ] WPF view tests shut their dispatcher down before the STA thread ends (the ceemain.cpp host crash)
+- [ ] A local "rerun the failed tests once" wrapper, like the release gate
