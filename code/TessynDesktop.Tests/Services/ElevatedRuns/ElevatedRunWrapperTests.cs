@@ -43,24 +43,6 @@ public sealed class ElevatedRunWrapperTests : IDisposable
 
 	private Running Start(string command, string? workingDir = null, int seconds = 600)
 	{
-		// ISSUE.017: an outside actor (a real-time scanner judging the long encoded command line, most likely) makes CreateProcess fail with
-		// "Access is denied", also when no other test runs, and a retry of the very same command line fails the same way. A new attempt builds
-		// the script again with a new run folder, so the command line differs, and waits a moment first. The failure is real only if it persists.
-		for (var attempt = 1; ; attempt++)
-		{
-			try
-			{
-				return StartOnce(command, workingDir, seconds);
-			}
-			catch (System.ComponentModel.Win32Exception) when (attempt < 10)
-			{
-				Thread.Sleep(500);
-			}
-		}
-	}
-
-	private Running StartOnce(string command, string? workingDir, int seconds)
-	{
 		var runDir = Path.Combine(_root, Guid.NewGuid().ToString("N")[..8]);
 		Directory.CreateDirectory(runDir);
 		var script  = _builder.BuildScript(command, workingDir ?? _root, runDir, seconds);
@@ -74,7 +56,21 @@ public sealed class ElevatedRunWrapperTests : IDisposable
 		var process = new Process { StartInfo = info };
 		process.OutputDataReceived += (_, e) => { lock (printed) printed.AppendLine(e.Data); };
 		process.ErrorDataReceived += (_, e) => { lock (printed) printed.AppendLine(e.Data); };
-		process.Start();
+		// ISSUE.017: an outside actor (real-time scanning of the folder that was just created, most likely) can make CreateProcess fail with
+		// "Access is denied" for a moment, also when no other test runs. Retry the start a few times; the failure is only real if it persists.
+		for (var attempt = 1; ; attempt++)
+		{
+			try
+			{
+				process.Start();
+				break;
+			}
+			catch (System.ComponentModel.Win32Exception) when (attempt < 10)
+			{
+				Thread.Sleep(500);
+			}
+		}
+
 		process.BeginOutputReadLine();
 		process.BeginErrorReadLine();
 		return new Running(process, runDir, printed);
