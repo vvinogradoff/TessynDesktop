@@ -249,7 +249,7 @@ internal sealed class SharedLockTurnService : ISessionTurnService
 		throw new NotSupportedException();
 
 	public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt, TurnSource source, TurnOptionsModel? options,
-		CancellationToken cancellationToken = default) => throw new NotSupportedException();
+		CancellationToken cancellationToken = default, TurnOriginModel? origin = null) => throw new NotSupportedException();
 
 	public bool CancelTurn(string nodeId) => false;
 	public string? ResolveProfileName(SessionNodeModel node) => null;

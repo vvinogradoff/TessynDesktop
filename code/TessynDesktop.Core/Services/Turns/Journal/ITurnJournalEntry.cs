@@ -1,0 +1,31 @@
+using System;
+using System.Collections.Generic;
+using TessynDesktop.Models;
+
+namespace TessynDesktop.Services;
+
+/// <summary>
+/// The handle of one journaled turn (FR.36.1). <see cref="Complete"/> is a normal end and deletes the record; disposing without it is an abnormal end
+/// and keeps the record, so the next daemon run finds an interrupted turn.
+/// </summary>
+/// <remarks>Created by Claude</remarks>
+public interface ITurnJournalEntry : IDisposable
+{
+	/// <summary>The turn's id.</summary>
+	string TurnId { get; }
+
+	/// <summary>Records the Claude session id from the <c>init</c> event, or the Codex thread id.</summary>
+	void SetConversationId(string conversationId);
+
+	/// <summary>Records a process of the turn: the pid and the start time that identify it.</summary>
+	void AddProcess(int pid, DateTime startTimeUtc, ProcessKind kind);
+
+	/// <summary>Replaces the background-task list of a streaming session (FR.36.6).</summary>
+	void SetBackgroundTasks(IReadOnlyList<TurnJournalBackgroundTaskModel> tasks);
+
+	/// <summary>Moves a queued record to <see cref="TurnJournalState.Running"/> when its turn starts.</summary>
+	void MarkRunning();
+
+	/// <summary>A normal end (success, error, refusal, or a Stop): deletes the record, so the turn is never resumed.</summary>
+	void Complete();
+}

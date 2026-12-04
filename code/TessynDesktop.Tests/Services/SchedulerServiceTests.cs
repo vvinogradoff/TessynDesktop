@@ -37,7 +37,7 @@ internal sealed class FakeTurnService : ISessionTurnService
     }
 
     public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt,
-        TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default)
+        TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default, TurnOriginModel? origin = null)
     {
         lock (Calls) { Calls.Add((node.NodeId, prompt)); OptionsSeen.Add(options); }
         return Task.FromResult(Result);

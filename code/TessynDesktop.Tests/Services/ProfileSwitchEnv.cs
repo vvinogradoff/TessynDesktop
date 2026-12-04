@@ -60,7 +60,7 @@ internal sealed class ProfileEnvTurnService : ISessionTurnService
 		return Task.FromResult(new TurnResultModel(AssistantText: "ok", SessionId: null));
 	}
 
-	public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt, TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default) =>
+	public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt, TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default, TurnOriginModel? origin = null) =>
 		RunTurnAsync(node, prompt, source, cancellationToken);
 
 	public bool CancelTurn(string nodeId) => false;

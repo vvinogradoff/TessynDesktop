@@ -231,4 +231,13 @@ public sealed class AppSettingsModel
 
 	/// <summary>FR.33.5: the ChatGPT profiles (the stored ones, and Codex Default once its account was read).</summary>
 	public List<CodexProfileModel> CodexProfiles { get; set; } = [];
+
+	/// <summary>FR.36.7: resume the turns a restart interrupted (Settings > General > After a restart).</summary>
+	public bool ResumeInterruptedTurns { get; set; } = Constants.TurnRecovery.DefaultResumeInterruptedTurns;
+
+	/// <summary>FR.36.7: the oldest interrupted turn that is still resumed, in hours (1 to 720).</summary>
+	public int ResumeMaxAgeHours { get; set; } = Constants.TurnRecovery.DefaultResumeMaxAgeHours;
+
+	/// <summary>FR.36.7: automatic resume attempts per turn (1 to 5).</summary>
+	public int ResumeMaxAttempts { get; set; } = Constants.TurnRecovery.DefaultResumeMaxAttempts;
 }

@@ -226,7 +226,7 @@ internal sealed class InProcFakeTurnService : ISessionTurnService
     }
 
     public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt,
-        TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default) =>
+        TurnSource source, TurnOptionsModel? options, CancellationToken cancellationToken = default, TurnOriginModel? origin = null) =>
         RunTurnAsync(node, prompt, source, cancellationToken);
 
     public bool CancelTurn(string nodeId) { LastCancelNodeId = nodeId; return CancelResult; }

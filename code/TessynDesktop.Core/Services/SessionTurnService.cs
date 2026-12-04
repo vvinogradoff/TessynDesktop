@@ -130,7 +130,8 @@ public sealed class SessionTurnService : ISessionTurnService
 		string prompt,
 		TurnSource source,
 		TurnOptionsModel? turnOptions,
-		CancellationToken cancellationToken = default)
+		CancellationToken cancellationToken = default,
+		TurnOriginModel? origin = null)
 	{
 		// FR.33.1, FR.33.4: the turn's model and effort (FR.16.5, FR.12.35: the per-turn choice, else the session's own setting, else (model only) the
 		// directory's and the app's setting), then the engine of that model, resolved (and stored) before anything is written to the transcript.
