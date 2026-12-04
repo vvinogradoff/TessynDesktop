@@ -27,6 +27,8 @@ public sealed class ScriptedDialogPresenter : IDialogPresenter
 			step = _script.Count > 0 ? _script.Dequeue() : null;
 
 		_logger.LogInformation("Test window: dialog '{Title}' ({Kind}) answered with {Step}", dialog.Title, dialog.Kind, Loggable(step));
+		if (dialog.Kind == DialogKind.Choice)
+			_logger.LogInformation("Test window: choice dialog '{Title}' message: {Message}", dialog.Title, dialog.Message);   // FR.36.7: the close guard names the section; a Choice message holds no secret (a Key dialog's is never logged)
 		Apply(dialog, step);
 		if (!dialog.Outcome.IsCompleted)
 			dialog.CancelCommand.Execute(null);
