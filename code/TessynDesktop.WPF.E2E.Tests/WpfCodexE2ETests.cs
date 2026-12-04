@@ -114,7 +114,7 @@ public sealed class WpfCodexE2ETests : IAsyncLifetime
 
 			await WaitForAsync(() => MostToolsShown() > 0, "the live row to show the fake host's tool lines");
 			var file = _daemon.Env.Base.Files.GetFullPath(_daemon.Session.FileName);
-			await WaitForAsync(() => File.ReadAllText(file).Contains("All three checks passed.", StringComparison.Ordinal), "the GPT answer written to the transcript");
+			await WaitForAsync(() => SharedFile.ReadAllText(file).Contains("All three checks passed.", StringComparison.Ordinal), "the GPT answer written to the transcript");
 			await WaitForAsync(() => _app.ReadLog().Contains("Live row shown by the page: , 0 chars", StringComparison.Ordinal), "the live row removed when the turn ended");
 
 			var turnStart = Assert.Single(_daemon.Codex.Requests("turn/start"));

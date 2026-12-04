@@ -251,7 +251,7 @@ public sealed class WpfColoursE2ETests : IDisposable
 
 	private StoredColours ReadColours()
 	{
-		using var document = JsonDocument.Parse(File.ReadAllText(_settingsFile));
+		using var document = JsonDocument.Parse(SharedFile.ReadAllText(_settingsFile));
 		if (document.RootElement.TryGetProperty("sections", out var sections) && sections.TryGetProperty("colours", out var colours) && colours.TryGetProperty("data", out var data))
 			return data.Deserialize<StoredColours>(new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? new StoredColours();
 
@@ -277,7 +277,7 @@ public sealed class WpfColoursE2ETests : IDisposable
 		{
 			try
 			{
-				text = File.ReadAllText(_settingsFile);
+				text = SharedFile.ReadAllText(_settingsFile);
 				using var document = JsonDocument.Parse(text);
 				if (document.RootElement.TryGetProperty("sections", out var sections) && sections.TryGetProperty("colours", out var colours) && colours.TryGetProperty("data", out var data))
 				{

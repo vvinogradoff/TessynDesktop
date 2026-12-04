@@ -157,8 +157,8 @@ public sealed class WpfSideBySideE2ETests : IDisposable
 			Assert.True(await _clicker.ClickAsync(process, "Save settings", StepTimeout));
 
 			var file = Path.Combine(_root, "clients", "wpf.json");
-			await WaitForAsync(() => File.Exists(file) && File.ReadAllText(file).Replace(" ", "").Contains("\"startBackgroundDaemon\":false", StringComparison.OrdinalIgnoreCase), "The client settings file did not get the setting");
-			Assert.Contains("daemonHost", File.ReadAllText(file));
+			await WaitForAsync(() => File.Exists(file) && SharedFile.ReadAllText(file).Replace(" ", "").Contains("\"startBackgroundDaemon\":false", StringComparison.OrdinalIgnoreCase), "The client settings file did not get the setting");
+			Assert.Contains("daemonHost", SharedFile.ReadAllText(file));
 		}
 		finally
 		{

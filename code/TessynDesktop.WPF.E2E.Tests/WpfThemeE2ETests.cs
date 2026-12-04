@@ -92,7 +92,7 @@ public sealed class WpfThemeE2ETests : IDisposable
 		{
 			try
 			{
-				text = File.ReadAllText(_settingsFile);
+				text = SharedFile.ReadAllText(_settingsFile);
 			}
 			catch (IOException)
 			{
