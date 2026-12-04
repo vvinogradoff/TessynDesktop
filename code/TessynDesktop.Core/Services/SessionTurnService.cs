@@ -198,6 +198,10 @@ public sealed class SessionTurnService : ISessionTurnService
 			engine      = _engines.ForTurn(node, turnModel.ModelId);
 			var isCodex = string.Equals(engine.EngineId, Constants.SessionEngines.Codex, StringComparison.OrdinalIgnoreCase);
 
+			// FR.36.6 (amending FR.19.6 for a resume only): the resumed turn of a streaming session whose process is gone starts the session's persistent
+			// process and runs in it, resuming the record's conversation; no other source ever respawns a streaming process.
+			var startsStreamingProcess = source == TurnSource.Resumed && node.IsStreamingMode && !isCodex && !engine.IsAlive(node.NodeId);
+
 			// FR.36.1, FR.16.10: this turn's record (the one registry of running turns); the model it holds is the one the orchestration policy sees.
 			// A resumed turn (FR.36.3) continues the interrupted conversation, so it is applied to the session first.
 			ApplyResumedConversation(node, engine, origin);
@@ -338,7 +342,7 @@ public sealed class SessionTurnService : ISessionTurnService
 			var tagGuidanceDue   = TakeTagGuidanceDueFor(node);
 			var options          = new InstructionOptionsModel(
 				node.IsAutoCommit, false, node.IsAutoDocument,
-				_appSettings.Settings.AgentToolsEnabled, engine.GetConversationId(node) == null, IsStreamingMode: false,
+				_appSettings.Settings.AgentToolsEnabled, engine.GetConversationId(node) == null, IsStreamingMode: startsStreamingProcess,
 				IsTelegramEnabled: _appSettings.Settings.TelegramEnabled, IsWorkerSession: node.OrchestrationDepth > 0,
 				IsScheduledTurn: source == TurnSource.Scheduled,
 				PinnedAttentionItems: PinnedItemsFor(node), UserClosedAttentionItems: TakeUserClosuresFor(node),
@@ -364,9 +368,12 @@ public sealed class SessionTurnService : ISessionTurnService
 				effectiveModelId ?? Constants.Remote.DefaultOptionId, effort ?? Constants.Remote.DefaultOptionId);
 
 			// The one-shot --resume process with its single silent OAuth-race retry (ISSUE.010) runs in the engine.
-			await engine.RunTurnAsync(
-				new EngineTurnRequest(node, messageToSend, augmentedPrompt, sessionId, settings, preparation, EngineTurnMode.Headless, UserEntryId: userEntryId),
-				sink, ct);
+			// A resumed streaming turn goes through the engine's persistent path: the turn's sink is also the process's sink (the progress tracker
+			// reports nothing once the turn finished, so later output of the process is only persisted).
+			var request = startsStreamingProcess
+				? new EngineTurnRequest(node, messageToSend, augmentedPrompt, sessionId, settings, preparation, EngineTurnMode.Interactive, true, sink, userEntryId)
+				: new EngineTurnRequest(node, messageToSend, augmentedPrompt, sessionId, settings, preparation, EngineTurnMode.Headless, UserEntryId: userEntryId);
+			await engine.RunTurnAsync(request, sink, ct);
 
 			// Errors the retry above recovered from never reach errorMessage (the race result is not
 			// recorded as an error), so a successful retry reports no error text.

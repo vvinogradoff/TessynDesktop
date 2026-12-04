@@ -36,6 +36,7 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 	private readonly IAppSettingsService _appSettings;
 	private readonly IClaudeSessionStatusService _sessionStatus;
 	private readonly Lazy<IAgentMcpServer> _mcpServer;
+	private readonly StreamingBackgroundJournal? _backgroundJournal;
 
 	public ClaudeSessionEngine(
 		IClaudeProcessManager processManager,
@@ -43,8 +44,11 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 		ISessionFileService files,
 		IAppSettingsService appSettings,
 		IClaudeSessionStatusService sessionStatus,
-		Lazy<IAgentMcpServer> mcpServer)
+		Lazy<IAgentMcpServer> mcpServer,
+		ITurnJournal? journal = null,
+		ISessionModelSettings? modelSettings = null)
 	{
+		_backgroundJournal = journal == null ? null : new StreamingBackgroundJournal(journal, files, streamingManager, modelSettings);
 		_processManager   = processManager;
 		_streamingManager = streamingManager;
 		_files            = files;
@@ -144,6 +148,7 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 		var translator = new ClaudeEventTranslator(node, _appSettings, sink, EngineTurnMode.Headless, ownsConversation: false, state,
 			reportsCost: _streamingManager.GetRoute(node.NodeId)?.IsApi != true);
 
+		RecordLiveProcess(node.NodeId);
 		await _streamingManager.SendTurnAsync(node.NodeId, prompt, cancellationToken, translator.Handle);
 
 		if (state.NeedsAuthRaceRetry)
@@ -155,6 +160,13 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 			sink.RetryRunning();
 			await _streamingManager.SendTurnAsync(node.NodeId, prompt, cancellationToken, translator.Handle);
 		}
+	}
+
+	/// <summary>FR.36.3, FR.36.6: a turn that runs in an already live process records that process too, so the orphan wait after a crash sees it.</summary>
+	private void RecordLiveProcess(string nodeId)
+	{
+		if (TurnJournalScope.Current is { } entry && _streamingManager.GetProcessIdentity(nodeId) is { } identity)
+			entry.AddProcess(identity.Pid, identity.StartTimeUtc, ProcessKind.ClaudeCli);
 	}
 
 	/// <inheritdoc />
@@ -329,7 +341,12 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 
 		var justStarted = _streamingManager.EnsureStarted(nodeId, spawnParams, PersistentHandlerFor(node, processSink, settings.Route));
 		if (justStarted)
+		{
 			sink.PersistentProcessStarted();
+			_backgroundJournal?.ProcessStarted(nodeId); // the launcher already reported the new process to the turn's record
+		}
+		else
+			RecordLiveProcess(nodeId);
 
 		await _streamingManager.SendTurnAsync(nodeId, request.Prompt, ct);
 
@@ -354,6 +371,7 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 	private Action<ClaudeStreamEvent> PersistentHandlerFor(SessionNodeModel node, IEngineEventSink processSink, ModelRoute route) =>
 		evt =>
 		{
+			_backgroundJournal?.Handle(node, evt, _streamingManager.IsTurnPending(node.NodeId));
 			var state = processSink.EngineTurnState as ClaudeTurnState ?? new ClaudeTurnState();
 			new ClaudeEventTranslator(node, _appSettings, processSink, EngineTurnMode.Interactive, ownsConversation: true, state,
 				reportsCost: !route.IsApi).Handle(evt);

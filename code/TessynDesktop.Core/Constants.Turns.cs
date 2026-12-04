@@ -32,6 +32,12 @@ public static partial class Constants
 			public const string Compact = "compact";
 			public const string TaskProgress = "task_progress";
 			public const string TaskStarted = "task_started";
+
+			/// <summary>The streaming CLI's list of running background tasks changed (FR.36.6).</summary>
+			public const string BackgroundTasksChanged = "background_tasks_changed";
+
+			/// <summary>A background task ended or was stopped (FR.36.6); its <c>status</c> and <c>summary</c> say how.</summary>
+			public const string TaskNotification = "task_notification";
 		}
 
 		/// <summary>Written to the transcript when the user stops a running turn.</summary>

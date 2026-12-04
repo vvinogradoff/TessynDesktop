@@ -53,6 +53,12 @@ public interface IClaudeStreamingSessionManager
 	/// </summary>
 	ModelRoute? GetRoute(string nodeId) => null;
 
+	/// <summary>The pid and start time of the live process of this node (FR.36.6); null when none is alive or the manager does not track it.</summary>
+	StreamingProcessIdentity? GetProcessIdentity(string nodeId) => null;
+
+	/// <summary>True while a turn written by <see cref="SendTurnAsync"/> waits for its result; false for output the CLI produces by itself (a finished background task, FR.36.6).</summary>
+	bool IsTurnPending(string nodeId) => false;
+
 	/// <summary>Kills the streaming process for this node, if one is alive (FR.19.5). No-op otherwise.</summary>
 	void Stop(string nodeId);
 
