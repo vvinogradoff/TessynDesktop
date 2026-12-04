@@ -38,3 +38,28 @@ Related requirement: [FR.12.35](/docs/requirements/FR.12-Input-and-Composer.md).
 
 1. The Effort selector shows Default, and sends run without `--effort`, as they did before.
 2. The user picks Max once; from then on UC.ME.01 applies.
+
+---
+
+## UC.ME.04 — Reload a session (FR.11.15, draft 2026-12-03)
+
+**Trigger:** a session in Streaming Session Mode seems stuck, or its process should pick up a changed environment; the user presses **Reload session** (↻, right of Compact now).
+
+1. No dialog appears. The button is disabled while the call runs.
+2. The daemon stops the session's live streaming process (a pending turn fails as after Stop) and forgets the session's cached resumable flag.
+3. The conversation is kept: the next send starts a new process that resumes the same Claude session id.
+4. With no live process the button still works: only the cached flag is cleared.
+
+**Outcome:** the client process is restarted without losing the conversation; the model, effort, profile and Tools controls are enabled again (UC.ME.05).
+
+---
+
+## UC.ME.05 — Selectors follow the model and the live process (FR.11.16, draft 2026-12-03)
+
+**Trigger:** the user picks a model, or a streaming process of the open session starts or ends.
+
+1. An API or local (Ollama) model is picked: the Profile selector is disabled, its value stays shown.
+2. A model that offers no effort is picked: the Effort selector is disabled and shows its current value (Default).
+3. A Claude model with efforts is picked: both are enabled again.
+4. While the session's streaming process is alive, Model, Effort, Profile and Tools are disabled. When the process ends (output ends and it exits, Streaming off, Stop, Reload session) they are enabled again with the same values.
+

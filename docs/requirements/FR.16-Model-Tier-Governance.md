@@ -290,3 +290,10 @@ The Architect's comment, verbatim:
 | S5 | GPT sessions may not start API models by default. This follows "own provider plus local"; it was not asked. |
 | S6 | The checks run in this order: model given, then model known or available, then domain, then tier. A refusal therefore names the real reason. |
 | S7 | Terms and names: "model domain" in the requirements, "provider" in the texts shown to sessions; the use and test case code is `DOM`; the Settings section is "Orchestration" in Settings > General. |
+
+---
+## Amendments and additions (Interrupted turns, 2026-12-03)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.16.10 The caller's model is the model of its running turn | FR.36.1 | The running-turn model comes from the journal's in-memory index. |

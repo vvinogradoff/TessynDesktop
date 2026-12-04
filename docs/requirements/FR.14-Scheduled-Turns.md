@@ -54,3 +54,9 @@ The application allows any session to schedule a future turn against itself or a
 | Existing | Amended by | Change |
 |---|---|---|
 | FR.14.13 Schedule picks ("**A pick that no longer resolves** (profile deleted, model left the catalog): the turn **still runs** on the session's own settings") | FR.34.23 | For an `api:` model the turn does **not** run on the session's own settings: it is refused, and the supervisor gets a mailbox note. A schedule pick of an unknown `api:` id or of a model whose key is missing is rejected at add time (`-32602`). |
+
+## Amendments and additions (Interrupted turns, 2026-12-03)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.14.7 Missed fire policy, FR.14.8 Schedule persistence | FR.36.3, FR.36.4 | A schedule or mailbox turn interrupted mid-run is delivered again by FR.36. Its row is gone, but the journal keeps the composed prompt. |

@@ -94,3 +94,33 @@ The block is separated from the user's message by a blank line and a `---` delim
 ## Amendments and additions (batch 2026-11-17)
 
 **FR.11.14 — Profile shown on a session row.** A session row (FR.1.20) shows, at the left of its second line, **the profile the session is pinned to** (`pinnedProfileName`; the Default profile reads `default`; a pin whose profile was removed reads `<name> (missing)`). While a profile switch is queued (it applies when the running turn ends) the row shows `<pinned> -> <next>` (`switchingToProfileName`). A session without a pin falls back to the profile stamped on its last prompt (`profileName`). The daemon publishes `session.changed` when the pin or the queued switch changes. Wire: `tdcp-spec` additions §A3.
+
+---
+
+## Additions (A14, 2026-12-03) — draft, awaiting review
+
+**FR.11.15 — Reload session.** *(Architect decision A14, 2026-12-03.)* A toolbar button **Reload session** sits right of **Compact now**, in the same icon row of the instruction toolbar (WPF `InstructionToolbar`). Glyph ↻ (U+21BB); tooltip `Reload session (restart the client process; the conversation is kept)`; automation name `Reload session`.
+- **Enabled** when the open session has a Claude conversation (a `ClaudeSessionId`) **or** a live streaming process, i.e. when reloading makes sense. The client does not see the `ClaudeSessionId`; it reads the session state instead: enabled when `streamingAlive` is true or `resumable` is not `false` (an unknown flag — no sweep yet, or just cleared by a reload — counts as having a conversation). Disabled with no session open, while the toolbar is not ready (FR.11.1), and while its own call is in flight.
+- **No dialog.** The operation is safe: nothing is detached and nothing is deleted.
+- Pressing it calls the TDCP method **`session.reload { nodeId }`** (loopback only, `tdcp-spec` §10.A16). The daemon:
+  1. **stops the session's live streaming process** when one is alive, with the semantics of `ClaudeStreamingSessionManager.Stop(nodeId)`: the process tree is killed, its handle is removed by the read loop, and a pending turn fails (FR.19.5). With no live process this step does nothing;
+  2. **clears the session's resumability-cache entry** (`ISessionResumabilityCache.Invalidate(nodeId)`), so the flag is unknown until the next sweep re-checks it in full;
+  3. **keeps the `ClaudeSessionId`.** Reload does not detach the Claude conversation; it restarts the client process against the same session id. The next send resumes the same conversation id from disk (`--resume`), unlike Terminate (FR.11.7, FR.11.8);
+  4. answers **`{ "reloaded": true }`** when a live process was stopped and **`{ "reloaded": false }`** when none was alive. Both outcomes clear the cache entry, log one INF line with the node id and the outcome, and publish `session.changed` for the session.
+- A failure of the call shows its message in the toolbar notice, as Compact now does.
+
+**FR.11.16 — When the model, effort, profile and Tools selectors are enabled.** *(Architect decision A14, 2026-12-03; restates FR.19.8 for the WPF client and extends it.)* The selectors of the command bar (FR.12.3, FR.12.6, FR.12.12) and the Tools control (FR.12.23, FR.34.21) follow three rules:
+- **(a) Profile.** The profile selector is **disabled** while the selected model is an API model (`api:` id, provider `api`, FR.34) or a local Ollama model (provider `ollama`): those models do not run on a Claude or ChatGPT profile.
+- **(b) Effort.** The effort selector is **disabled** while the selected model offers no effort: its effort list holds nothing but `Default` (the catalog sends an empty `efforts` list for it, FR.33.3, FR.34). The `Default` entry stays shown.
+- **(c) Live streaming process.** While a streaming process is alive for the open session (`streamingAlive`, FR.19.4), the **model, effort, profile and Tools** controls are all **disabled**: a live process keeps the arguments it was started with, so a change would have no effect (FR.19.8). They are enabled again as soon as the process ends — its output ends and it exits, the Streaming toggle is switched off (FR.19.7), Stop is pressed (FR.19.5) or Reload session is pressed (FR.11.15). The daemon publishes `session.changed` whenever a streaming process exits, so the client learns of every one of these.
+- **Selections are kept.** Disabling never clears or changes a selection: the values shown stay, they only cannot be changed while disabled, and enabling again restores interactivity with the same values.
+- One-shot turns are unaffected: while a turn runs without a live streaming process the selectors stay enabled and a pick applies from the next send (FR.12.15).
+
+
+---
+
+## Amendments and additions (Interrupted turns, 2026-12-03)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.11.7 Terminate Session button | FR.36.1 | A Stop removes the turn's record, so it is never resumed. |

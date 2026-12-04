@@ -1424,3 +1424,20 @@ Architect decisions A1 (Q1–Q12) of 2026-12-03 are in the docs: FR.16.7–FR.16
   - WPF E2E: full run 8d077dd4 211/217 (TC.DOM.42 passed); the 6 failures (load and timing) all passed on rerun 1470299b, and on the unchanged baseline too.
 - [DONE] FR.33.21 follow-up: default resolved like a turn, local models need Claude Code (TC.DOM.18, TC.DOM.24); A6 doc wordings (FR.16.10, FR.16.12, FR.16.14, FR.16.16)
 - [ ] Manual checks of FR.16.17.
+
+## FR.36 — Interrupted turns: journal and recovery
+
+Architect decisions A11 (Q1–Q10) of 2026-12-03 and the supervisor's calls S1–S7 are in the draft docs: FR.36.1–FR.36.10, UC.RCV.01, TC.RCV.01, tdcp-spec 10.A17, glossary and the amendment rows (FR.2, FR.4, FR.11, FR.14, FR.15, FR.16, FR.19, FR.32, FR.33). Not built.
+
+- [ ] Architect: review the FR.36 docs, including the supervisor's calls S1–S7, and commit them (FR.36).
+- [ ] The turn journal: records, atomic writes, created and deleted at every start and end point, `stoppedBy: "restart"` at an orderly stop (FR.36.1, FR.36.2)
+- [ ] The orphan wait: Claude 120 s, Codex 5 s, pid plus process start time (FR.36.3)
+- [ ] Recovery and the decisions: reason, the four "not resumed" texts, the SYSTEM line, order and concurrency (FR.36.3)
+- [ ] The resume prompts in `Constants.TurnRecovery` (FR.36.4)
+- [ ] Mailbox routing of resumed workers and the remaining stages of a pipeline item (FR.36.5)
+- [ ] Streaming background tasks: the `backgroundTasks` record and the background-task turns (FR.36.6)
+- [ ] Settings > General > After a restart and the `settings.general` wire (FR.36.7)
+- [ ] The `resumed` source and the teal **Resumed** label in WPF and the web; Telegram treats it as scheduled (FR.36.8)
+- [ ] FR.16.10 consolidation: the journal's in-memory index replaces the turn-model registry (FR.36.1)
+- [ ] Tests: unit, integration, daemon E2E (fake `claude` that hangs, kill and restart) and WPF E2E (FR.36.10, TC.RCV.01)
+- [ ] The manual checks: a PC restart during a real two-worker orchestration, a streaming session with a background task, a Codex worker (FR.36.10)

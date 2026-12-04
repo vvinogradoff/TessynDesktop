@@ -104,3 +104,9 @@ Status: FR.32.10–FR.32.14 implemented 2026-11-19 (merge `4b979ef`); TC.HS.23�
 - **Locked files are said.** When the copy skips files (they are locked), the launcher logs a warning with the number of skipped files; the host still starts.
 - **No script window.** A restart shows no script or console window. The update scripts of the WPF client (FR.32.3, FR.35) run with no window at all (no shell start, no console), also under Windows Terminal as the default terminal; they need no output, and their result goes to the result file.
 Test cases: TC.HS.33–TC.HS.37.
+
+## Additions (2026-12-03): interrupted turns
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.32.7 Stale daemon banner (Restart daemon) | FR.36.1 | An orderly stop keeps the turn journal, marked `stoppedBy: "restart"`; the new daemon resumes those turns (FR.36.3). |

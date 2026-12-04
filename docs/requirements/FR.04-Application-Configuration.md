@@ -32,6 +32,8 @@
 | FR.4.7 Ask before closing Settings with unsaved changes | FR.34.6, FR.34.7 | The API Models tab is an editor of the window Save. Its pending edits (also an invalid row, a removed row) count as unsaved changes, and the dialog names it (`Unsaved changes in API Models.`). Cancelling any key dialog of a Save aborts the whole Save (FR.34.7). |
 | FR.4.4 Settings window | FR.16.16 | Settings > General gains the **Orchestration** section (the reach table), after GPT model tiers. It is an editor of the window Save. |
 | FR.4.7 Ask before closing Settings with unsaved changes | FR.16.16 | A changed reach table counts as unsaved changes, and the dialog names it (`Unsaved changes in Orchestration.`). |
+| FR.4.4 Settings window | FR.36.7 | Settings > General gets the section **After a restart**. |
+| FR.4.7 Ask before closing Settings with unsaved changes | FR.36.7 | The section takes part in the window's Save and the guard. |
 
 **FR.4.7 — Ask before closing Settings with unsaved changes (WPF; decision A54).** When the Settings window is closed (the **Close** button, Esc, the title bar's close button or Alt+F4) while **any tab** has unsaved changes, including pending colours (FR.9.19), a dialog asks: **Save**, **Discard** or **Cancel**.
 - **Save** saves every changed tab, as the window's Save button does, then closes. If a save fails, the window stays open and shows the error, as Save does.

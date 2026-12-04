@@ -318,3 +318,59 @@ Use cases: [UC.15.4](/docs/usecases/UC.15-Agent-Orchestration.md). Test cases: [
 | FR.15.8 `orchestrate_*` | FR.16.11 | `model` is required. |
 | FR.15.10 `set_session_model` | FR.16.9 | Checks reach for the caller's own descendants. |
 | FR.15.11 skill | FR.16.15 | Adds the "Choosing worker models" section. |
+
+---
+
+## Amendments and additions (Orchestration context diet, 2026-12-03)
+
+> **Why.** On 2026-12-02 a supervisor ("DNS Penetration Testing") ran out of context. Two things ate it: one 42 KB merged Mailbox Delivery that inlined twelve worker results in full, and its own tool traffic. Worker results already carry assistant text only (no thinking, no tool blocks), but that text has no bound, and the advice of FR.15.7 ("write a big artifact to a file and return its path") depends on the worker following it, which failed in practice. These requirements make the **daemon** keep results small when the caller asks for it, keep a merged delivery under a budget, and tell the supervisor where the full text went. **Architect decision A12 (2026-12-03, Focus):** P1 (detail cap), P2 (delivery budget) and P3 (supervisor nudge) approved; P4 (a fields filter on `read_session`) rejected, because the tail read exists already (`read_session` `lastN`) — only its description changes (FR.15.23).
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.15.1 `spawn_session`, `send_to_session`, `orchestrate_parallel`, `orchestrate_pipeline`; FR.15.8 | FR.15.21 | New optional argument `detail` (`full` default, `brief`). |
+| FR.15.1 `read_session` | FR.15.23 | New tool description (tail first). No change in behaviour. |
+| FR.15.3 Async mailbox, FR.15.12 Mailbox coalescing | FR.15.21, FR.15.22 | An async result is capped by the caller's `detail` before it is merged; a merged delivery spills its oldest blocks to files above a budget. |
+| FR.15.7 Output Format Guidance | FR.15.21 | The advisory text is unchanged; the cap is enforced by the daemon independently of it. |
+| FR.15.8 `orchestrate_*` result document | FR.15.23 | A footer line when any result was filed. |
+
+### New requirements
+
+**FR.15.21 — Detail cap on orchestrated results (P1).** `spawn_session` (its first-turn result), `send_to_session` (both modes), `orchestrate_parallel` and `orchestrate_pipeline` accept an optional argument **`detail`**: `"full"` (the default) or `"brief"`. Any other value is a tool error: `'detail' must be "full" or "brief".`
+- **`full`** (or no `detail`): the result text is returned exactly as today. A caller that omits `detail` sees no change.
+- **`brief`**: the **daemon** caps the assistant text of each result at `Constants.Agent.DetailCapChars` (**2,000**) characters. A text of at most 2,000 characters is returned unchanged and nothing is written. A longer text:
+  1. is written in full (UTF-8) to `<caller's working directory>\.tessyn-results\<worker name>-<UTC yyyyMMdd-HHmmss>.md` (the folder is created when missing; when the file exists, `-2`, `-3`, … is added before `.md`);
+  2. is returned as its first 2,000 characters, a line break, and the line `` `… [full result: .tessyn-results/<file name>]` `` — a path **relative to the caller's working directory**, with `/`;
+  3. is logged at Information level with both sizes and the full path: `Result of '<name>' capped: <full> chars -> <inline> chars, full text in <path>`.
+- **The worker name in the file name:** letters, digits, `-` and `_` are kept; each run of whitespace becomes one `-`; other characters are dropped; the result is cut to 60 characters; an empty result becomes `result`. For `orchestrate_parallel` the name is the task's `name`; for `orchestrate_pipeline` it is the item; for `spawn_session` the new session's name; for `send_to_session` the target's name.
+- **What is capped.** Each worker's result on its own: every section of an `orchestrate_*` document, the last stage's result of a pipeline item, the `Result:` text of `spawn_session`, the text of a `send_to_session` wait turn. The tool's own framing (the `Session '…' created` line, the `[profile=…]` footer of FR.15.14, the `_tokens:_` lines, error texts such as `Error: …`, `[budget-exhausted]`) is not capped and not counted.
+- **Async.** For `send_to_session` with `mode=async` the caller's `detail` is applied to the result **before** it is handed to the mailbox merge (FR.15.12), with the caller's working directory, so the Mailbox Delivery carries the capped text and the marker.
+- **A failed write never loses a result.** When the folder or the file cannot be written, the full, uncapped text is returned (or delivered) and a Warning is logged.
+- **Files stay.** Tessyn never deletes `.tessyn-results` or its files (the no-cascade policy of FR.1.7). A project that does not want them in source control ignores the folder itself.
+- **`create_session` is out of scope.** Its first turn returns nothing to the caller (FR.15.15), so there is no result to cap and it takes no `detail`.
+- **Tool descriptions.** Each of the four tools describes `detail` in its schema (an enum `["full","brief"]`): "`brief` caps each result at 2,000 characters; the full text is written to `.tessyn-results/` in your working directory and the inline text ends with its path. Default `full`."
+
+**FR.15.22 — Merged-delivery budget (P2).** A Mailbox Delivery (FR.15.3, FR.15.12, FR.15.19) is kept under `Constants.Agent.MailboxBudgetChars` (**12,000**) characters by filing its oldest blocks.
+- **Blocks.** A delivery is a list of blocks in arrival order: each worker result (`[Worker finished] <name>` and its text), each supervisor note, each elevated-run outcome. The prompt that fires is the blocks joined by a blank line, in arrival order — the format of FR.15.12, unchanged.
+- **When it spills.** When a block is merged and the joined text then exceeds the budget, the daemon files blocks, **oldest first**, never the newest, until the text fits the budget or every older block has been filed. A block is filed only when it is longer than `Constants.Agent.MailboxSpillHeadChars` (**200**) characters, since a shorter one would not shrink.
+- **A filed block** is written in full to the **target session's** working directory, in the folder and with the file-name scheme of FR.15.21; the name is the worker's name (`elevated-run-<id>` for an elevated-run outcome). In the delivery it is replaced by its first 200 characters, a line break, and `` `… [full result: .tessyn-results/<file name>]` ``. Each spill is logged at Information level as in FR.15.21.
+- **Bound.** After a merge the delivery is at most the budget plus its newest block — except that a delivery made of very many filed blocks keeps every block's 200-character head and marker, so it can exceed that when more than about 50 blocks are pending; nothing is dropped.
+- **Below the budget** nothing is written and the delivery is exactly as in FR.15.12.
+- **A failed write** leaves the block inline, uncapped, and logs a Warning; the delivery then exceeds the budget rather than losing a result. A target session that is not in the tree, or has no working directory, spills nothing.
+- **Memory only.** The list of blocks is kept in memory, keyed by the pending schedule, while the delivery is pending. After a daemon restart a pending delivery (its persisted prompt, FR.14.8) counts as one block: it can be filed as a whole when the next block arrives, but its parts are not separated. Accepted (A12).
+
+**FR.15.23 — Supervisor nudge and the tail read (P3).**
+- **Footer.** When `orchestrate_parallel` or `orchestrate_pipeline` returns and at least one result of that call was filed (FR.15.21), its markdown document ends with a blank line and this line (`Constants.Agent.ResultsFiledFooter`):
+
+  > _Some results were long: their full text was filed under `.tessyn-results/` (paths above). Read those files selectively, only where the summary is not enough._
+
+  No file written, no footer.
+- **`read_session` description** (no change in behaviour; P4 rejected, A12): "Read the last N entries from a session's file. Read a short tail first (`lastN` 3-5) to decide whether the session finished its work and what it concluded; only read more when the tail is insufficient."
+
+---
+
+## Amendments and additions (Interrupted turns, 2026-12-03)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.15.3, FR.15.12 | FR.36.5 | A resumed worker's result is delivered by mailbox, whatever its original call was. |
+| FR.15.18 | FR.36.1 | The same persistence pattern is used for turns. |

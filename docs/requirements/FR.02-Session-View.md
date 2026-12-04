@@ -102,3 +102,11 @@ Wire: `SessionEntryDto.source` (`tdcp-spec` additions §A1).
 - **Session output, preview pane and preview windows (HTML).** A table column is **never narrower than its longest word**. Text in a cell wraps at spaces only; a single very long token (a URL, a path) may still break. A table **wider than its column scrolls sideways inside its own box**; the rest of the entry (and the page) does not scroll. Header cells follow the same rules. Tables keep their borders, padding and alignment (`al-left`, `al-center`, `al-right`). The table's DOM is unchanged, so selection, Find (FR.2.3) and Copy as Markdown (FR.2.13) work as before.
 - **Focus card (WPF `Table`).** Column widths **follow the content**: each column gets a star share of the card width in proportion to its text (the longest cell, with a floor so that an empty or one-character column stays usable), and at least the width of its longest word where the card is wide enough.
 - Use case [UC.MT.01](/docs/usecases/UC.MT.01-Markdown-Tables.md); test cases [TC.MT.01](/docs/testcases/TC.MT.01-Markdown-Tables.md).
+
+---
+
+## Amendments and additions (Interrupted turns, 2026-12-03)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.2.6 Input sources and input navigation | FR.36.8 | Adds the **Resumed** label (teal, source `resumed`). |

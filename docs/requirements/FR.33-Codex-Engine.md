@@ -40,6 +40,7 @@
 | FR.33.15 Orchestration with GPT sessions | FR.16.8, FR.16.15 | GPT workers of a Claude supervisor only where the reach table allows it. A GPT supervisor's Claude workers are refused by default. The description sentence points at `list_models`. |
 | FR.33.16 Codex instructions and skill | FR.16.15 | The Codex skill gets the "Choosing worker models" section. |
 | FR.33.17 Settings > General | FR.16.16 | The **Orchestration** section, after GPT model tiers. |
+| FR.33.6 The app-server host, FR.33.8 Turns | FR.36.3, FR.36.7 | A Codex turn interrupted by the daemon's end is resumed through `thread/resume`. |
 
 ### New requirements
 

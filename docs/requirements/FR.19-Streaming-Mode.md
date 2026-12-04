@@ -43,3 +43,11 @@ By default every turn spawns a fresh, one-shot `claude -p` process that reads on
 |---|---|---|
 | FR.19.8 Locked configuration while a streaming process is alive | FR.34.13 | Unchanged for a model change inside one route. When the resolved **route** of the session changes (Claude, a local model, an API model, another API model, or a changed definition), the process is stopped and started again on the next send, so the new route applies. A new gateway token is minted. |
 | FR.19.13 Headless turns redirect into an already-alive streaming process ("**Not covered:** the streaming process's spawn-time arguments") | FR.34.13 | A redirected headless turn uses the live process only when its route equals the process's route. Otherwise the process is restarted first. |
+
+---
+
+## Amendments and additions (Interrupted turns, 2026-12-03)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.19.6 Toggle persistence ("no streaming process is automatically respawned"), FR.19.13 Headless turns redirect | FR.36.6 | A resume starts a new streaming process; background tasks are journaled. |
