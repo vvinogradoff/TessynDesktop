@@ -1,4 +1,4 @@
-> Area file of the requirements (index: [README](README.md); old IDs and where they went: [ID-MAP](ID-MAP.md)). **New area, drafted 2026-12-03. Status: Draft for the Architect. The decisions Q1 to Q10 were given by the Architect on 2026-12-03 (Focus A11; table at the end). The supervisor's calls S1 to S7 are open to review. Not built.**
+> Area file of the requirements (index: [README](README.md); old IDs and where they went: [ID-MAP](ID-MAP.md)). **New area, drafted 2026-12-03, approved by the Architect on 2026-12-04 (Focus A13) and built the same day. The decisions Q1 to Q10 were given by the Architect on 2026-12-03 (Focus A11; table at the end). The supervisor's calls S1 to S7 were approved with the area. Clarified after the build (Focus A18, 2026-12-04): FR.36.1 (a Windows logoff or shutdown) and FR.36.3 step 7 (the profile). Implementation summary: [turn-recovery](/docs/features/turn-recovery.md).**
 
 ### FR.36 — Interrupted turns: journal and recovery after a restart
 
@@ -47,6 +47,11 @@
   - a streaming session's background task list changes (FR.36.6).
 - **Deleted at every normal end:** success, an error, a refusal, and a Stop by the User or `stop_session` (FR.11.7). **A stopped turn is never resumed.** A queued record moves to `running` when its turn starts.
 - **Kept at an orderly stop.** On exit, Restart daemon or a self-update, `TerminateAll` keeps the records and marks them `stoppedBy: "restart"` before it stops the processes.
+- **A Windows logoff or shutdown is handled like an orderly stop** (A18).
+  - The daemon asks Windows to end it before its child processes (`SetProcessShutdownParameters`).
+  - A hidden window freezes the journal at the shutdown query (`WM_QUERYENDSESSION`), so a child that dies first cannot delete its turn's record.
+  - If the shutdown is cancelled (`WM_ENDSESSION` with wParam FALSE), the freeze is lifted. The marks are cleared from the turns still running, and the records of turns that ended during the freeze are deleted.
+- **While the journal is frozen** (an orderly stop or a session end), a turn that ends cleanly still deletes its record. A turn that ends with an error or a cancel keeps it, because the stop may have caused that end.
 - **One registry.** The journal's in-memory index also answers FR.16.10's question ("the model of the caller's running turn"). It replaces the in-memory turn-model registry, so there is one registry of running turns.
 
 **FR.36.2 — What a record holds.**
@@ -93,7 +98,7 @@
    - workers go first, deepest first, then supervisors, then top-level sessions;
    - at most `MaxConcurrentWorkers` turns resume at once;
    - a session's queued sends run after its resumed turn, in their order.
-7. **The resumed turn** runs on the headless turn path with source `resumed` and the record's model, effort, profile and engine. It gets a new record with attempt + 1. On the Claude engine it resumes the conversation id from the record (`--resume`). On Codex it resumes the thread (`thread/resume`, then `turn/start`).
+7. **The resumed turn** runs on the headless turn path with source `resumed`, the record's model, effort and engine, and the session's profile pin. ISSUE.013 records the pin at every turn, so it is the profile of the interrupted turn (A18). It gets a new record with attempt + 1. On the Claude engine it resumes the conversation id from the record (`--resume`). On Codex it resumes the thread (`thread/resume`, then `turn/start`).
 
 **FR.36.4 — The resume prompts.** The texts live in `Constants.TurnRecovery`.
 

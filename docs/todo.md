@@ -1424,33 +1424,54 @@ Architect decisions A1 (Q1–Q12) of 2026-12-03 are in the docs: FR.16.7–FR.16
   - WPF E2E: full run 8d077dd4 211/217 (TC.DOM.42 passed); the 6 failures (load and timing) all passed on rerun 1470299b, and on the unchanged baseline too.
 - [DONE] FR.33.21 follow-up: default resolved like a turn, local models need Claude Code (TC.DOM.18, TC.DOM.24); A6 doc wordings (FR.16.10, FR.16.12, FR.16.14, FR.16.16)
 - [ ] Manual checks of FR.16.17.
+  - [DONE] TC.DOM.43 (2026-12-04): a real `gpt-6.2-astra` session listed its GPT models and the local ones ("Other providers: none allowed for you."), started Sol, Luna and `ornith:9b`, and was refused Sonnet with the FR.16.13 text (the tool's usual `Error: ` prefix in front).
+  - [DONE] TC.DOM.44 (2026-12-04): an `api:venice-deepseek` worker started `api:venice-glm-5-3` and `ornith:9b`, and was refused Opus and `api:or-glm-5-3` with the FR.16.13 texts.
+  - [ ] TC.DOM.45: stop and start Ollama, and check that `list_models` follows within 30 s (the User).
+  - [ ] TC.DOM.46: a fresh Opus session asks the User before it uses another provider's model (the User, Focus A7).
+  - Observations, follow-ups not yet proposed:
+    - `list_models` offers `nomic-embed-text` (an embedding model) as a worker. Filter embedding-only Ollama models by capability.
+    - Small local models (`ornith:9b`) answer the long instruction block rather than the one-line task. A lean instruction block for local models may help.
 
 ## FR.36 — Interrupted turns: journal and recovery
 
-Architect decisions A11 (Q1–Q10) of 2026-12-03 and the supervisor's calls S1–S7 are in the docs: FR.36.1–FR.36.10, UC.RCV.01, TC.RCV.01, tdcp-spec 10.A17, glossary and the amendment rows (FR.2, FR.4, FR.11, FR.14, FR.15, FR.16, FR.19, FR.32, FR.33). Approved (A13) and committed in `3b632bb`. Not built.
+Architect decisions A11 (Q1–Q10) of 2026-12-03 and the supervisor's calls S1–S7 are in the docs: FR.36.1–FR.36.10, UC.RCV.01, TC.RCV.01, tdcp-spec 10.A17, glossary and the amendment rows (FR.2, FR.4, FR.11, FR.14, FR.15, FR.16, FR.19, FR.32, FR.33). Approved (A13) and committed in `3b632bb`. Built 2026-12-04 by Sonnet workers and merged to master as `351fcac1`. Summary: `docs/features/turn-recovery.md`. Clarified after the build (A18): FR.36.1 (a Windows session end) and FR.36.3 step 7 (the profile).
 
 - [DONE] Architect: review the FR.36 docs, including the supervisor's calls S1–S7, and commit them (FR.36, A13, `3b632bb`).
-- [ ] The turn journal: records, atomic writes, created and deleted at every start and end point, `stoppedBy: "restart"` at an orderly stop (FR.36.1, FR.36.2)
-- [ ] The orphan wait: Claude 120 s, Codex 5 s, pid plus process start time (FR.36.3)
-- [ ] Recovery and the decisions: reason, the four "not resumed" texts, the SYSTEM line, order and concurrency (FR.36.3)
-- [ ] The resume prompts in `Constants.TurnRecovery` (FR.36.4)
-- [ ] Mailbox routing of resumed workers and the remaining stages of a pipeline item (FR.36.5)
-- [ ] Streaming background tasks: the `backgroundTasks` record and the background-task turns (FR.36.6)
-- [ ] Settings > General > After a restart and the `settings.general` wire (FR.36.7)
-- [ ] The `resumed` source and the teal **Resumed** label in WPF and the web; Telegram treats it as scheduled (FR.36.8)
-- [ ] FR.16.10 consolidation: the journal's in-memory index replaces the turn-model registry (FR.36.1)
-- [ ] Tests: unit, integration, daemon E2E (fake `claude` that hangs, kill and restart) and WPF E2E (FR.36.10, TC.RCV.01)
-- [ ] The manual checks: a PC restart during a real two-worker orchestration, a streaming session with a background task, a Codex worker (FR.36.10)
+- [DONE] The turn journal: records, atomic writes, created and deleted at every start and end point, `stoppedBy: "restart"` at an orderly stop; a Windows session end freezes it (FR.36.1, FR.36.2)
+- [DONE] The orphan wait: Claude 120 s, Codex 5 s, pid plus process start time (FR.36.3)
+- [DONE] Recovery and the decisions: reason, the four "not resumed" texts, the SYSTEM line, order and concurrency (FR.36.3)
+- [DONE] The resume prompts in `Constants.TurnRecovery` (FR.36.4)
+- [DONE] Mailbox routing of resumed workers and the remaining stages of a pipeline item (FR.36.5)
+- [DONE] Streaming background tasks: the `backgroundTasks` record and the background-task turns (FR.36.6)
+- [DONE] Settings > General > After a restart and the `settings.general` wire (FR.36.7)
+- [DONE] The `resumed` source and the teal **Resumed** label in WPF and the web; Telegram treats it as scheduled (FR.36.8)
+- [DONE] FR.16.10 consolidation: the journal's in-memory index replaces the turn-model registry (FR.36.1)
+- [DONE] Tests: unit, integration, daemon E2E (fake `claude` that hangs, kill and restart) and WPF E2E (FR.36.10, TC.RCV.01).
+  - Core, WPF and web suites are green.
+  - WPF E2E: run `0fd2e889` 219/222 (a harness bug in the host tests, fixed; one known TC_CX_40 flake), rerun `e8fa1a5e` 3/3.
+- [DONE] An independent code review (0 high, 5 medium, 6 low). The mediums and L1, L2, L5 are fixed; M5 is unchanged on purpose; L3, L4 and L6 are known limits in the summary.
+- [ ] The manual checks: a PC restart during a real two-worker orchestration, a streaming session with a background task, a Codex worker (FR.36.10, TC.RCV.53–55)
+- [ ] The web client deploy: the **Resumed** label of Tessyn Web goes live with the next deploy of the web client
 
 ## ISSUE.017 — Tests that fail only under full-suite load
 
 Approved by the Architect (A15, 2026-12-04): fix in parallel with FR.36, one worker, test-only changes. See `docs/issues/ISSUE.017.load-flaky-tests.md`.
 
-- [ ] Diagnostic: the Defender Operational log at the time of a `TC_ER_33` Access-denied
-- [ ] Process-spawning test classes in a serial xUnit collection (ElevatedRunWrapperTests, ApiRouteStreamingTests)
-- [ ] Deadlines with polling instead of fixed sleeps, or a fake clock (CronRearm, SessionLastActivityScanOrderTests, X6, TC_ER_35, PassThroughTests)
-- [ ] Tolerant reads of files that are being written (FileShare.ReadWrite with retry; TC_AM_81)
-- [ ] WPF E2E render and startup waits on explicit signals with load-tolerant deadlines (TC_LK_45_46, inline video, TC_PW_90, TC_CX_40, Colours tab)
-- [ ] The clipboard test is inconclusive, not failed, when the clipboard cannot be opened (TC_FX_02)
-- [ ] WPF view tests shut their dispatcher down before the STA thread ends (the ceemain.cpp host crash)
-- [ ] A local "rerun the failed tests once" wrapper, like the release gate
+Fixed 2026-12-04, test-only, and merged with FR.36 as `351fcac1`. Three clean runs per unit suite. The WPF E2E changes pass in the full run `0fd2e889`.
+
+- [DONE] Diagnostic: the Defender Operational log at the time of a `TC_ER_33` Access-denied. The cause is Defender's ML detection `Trojan:Win32/Commando.B!ml` on the test's encoded `echo xxxx...` command line. The fix is a varied payload; a retry that changed the command line was tried and reverted.
+- [DONE] Process-spawning test classes in a serial xUnit collection (ElevatedRunWrapperTests, ApiRouteStreamingTests)
+- [DONE] Deadlines with polling instead of fixed sleeps, or a fake clock (CronRearm, SessionLastActivityScanOrderTests, X6, TC_ER_35). PassThroughTests: the fake listeners rebind on a fresh port, because the 1 ms failures were a port race.
+- [DONE] Tolerant reads of files that are being written (FileShare.ReadWrite with retry; TC_AM_81)
+- [DONE] WPF E2E render and startup waits with load-tolerant deadlines (TC_LK_45_46, inline video, TC_PW_90, TC_CX_40, Colours tab). TC_CX_40 still fails now and then in its "live row tool lines" mode, which predates FR.36.
+- [DONE] The clipboard test skips its copy checks, with an output line, when the clipboard stays closed (TC_FX_02). xUnit 2.9 has no run-time skip.
+- [DONE] WPF view tests shut their dispatcher down before the STA thread ends (the ceemain.cpp host crash; unproven, it never reproduced)
+- [DONE] A local "rerun the failed tests once" wrapper, like the release gate (`tools\test\Invoke-TestsWithRerun.ps1`)
+- [ ] Still open: the notification-ack timeout under load (`NotificationWireTests`, one run), see ISSUE.017
+
+## Follow-ups found during FR.36 and ISSUE.017 (proposals, approved for the list in A18, 2026-12-04; nothing built)
+
+- [ ] `PendingReleaseStore.Read()` keeps the pending-release marker on a transient `IOException`. Today any `IOException` deletes it, so a short lock by a scanner or indexer loses a pending release. Delete only on an empty marker or a JSON error, and retry the read on an `IOException` (FR.35).
+- [ ] `AgentMcpServer.Start` reports a failed port bind instead of keeping `Port` set and returning silently. Expose the listening state or throw; better, bind port 0 and read the port back (FR.15).
+- [ ] `list_models` hides embedding-only Ollama models (for example `nomic-embed-text`), which are offered as workers today. Filter by the model's capabilities (FR.16.14).
+- [ ] A lean instruction block for small local models. `ornith:9b` answered the instruction block instead of a one-line task in TC.DOM.43 and TC.DOM.44 (FR.11, FR.16).
