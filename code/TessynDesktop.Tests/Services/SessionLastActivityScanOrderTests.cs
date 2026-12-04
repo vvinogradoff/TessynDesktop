@@ -187,11 +187,21 @@ public sealed class SessionLastActivityScanOrderTests : IDisposable
 			fake.LastWriteTimes[names[i]] = Base.AddMinutes(i);
 		var current = 0;
 		var peak = 0;
+		var firstSeen = 0;
 		fake.OnGetLastWriteTime = _ =>
 		{
 			var now = Interlocked.Increment(ref current);
 			InterlockedMax(ref peak, now);
-			Thread.Sleep(15);
+			// ISSUE.017: a starved thread pool can serve the stat pass one file at a time for a while. The first call therefore waits (bounded)
+			// until a second one is inside, instead of hoping the 15 ms sleeps happen to overlap.
+			if (Interlocked.Exchange(ref firstSeen, 1) == 0)
+			{
+				var until = DateTime.UtcNow.AddSeconds(20);
+				while (Volatile.Read(ref peak) < 2 && DateTime.UtcNow < until)
+					Thread.Sleep(5);
+			}
+			else
+				Thread.Sleep(15);
 			Interlocked.Decrement(ref current);
 		};
 		var scanner = new SessionLastActivityScanner(fake, _drafts);

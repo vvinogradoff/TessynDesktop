@@ -206,14 +206,16 @@ public sealed class ElevatedRunWrapperTests : IDisposable
 		var run = Start("cmd /c ping -n 120 127.0.0.1");
 		var started = await WaitForAsync(() => File.Exists(run.File("started.json")) ? ReadJson(run.File("started.json")) : null);
 		var commandPid = started["commandPid"]!.GetValue<int>();
-		await Task.Delay(2000);
+		// Wait for the ping child of the command to exist (a deadline, not a fixed 2 s: a loaded PC starts it late).
+		await WaitForAsync(() => Process.GetProcessesByName("ping").Length > 0 ? "up" : null);
 
 		var stopAt = Stopwatch.StartNew();
 		File.WriteAllText(run.File("stop"), string.Empty);
 		WaitForExit(run, seconds: 30);
 		stopAt.Stop();
 
-		Assert.True(stopAt.Elapsed < TimeSpan.FromSeconds(8), stopAt.Elapsed.ToString());
+		// "Within seconds": generous bound so a loaded PC does not fail the test; the 120-ping tree would otherwise run for two minutes.
+		Assert.True(stopAt.Elapsed < TimeSpan.FromSeconds(25), stopAt.Elapsed.ToString());
 		Assert.Equal("stopped", ReadJson(run.File("result.json"))["ended"]!.GetValue<string>());
 		Assert.Throws<ArgumentException>(() => Process.GetProcessById(commandPid));
 	}

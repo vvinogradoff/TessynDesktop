@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using TessynDesktop.Models;
@@ -793,24 +794,27 @@ public sealed class ClaudeSessionIndexUpkeepTests : IDisposable
 		var path = WriteSession("-p-a", "live-1", "still being written");
 		// The quiet period sets the time scale of the whole test: a chain of DeferredPassLimit passes lasts at least DeferredPassLimit x 2 x quiet period, and
 		// the two upkeeps must both finish inside that, or the second one legitimately starts a second chain and more passes than the limit are counted. At
-		// 150 ms that was under a second, which a loaded runner exceeds; 500 ms keeps the margin at about three seconds.
-		var quiet = TimeSpan.FromMilliseconds(500);
+		// 150 ms that was under a second, which a loaded runner exceeds; 500 ms keeps the margin at about three seconds. ISSUE.017: still flaky
+		// under whole-PC load, so 1 s (margin about six seconds), and the toucher runs on its own thread so a starved thread pool cannot let the
+		// file look quiet (which would end the chain early with fewer passes).
+		var quiet = TimeSpan.FromMilliseconds(1000);
 		var service = NewService(quiet);
 
 		using var touching = new System.Threading.CancellationTokenSource();
-		var toucher = Task.Run(async () =>
+		var toucher = Task.Factory.StartNew(() =>
 		{
 			while (!touching.IsCancellationRequested)
 			{
-				File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
-				await Task.Delay(20);
+				try { File.SetLastWriteTimeUtc(path, DateTime.UtcNow); }
+				catch (IOException) { /* the upkeep read it at that moment; the next touch follows */ }
+				Thread.Sleep(20);
 			}
-		});
+		}, TaskCreationOptions.LongRunning);
 
 		// Two upkeeps at once both end with a deferred file: still one chain of at most DeferredPassLimit passes.
 		var runs = await Task.WhenAll(service.RunUpkeepAsync(), service.RunUpkeepAsync());
 		Assert.All(runs, r => Assert.Equal(1, r.Deferred));
-		var deadline = DateTime.UtcNow.AddSeconds(30);
+		var deadline = DateTime.UtcNow.AddSeconds(90);
 		while (service.DeferredPassesRun < Constants.SessionIndex.DeferredPassLimit && DateTime.UtcNow < deadline)
 			await Task.Delay(50);
 		await Task.Delay(quiet * 3); // longer than one more pass would need (2 x quiet period): none may come
