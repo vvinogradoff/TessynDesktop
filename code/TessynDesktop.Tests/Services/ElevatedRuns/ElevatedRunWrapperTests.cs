@@ -192,7 +192,10 @@ public sealed class ElevatedRunWrapperTests : IDisposable
 	[Fact]
 	public void Verbatim_AVeryLongArgumentSurvives_AndNoScriptIsLeftInTheRunFolder_TC_ER_33()
 	{
-		var argument = new string('x', 3500);
+		// Varied words, not one repeated character: Defender's ML detection (Trojan:Win32/Commando.B!ml, ISSUE.017) removes the wrapper's powershell
+		// when its encoded script is "echo xxxx...". Deterministic, 3,500 characters.
+		var argument = string.Concat(Enumerable.Range(1, 500).Select(i => $"item{i:D4} ")).Substring(0, 3500).TrimEnd();
+		argument = argument.PadRight(3500, 'z');
 
 		var run = RunToEnd("echo " + argument);
 
