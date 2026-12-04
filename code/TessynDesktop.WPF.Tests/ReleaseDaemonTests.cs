@@ -161,6 +161,9 @@ public sealed class ReleaseDaemonTests : IDisposable
 		File.WriteAllText(Path.Combine(staging, "host", "TessynDesktop.dll"), "new dll");
 		Directory.CreateDirectory(Path.Combine(RunFolder, "host"));
 		File.WriteAllText(Path.Combine(RunFolder, "host", "TessynDesktop.exe"), "old host");
+		// ISSUE.017: BuildCopier treats a file of the same size and write time as identical, and "old host" and "new host" are both 8 bytes written
+		// moments apart, so the copy was sometimes skipped as "current". An old host that is clearly older is never mistaken for the staged one.
+		File.SetLastWriteTimeUtc(Path.Combine(RunFolder, "host", "TessynDesktop.exe"), DateTime.UtcNow.AddHours(-1));
 		var marker = new PendingRelease("1.2.0.7", staging, state);
 		Store.Write(marker);
 		WaitUntilUnlocked(Store.MarkerPath);
