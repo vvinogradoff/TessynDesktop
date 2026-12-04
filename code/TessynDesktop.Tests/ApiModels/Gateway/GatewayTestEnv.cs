@@ -88,12 +88,28 @@ internal sealed class GatewayTestEnv : IDisposable
 			new AttentionTestEnv().Service,
 			TagTestEnv.Unused(),
 			apiGateway: Gateway);
-		Server.Start();
-		if (Server.Port == 0)
+		// ISSUE.017: ClaimPort releases its probe before the listener binds, so under load another process (or an outgoing connection's
+		// ephemeral port) can take the port in between; bind again on a fresh port instead of failing the test in its constructor.
+		// (AgentMcpServer keeps Port set after a failed bind, so its listener is checked instead.)
+		for (var attempt = 0; attempt < 10; attempt++)
+		{
+			if (attempt > 0)
+				Settings.Settings.AgentMcpPort = ClaimPort();
+			Server.Start();
+			if (IsListening(Server))
+				break;
+		}
+
+		if (!IsListening(Server))
 			throw new InvalidOperationException("The listener did not start.");
 		GatewayToken = Tokens.Mint(NodeId, ModelAId);
 		GatewayTokenB = Tokens.Mint(NodeId, ModelBId);
 	}
+
+	/// <summary>True when the server's own listener is up. A connect probe would also succeed against another process that took the port.</summary>
+	private static bool IsListening(AgentMcpServer server) =>
+		typeof(AgentMcpServer).GetField("_listener", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+			.GetValue(server) is HttpListener { IsListening: true };
 
 	private static readonly object _portLock = new();
 	private static readonly HashSet<int> _claimedPorts = [];

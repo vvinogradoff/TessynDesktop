@@ -168,9 +168,9 @@ public sealed class WpfSettingsE2ETests : IDisposable
 			Assert.True(await _clicker.ClickAsync(process, "Save settings", StepTimeout));
 
 			var file = Path.Combine(_root, "clients", "wpf.json");
-			await WaitForAsync(() => File.Exists(file) && File.ReadAllText(file).Replace(" ", "").Contains("\"keepTypingFocus\":false", StringComparison.OrdinalIgnoreCase),
+			await WaitForAsync(() => File.Exists(file) && SharedFile.ReadAllText(file).Replace(" ", "").Contains("\"keepTypingFocus\":false", StringComparison.OrdinalIgnoreCase),
 				"The client settings file did not get the switch");
-			var stored = File.ReadAllText(file);
+			var stored = SharedFile.ReadAllText(file);
 			Assert.Contains("focusGuard", stored);
 			Assert.Contains("\"holdKeys\":true", stored.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
 		}

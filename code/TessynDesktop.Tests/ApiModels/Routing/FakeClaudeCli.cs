@@ -146,11 +146,28 @@ internal sealed class FakeClaudeCli : IDisposable
 	}
 
 	/// <summary>Everything the fake recorded as one text, for scans.</summary>
-	public string AllRecordsText() => string.Concat(Directory.GetFiles(Dir, "record-*.json").Select(File.ReadAllText));
+	public string AllRecordsText() => string.Concat(Directory.GetFiles(Dir, "record-*.json").Select(ReadShared));
+
+	private static string ReadShared(string file)
+	{
+		for (var attempt = 0; ; attempt++)
+		{
+			try
+			{
+				using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+				using var reader = new StreamReader(stream);
+				return reader.ReadToEnd();
+			}
+			catch (IOException) when (attempt < 20)
+			{
+				Thread.Sleep(50);
+			}
+		}
+	}
 
 	private static FakeCliRecord Read(string file)
 	{
-		using var doc = JsonDocument.Parse(File.ReadAllText(file));
+		using var doc = JsonDocument.Parse(ReadShared(file));
 		var root = doc.RootElement;
 		var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 		foreach (var property in root.GetProperty("env").EnumerateObject())
@@ -160,9 +177,14 @@ internal sealed class FakeClaudeCli : IDisposable
 
 	public void Dispose()
 	{
-		try { Directory.Delete(Dir, recursive: true); }
-		catch (IOException) { }
-		catch (UnauthorizedAccessException) { }
+		// ISSUE.017: the fake's processes can hold files in the folder for a moment after the kill; retry the delete under a deadline.
+		for (var attempt = 0; attempt < 40; attempt++)
+		{
+			try { Directory.Delete(Dir, recursive: true); return; }
+			catch (IOException) { }
+			catch (UnauthorizedAccessException) { }
+			Thread.Sleep(250);
+		}
 	}
 }
 

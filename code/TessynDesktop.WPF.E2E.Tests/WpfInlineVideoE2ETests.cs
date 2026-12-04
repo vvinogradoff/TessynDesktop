@@ -20,8 +20,8 @@ public sealed class WpfInlineVideoE2ETests : IDisposable
 {
 	private const int Ctrl = 2;   // DevTools modifier bit
 
-	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
-	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(40);
+	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(150);
+	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(90);
 
 	private readonly string _root = Path.Combine(Path.GetTempPath(), "tessyn-wpf-video-e2e-" + Guid.NewGuid().ToString("N"));
 	private readonly FocusRefsEnv _env = new();

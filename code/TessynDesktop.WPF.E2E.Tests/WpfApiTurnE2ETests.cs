@@ -68,7 +68,7 @@ public sealed class WpfApiTurnE2ETests : IAsyncLifetime
 		Assert.True(condition(), $"Expected: {what}. Log:\n{_app.ReadLog()}");
 	}
 
-	private string Transcript() => File.ReadAllText(_daemon.Env.Base.Files.GetFullPath(_daemon.Session.FileName));
+	private string Transcript() => SharedFile.ReadAllText(_daemon.Env.Base.Files.GetFullPath(_daemon.Session.FileName));
 
 	private async Task SendOnModelAsync(Process process, string modelName, string prompt)
 	{

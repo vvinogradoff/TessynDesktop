@@ -9,6 +9,7 @@ namespace TessynDesktop.Tests.ApiModels.Routing;
 /// streaming manager and launcher over the fake <c>claude</c> (persistent mode).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
+[Collection(TessynDesktop.Tests.Support.ProcessSpawnCollection.Name)]
 public sealed class ApiRouteStreamingTests : IDisposable
 {
 	private const string NodeId = "node-1";
@@ -29,8 +30,7 @@ public sealed class ApiRouteStreamingTests : IDisposable
 	public void Dispose()
 	{
 		_sut.TerminateAll();
-		// The fake's processes hold files in its folder for a moment after the kill.
-		Thread.Sleep(500);
+		// The fake's processes hold files in its folder for a moment after the kill; the env and the fake retry their folder delete (ISSUE.017).
 		_env.Dispose();
 		_cli.Dispose();
 	}
@@ -134,10 +134,18 @@ public sealed class ApiRouteStreamingTests : IDisposable
 		Assert.True(_sut.IsAlive(NodeId));
 
 		_sut.Stop(NodeId);
-		var until = DateTime.UtcNow.AddSeconds(10);
+		var until = DateTime.UtcNow.AddSeconds(30);
 		while (DateTime.UtcNow < until && _sut.IsAlive(NodeId))
 			await Task.Delay(50);
-		await Task.Delay(300);
+		// ISSUE.017: wait for the exit report under a deadline, not a fixed 300 ms.
+		while (DateTime.UtcNow < until)
+		{
+			lock (_exited)
+				if (_exited.Count > 0)
+					break;
+			await Task.Delay(50);
+		}
+
 		lock (_exited)
 			Assert.Equal([NodeId], _exited);
 	}

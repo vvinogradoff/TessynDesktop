@@ -75,6 +75,10 @@ public static class StaTestRunner
 				{
 					failure = ex;
 				}
+				finally
+				{
+					ShutDownThreadDispatcher();
+				}
 			})
 			{
 				IsBackground = true   // a hung thread must not keep the test host alive
@@ -89,5 +93,27 @@ public static class StaTestRunner
 
 		if (failure != null)
 			ExceptionDispatchInfo.Capture(failure).Throw();
+	}
+	/// <summary>
+	/// ISSUE.017: a WPF object (<c>Dispatcher</c>, <c>HwndSource</c>, <c>Window</c>) left on a test thread that then ends can have its finalizers or queued
+	/// dispatcher work run managed code after the thread state is destroyed (the <c>ceemain.cpp</c> host crash). The dispatcher the test created on its
+	/// own thread is shut down before the thread ends. The process-wide Application's dispatcher is never shut down (see the remarks above:
+	/// AvalonDock invokes on it from later threads), and no dispatcher is created when the test did not use one.
+	/// </summary>
+	private static void ShutDownThreadDispatcher()
+	{
+		try
+		{
+			var dispatcher = Dispatcher.FromThread(Thread.CurrentThread);
+			if (dispatcher == null || dispatcher.HasShutdownStarted)
+				return;
+			if (Application.Current != null && ReferenceEquals(Application.Current.Dispatcher, dispatcher))
+				return;
+			dispatcher.InvokeShutdown();
+		}
+		catch (Exception)
+		{
+			// Best effort: a failed shutdown must not hide the test's own result.
+		}
 	}
 }

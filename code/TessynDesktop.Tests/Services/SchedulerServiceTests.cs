@@ -352,7 +352,11 @@ public sealed class SchedulerServiceTests : IDisposable
         _appSettings.Settings.Schedules.Add(schedule);
 
         svc.Start();
-        await Task.Delay(300);
+        // Poll under a generous deadline instead of a fixed 300 ms sleep (ISSUE.017).
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline
+            && !(_appSettings.Settings.Schedules.FirstOrDefault(s => s.ScheduleId == schedule.ScheduleId) is { FireCount: >= 1 }))
+            await Task.Delay(25);
 
         var saved = _appSettings.Settings.Schedules.FirstOrDefault(s => s.ScheduleId == schedule.ScheduleId);
 
