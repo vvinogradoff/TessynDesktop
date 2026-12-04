@@ -35,6 +35,10 @@ public interface ITurnJournalEntry : IDisposable
 	/// <summary>Moves a queued record to <see cref="TurnJournalState.Running"/> when its turn starts.</summary>
 	void MarkRunning();
 
-	/// <summary>A normal end (success, error, refusal, or a Stop): deletes the record, so the turn is never resumed.</summary>
-	void Complete();
+	/// <summary>
+	/// A normal end (success, error, refusal, or a Stop): deletes the record, so the turn is never resumed. While the journal is frozen (an orderly stop or the
+	/// end of the Windows session) only a clean end deletes it: <paramref name="endedCleanly"/> is true for a successful result. An error or a cancel there is
+	/// probably the daemon's own children being killed, so the record is kept.
+	/// </summary>
+	void Complete(bool endedCleanly = false);
 }

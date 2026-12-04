@@ -218,7 +218,7 @@ public sealed class TurnJournalHookTests : IDisposable
 		using var freeze = new JournalFreezeOnSessionEnd(signal, _journal);
 		_h.Process.Script((_, onEvent, _) =>
 		{
-			signal.Raise(); // the session ended; the claude child dies next, and its turn ends through the error path
+			signal.Query(); // the session is ending; the claude child dies next, and its turn ends through the error path
 			onEvent(Evt.ResultError("process killed"));
 			return Task.CompletedTask;
 		});
@@ -235,7 +235,7 @@ public sealed class TurnJournalHookTests : IDisposable
 		new JournalFreezeOnSessionEnd(signal, _journal).Dispose();
 		_h.Process.Script((_, onEvent, _) =>
 		{
-			signal.Raise();
+			signal.Query();
 			onEvent(Evt.ResultError("boom"));
 			return Task.CompletedTask;
 		});
@@ -247,8 +247,12 @@ public sealed class TurnJournalHookTests : IDisposable
 
 	private sealed class FakeSessionEnd : ISessionEndSignal
 	{
+		public event Action? QueryEndSession;
+		public event Action? EndSessionCancelled;
 		public event Action? SessionEnded;
-		public void Raise() => SessionEnded?.Invoke();
+		public void Query() => QueryEndSession?.Invoke();
+		public void Cancel() => EndSessionCancelled?.Invoke();
+		public void End() => SessionEnded?.Invoke();
 	}
 
 	private sealed class FakeRun : IDaemonRunInfo

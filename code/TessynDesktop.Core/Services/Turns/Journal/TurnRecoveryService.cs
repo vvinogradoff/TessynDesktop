@@ -99,6 +99,9 @@ public sealed class TurnRecoveryService : ITurnRecoveryService
 				orphanOutcomes[record.TurnId] = outcome;
 		}));
 
+		// A stop that began during the waits: nothing is decided, resumed or removed; the records stay for the next start.
+		ct.ThrowIfCancellationRequested();
+
 		var plan = Decide(records, orphanOutcomes);
 
 		foreach (var item in plan.Where(p => p.Node != null))
@@ -255,6 +258,7 @@ public sealed class TurnRecoveryService : ITurnRecoveryService
 			await slots.WaitAsync(ct);
 			try
 			{
+				ct.ThrowIfCancellationRequested();
 				await ResumeOneAsync(item, allResumed, ct);
 			}
 			catch (OperationCanceledException) when (ct.IsCancellationRequested)

@@ -50,7 +50,10 @@ public sealed class ResumedTurnRouter : IResumedTurnRouter
 		if (origin.Kind == TurnJournalKind.WorkerPipeline && origin.PipelineRemainingStages is { Count: > 0 } remaining)
 			result = await RunRemainingStagesAsync(original, result, remaining, ct);
 
-		var text = result.IsError ? result.AssistantText : AgentMcpServer.ShapeResult(supervisor, workerName, result.AssistantText, brief).Text;
+		// An error with no text still says what went wrong, as send_to_session wait does.
+		var text = result.IsError
+			? (string.IsNullOrEmpty(result.AssistantText) ? $"Error: {result.ErrorMessage}" : result.AssistantText)
+			: AgentMcpServer.ShapeResult(supervisor, workerName, result.AssistantText, brief).Text;
 		_scheduler.Value.AddOrMergeResumedMailboxDelivery(supervisor.NodeId, workerName, text);
 	}
 

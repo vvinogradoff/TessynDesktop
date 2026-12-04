@@ -26,7 +26,14 @@ public sealed class TurnJournal : ITurnJournal
 	private readonly object _gate = new();
 	private readonly Dictionary<string, TurnJournalRecordModel> _current = new(StringComparer.Ordinal);
 	private readonly List<Entry> _live = [];
-	private bool _frozen;
+	private readonly HashSet<string> _pendingDeletes = new(StringComparer.Ordinal);
+	private readonly HashSet<string> _endedWhileFrozen = new(StringComparer.Ordinal);
+	private bool _permanentFreeze;
+	private bool _sessionEndFreeze;
+	private bool _deleteFailureLogged;
+
+	/// <summary>True while either freeze protects this run's records.</summary>
+	private bool Frozen => _permanentFreeze || _sessionEndFreeze;
 
 	/// <param name="rootDir">The journal folder; null = <c>&lt;data root&gt;\turn-journal</c>.</param>
 	/// <param name="clock">The clock of the time stamps; null = the system clock.</param>
@@ -52,7 +59,7 @@ public sealed class TurnJournal : ITurnJournal
 			if (record.StartedAtUtc == default)
 				record.StartedAtUtc = now;
 			record.UpdatedAtUtc = now;
-			if (_frozen)
+			if (Frozen)
 				record.StoppedBy = Constants.TurnRecovery.StoppedByRestart;
 
 			_current[record.TurnId] = record;
@@ -87,14 +94,67 @@ public sealed class TurnJournal : ITurnJournal
 	{
 		lock (_gate)
 		{
-			_frozen = true;
-			var now = _clock.GetUtcNow().UtcDateTime;
+			_permanentFreeze = true;
+			MarkAllLocked();
+		}
+	}
+
+	/// <inheritdoc />
+	public void FreezeForSessionEnd()
+	{
+		lock (_gate)
+		{
+			_sessionEndFreeze = true;
+			MarkAllLocked();
+		}
+	}
+
+	/// <inheritdoc />
+	public void UnfreezeAfterCancelledSessionEnd()
+	{
+		lock (_gate)
+		{
+			if (_permanentFreeze || !_sessionEndFreeze)
+				return;
+			_sessionEndFreeze = false;
+
+			foreach (var turnId in _endedWhileFrozen)
+				DeleteLocked(turnId);
+			_endedWhileFrozen.Clear();
+
 			foreach (var record in _current.Values)
 			{
-				record.StoppedBy    = Constants.TurnRecovery.StoppedByRestart;
-				record.UpdatedAtUtc = now;
+				record.StoppedBy = null;
 				WriteLocked(record);
 			}
+		}
+	}
+
+	/// <inheritdoc />
+	public void SetConversationIdOfRunningTurn(string nodeId, string conversationId)
+	{
+		lock (_gate)
+		{
+			for (var i = _live.Count - 1; i >= 0; i--)
+			{
+				var record = _live[i].Record;
+				if (record.State == TurnJournalState.Running && record.Origin.Kind != TurnJournalKind.BackgroundTasks && string.Equals(record.NodeId, nodeId, StringComparison.Ordinal))
+				{
+					_live[i].SetConversationIdLocked(conversationId);
+					return;
+				}
+			}
+		}
+	}
+
+	private void MarkAllLocked()
+	{
+		var now = _clock.GetUtcNow().UtcDateTime;
+		foreach (var record in _current.Values)
+		{
+			record.StoppedBy    = Constants.TurnRecovery.StoppedByRestart;
+			record.UpdatedAtUtc = now;
+			WriteLocked(record);
 		}
 	}
 
@@ -109,16 +169,30 @@ public sealed class TurnJournal : ITurnJournal
 
 			foreach (var path in Directory.EnumerateFiles(_root, "*" + Constants.TurnRecovery.RecordFileExtension))
 			{
+				TurnJournalRecordModel? record;
 				try
 				{
-					var record = _file.Read<TurnJournalRecordModel>(path);
-					if (record != null && !string.IsNullOrEmpty(record.TurnId) && !string.Equals(record.DaemonRunId, currentRunId, StringComparison.Ordinal))
-						found.Add(record);
+					record = System.Text.Json.JsonSerializer.Deserialize<TurnJournalRecordModel>(File.ReadAllText(path));
+					if (record == null || string.IsNullOrEmpty(record.TurnId))
+						throw new System.Text.Json.JsonException("The record has no turn id.");
 				}
 				catch (Exception ex)
 				{
-					_log.Warning(ex, "Turn journal: could not read {Path}", path);
+					// Once: the file is renamed, so the next start does not meet it again (the *.json filter skips it).
+					_log.Warning(ex, "Turn journal: the record {Path} cannot be read; it is renamed to .bad", path);
+					try
+					{
+						File.Move(path, path + Constants.TurnRecovery.BadFileExtension, overwrite: true);
+					}
+					catch (Exception moveEx)
+					{
+						_log.Warning(moveEx, "Turn journal: could not rename {Path}", path);
+					}
+					continue;
 				}
+
+				if (!string.Equals(record.DaemonRunId, currentRunId, StringComparison.Ordinal))
+					found.Add(record);
 			}
 		}
 		return found.OrderBy(r => r.StartedAtUtc).ToList();
@@ -129,7 +203,8 @@ public sealed class TurnJournal : ITurnJournal
 	{
 		lock (_gate)
 		{
-			if (_frozen)
+			// The freeze protects only this run's records; those of earlier runs are recovery's to delete (an interrupted turn must not be resumed twice).
+			if (Frozen && _current.ContainsKey(turnId))
 				return;
 			DeleteLocked(turnId);
 		}
@@ -140,6 +215,7 @@ public sealed class TurnJournal : ITurnJournal
 	/// <summary>A failed write is logged, never thrown: the journal must not break the turn it describes.</summary>
 	private void WriteLocked(TurnJournalRecordModel record)
 	{
+		RetryPendingDeletesLocked();
 		try
 		{
 			_file.Write(PathOf(record.TurnId), record);
@@ -150,16 +226,54 @@ public sealed class TurnJournal : ITurnJournal
 		}
 	}
 
+	/// <summary>
+	/// Deletes the record file. A failed delete (a virus scanner or indexer holds the file) is retried a few times; if it still fails the id is kept and tried
+	/// again on the next write or delete, because a finished turn's record that survives would be resumed at the next start.
+	/// </summary>
 	private void DeleteLocked(string turnId)
 	{
 		_current.Remove(turnId);
-		try
+		RetryPendingDeletesLocked();
+		if (TryDeleteFile(turnId, Constants.TurnRecovery.DeleteAttempts))
+			return;
+
+		_pendingDeletes.Add(turnId);
+		if (!_deleteFailureLogged)
 		{
-			File.Delete(PathOf(turnId));
+			_deleteFailureLogged = true;
+			_log.Warning("Turn journal: could not delete the record of turn {TurnId}; it is retried at the next journal write", turnId);
 		}
-		catch (Exception ex)
+	}
+
+	private bool TryDeleteFile(string turnId, int attempts)
+	{
+		for (var attempt = 1; attempt <= attempts; attempt++)
 		{
-			_log.Warning(ex, "Turn journal: could not delete the record of turn {TurnId}", turnId);
+			try
+			{
+				File.Delete(PathOf(turnId));
+				return true;
+			}
+			catch (Exception) when (attempt < attempts)
+			{
+				System.Threading.Thread.Sleep(Constants.TurnRecovery.DeleteBackoffMilliseconds * attempt);
+			}
+			catch (Exception)
+			{
+				return false;
+			}
+		}
+		return false;
+	}
+
+	private void RetryPendingDeletesLocked()
+	{
+		if (_pendingDeletes.Count == 0)
+			return;
+		foreach (var turnId in _pendingDeletes.ToList())
+		{
+			if (TryDeleteFile(turnId, 1))
+				_pendingDeletes.Remove(turnId);
 		}
 	}
 
@@ -196,7 +310,7 @@ public sealed class TurnJournal : ITurnJournal
 
 		public void MarkRunning() => Mutate(r => r.State = TurnJournalState.Running);
 
-		public void Complete()
+		public void Complete(bool endedCleanly = false)
 		{
 			lock (_owner._gate)
 			{
@@ -204,9 +318,21 @@ public sealed class TurnJournal : ITurnJournal
 					return;
 				_ended = true;
 				_owner._live.Remove(this);
-				if (!_owner._frozen)
+				if (!_owner.Frozen || endedCleanly)
 					_owner.DeleteLocked(Record.TurnId);
+				else if (!_owner._permanentFreeze)
+					_owner._endedWhileFrozen.Add(Record.TurnId); // a cancelled shutdown deletes it
 			}
+		}
+
+		/// <summary>Like <see cref="SetConversationId"/>, for a caller that already holds the journal's lock.</summary>
+		public void SetConversationIdLocked(string conversationId)
+		{
+			if (_ended || _owner.Frozen)
+				return;
+			Record.ConversationId = conversationId;
+			Record.UpdatedAtUtc   = _owner._clock.GetUtcNow().UtcDateTime;
+			_owner.WriteLocked(Record);
 		}
 
 		public void Dispose()
@@ -225,7 +351,7 @@ public sealed class TurnJournal : ITurnJournal
 		{
 			lock (_owner._gate)
 			{
-				if (_ended || _owner._frozen)
+				if (_ended || _owner.Frozen)
 					return;
 				change(Record);
 				Record.UpdatedAtUtc = _owner._clock.GetUtcNow().UtcDateTime;

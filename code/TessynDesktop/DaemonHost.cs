@@ -129,13 +129,20 @@ public sealed class DaemonHost
 			Log.Error(ex, "Could not start the elevated run service");
 		}
 
+		// FR.36.3: the orderly stop cancels this before it marks the journal, so no new resume starts once the stop begins.
+		var recoveryCts = new System.Threading.CancellationTokenSource();
+
 		// FR.36.3: the recovery pass runs in the background, after the scheduler and the elevated-run reconcile. It must never stop the daemon from
 		// starting, so the service is resolved inside the task and everything is caught and logged.
 		_ = Task.Run(async () =>
 		{
 			try
 			{
-				await Services.GetRequiredService<ITurnRecoveryService>().RunAsync(System.Threading.CancellationToken.None);
+				await Services.GetRequiredService<ITurnRecoveryService>().RunAsync(recoveryCts.Token);
+			}
+			catch (OperationCanceledException)
+			{
+				Log.Information("Turn recovery was stopped by the shutdown; the records not yet handled stay for the next start");
 			}
 			catch (Exception ex)
 			{
@@ -219,9 +226,10 @@ public sealed class DaemonHost
 		var engines = Services.GetRequiredService<ISessionEngineRouter>();
 		var context = new ApplicationContext();
 		// FR.36.1: the journal is marked and frozen before the processes are stopped, so the turns that end by it are kept for the next run.
-		var orderlyStop = new OrderlyStop(Services.GetRequiredService<ITurnJournal>(), engines.TerminateAll);
-		// The journal is also frozen when the Windows session really ends (not when it is only ending: a shutdown can be cancelled).
-		var sessionEnd = new SystemEventsSessionEndSignal();
+		var orderlyStop = new OrderlyStop(Services.GetRequiredService<ITurnJournal>(), engines.TerminateAll, recoveryCts);
+		// The journal is also frozen when the Windows session ends: at WM_QUERYENDSESSION, lifted again if the shutdown is cancelled. A regular hidden
+		// top-level window on this (the UI) thread, created before Application.Run; a message-only window would not get these broadcasts.
+		var sessionEnd = new SessionEndWindow();
 		var journalFreeze = new JournalFreezeOnSessionEnd(sessionEnd, Services.GetRequiredService<ITurnJournal>());
 		// Exit (tray, or a client's request through the named event) terminates the active sessions the way the old window's close did.
 		var exit = new DaemonHostExit(

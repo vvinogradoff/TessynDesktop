@@ -4,9 +4,9 @@ using Serilog;
 namespace TessynDesktop.Services;
 
 /// <summary>
-/// FR.36.1: when the Windows session really ends, the journal is marked <c>stoppedBy: "restart"</c> and frozen, because the children of the daemon may die
-/// before it does, and their turns would then end through the normal error path and delete their records. Not done on "session ending" (a cancelled
-/// shutdown would leave the journal frozen while the daemon runs on). Disposing unsubscribes.
+/// FR.36.1: at the start of a Windows session end (WM_QUERYENDSESSION, the earliest sign, before the children of the daemon can die) the journal is marked
+/// <c>stoppedBy: "restart"</c> and frozen, so their turns, ending through the normal error path, keep their records. If the shutdown is then cancelled the
+/// freeze is lifted again; if it goes through, the journal stays frozen. Disposing unsubscribes.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class JournalFreezeOnSessionEnd : IDisposable
@@ -20,21 +20,32 @@ public sealed class JournalFreezeOnSessionEnd : IDisposable
 	{
 		_signal  = signal;
 		_journal = journal;
-		_signal.SessionEnded += OnSessionEnded;
+		_signal.QueryEndSession     += OnQuery;
+		_signal.EndSessionCancelled += OnCancelled;
+		_signal.SessionEnded        += OnQuery;
 	}
 
-	private void OnSessionEnded()
+	private void OnQuery() => Run(_journal.FreezeForSessionEnd, "The Windows session is ending: the turn journal is frozen for the next start");
+
+	private void OnCancelled() => Run(_journal.UnfreezeAfterCancelledSessionEnd, "The shutdown was cancelled: the turn journal is unfrozen");
+
+	private static void Run(Action action, string message)
 	{
 		try
 		{
-			_journal.MarkAllStoppedByRestart();
-			Log.Information("The Windows session ended: the turn journal is frozen for the next start");
+			action();
+			Log.Information(message);
 		}
 		catch (Exception ex)
 		{
-			Log.Error(ex, "Could not freeze the turn journal at the end of the Windows session");
+			Log.Error(ex, "Could not change the freeze of the turn journal at the end of the Windows session");
 		}
 	}
 
-	public void Dispose() => _signal.SessionEnded -= OnSessionEnded;
+	public void Dispose()
+	{
+		_signal.QueryEndSession     -= OnQuery;
+		_signal.EndSessionCancelled -= OnCancelled;
+		_signal.SessionEnded        -= OnQuery;
+	}
 }
