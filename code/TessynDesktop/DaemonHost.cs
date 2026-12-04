@@ -53,6 +53,8 @@ public sealed class DaemonHost
 		var logLevel = new LoggingLevelSwitch(LogEventLevel.Information);
 		ConfigureLogging(uiThread, logLevel);
 		ConfigureGlobalExceptionHandlers();
+		// FR.36.1: at logoff or shutdown Windows ends the daemon before its claude and node children, so the journal is frozen before they can end their turns.
+		ShutdownPriority.Apply();
 		if (!_options.IsBackground)
 			Log.Information("Started without --background; starting as the background daemon host (an old shortcut still works)");
 
@@ -218,6 +220,9 @@ public sealed class DaemonHost
 		var context = new ApplicationContext();
 		// FR.36.1: the journal is marked and frozen before the processes are stopped, so the turns that end by it are kept for the next run.
 		var orderlyStop = new OrderlyStop(Services.GetRequiredService<ITurnJournal>(), engines.TerminateAll);
+		// The journal is also frozen when the Windows session really ends (not when it is only ending: a shutdown can be cancelled).
+		var sessionEnd = new SystemEventsSessionEndSignal();
+		var journalFreeze = new JournalFreezeOnSessionEnd(sessionEnd, Services.GetRequiredService<ITurnJournal>());
 		// Exit (tray, or a client's request through the named event) terminates the active sessions the way the old window's close did.
 		var exit = new DaemonHostExit(
 			() => processManager.ActiveProcessCount, HostTray.ConfirmAsync,
@@ -239,6 +244,8 @@ public sealed class DaemonHost
 		Application.Run(context);
 
 		_exitListener.Dispose();
+		journalFreeze.Dispose();
+		sessionEnd.Dispose();
 		_tray.Dispose();
 		StopServices(appSettings, diagnosticsSettings.Enabled);
 		return 0;

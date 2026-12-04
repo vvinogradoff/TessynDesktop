@@ -211,6 +211,46 @@ public sealed class TurnJournalHookTests : IDisposable
 		Assert.Empty(All());
 	}
 
+	[Fact]
+	public async Task When_the_windows_session_ends_a_turn_that_then_ends_by_an_error_keeps_its_record()
+	{
+		var signal = new FakeSessionEnd();
+		using var freeze = new JournalFreezeOnSessionEnd(signal, _journal);
+		_h.Process.Script((_, onEvent, _) =>
+		{
+			signal.Raise(); // the session ended; the claude child dies next, and its turn ends through the error path
+			onEvent(Evt.ResultError("process killed"));
+			return Task.CompletedTask;
+		});
+
+		await Interactive().RunAsync(new TurnRequest(TurnEngineHarness.Node(), "Hi", TurnEngineHarness.Chosen())).Within();
+
+		Assert.Equal("restart", Assert.Single(All()).StoppedBy);
+	}
+
+	[Fact]
+	public async Task A_disposed_freeze_no_longer_listens()
+	{
+		var signal = new FakeSessionEnd();
+		new JournalFreezeOnSessionEnd(signal, _journal).Dispose();
+		_h.Process.Script((_, onEvent, _) =>
+		{
+			signal.Raise();
+			onEvent(Evt.ResultError("boom"));
+			return Task.CompletedTask;
+		});
+
+		await Interactive().RunAsync(new TurnRequest(TurnEngineHarness.Node(), "Hi", TurnEngineHarness.Chosen())).Within();
+
+		Assert.Empty(All());
+	}
+
+	private sealed class FakeSessionEnd : ISessionEndSignal
+	{
+		public event Action? SessionEnded;
+		public void Raise() => SessionEnded?.Invoke();
+	}
+
 	private sealed class FakeRun : IDaemonRunInfo
 	{
 		public string RunId => "run-now";
