@@ -28,6 +28,7 @@ public static partial class Constants
 		/// <summary>Subtypes of <see cref="EventTypes.System"/> events the engine reacts to.</summary>
 		public static class EventSubtypes
 		{
+			public const string Init = "init";
 			public const string Compact = "compact";
 			public const string TaskProgress = "task_progress";
 			public const string TaskStarted = "task_started";

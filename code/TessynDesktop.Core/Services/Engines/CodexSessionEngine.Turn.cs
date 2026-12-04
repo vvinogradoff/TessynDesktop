@@ -249,6 +249,9 @@ public sealed partial class CodexSessionEngine
 			_appSettings.Save();
 		}
 
+		// FR.36.1: the thread id is the Codex conversation id of the turn's journal record.
+		TurnJournalScope.Current?.SetConversationId(threadId);
+
 		_log.Information("Codex thread {ThreadId} started for session {NodeId} on profile {Profile}", threadId, node.NodeId, host.ProfileId);
 		return threadId;
 	}

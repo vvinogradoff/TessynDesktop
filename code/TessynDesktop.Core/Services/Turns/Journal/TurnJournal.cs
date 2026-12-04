@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Serilog;
+using TessynDesktop.Models;
+
+namespace TessynDesktop.Services;
+
+/// <summary>
+/// Default <see cref="ITurnJournal"/> (FR.36.1). One JSON file per turn under <c>turn-journal\</c>, each write atomic (temp file, then move) and all of them
+/// under one lock, as the elevated-run records are (FR.15.18); an in-memory index of this run's records answers <see cref="TryGetRunning"/>.
+/// The root folder, the clock and the run id are constructor parameters, so tests run it over a temp folder with a fake clock.
+/// After <see cref="MarkAllStoppedByRestart"/> the journal is frozen (TC.RCV.07): the kills of the orderly stop end the running turns through their
+/// normal paths, and none of that may delete a record or change its time.
+/// </summary>
+/// <remarks>A Singleton, registered once: it owns the folder, the lock and the index for the whole daemon. Created by Claude.</remarks>
+public sealed class TurnJournal : ITurnJournal
+{
+	private readonly IDaemonRunInfo _run;
+	private readonly string _root;
+	private readonly TimeProvider _clock;
+	private readonly ILogger _log;
+	private readonly JsonSidecarFile _file = new();
+
+	private readonly object _gate = new();
+	private readonly Dictionary<string, TurnJournalRecordModel> _current = new(StringComparer.Ordinal);
+	private readonly List<Entry> _live = [];
+	private bool _frozen;
+
+	/// <param name="rootDir">The journal folder; null = <c>&lt;data root&gt;\turn-journal</c>.</param>
+	/// <param name="clock">The clock of the time stamps; null = the system clock.</param>
+	/// <param name="log">The logger; null = the application log.</param>
+	public TurnJournal(IDaemonRunInfo run, string? rootDir = null, TimeProvider? clock = null, ILogger? log = null)
+	{
+		_run   = run;
+		_root  = rootDir ?? Path.Combine(Constants.DataRoot, Constants.TurnRecovery.FolderName);
+		_clock = clock ?? TimeProvider.System;
+		_log   = log ?? Log.ForContext<TurnJournal>();
+	}
+
+	/// <inheritdoc />
+	public ITurnJournalEntry Begin(TurnJournalRecordModel record)
+	{
+		var entry = new Entry(this, record);
+		lock (_gate)
+		{
+			var now = _clock.GetUtcNow().UtcDateTime;
+			if (string.IsNullOrEmpty(record.TurnId))
+				record.TurnId = Guid.NewGuid().ToString(Constants.Turns.TurnIdFormat);
+			record.DaemonRunId = _run.RunId;
+			if (record.StartedAtUtc == default)
+				record.StartedAtUtc = now;
+			record.UpdatedAtUtc = now;
+			if (_frozen)
+				record.StoppedBy = Constants.TurnRecovery.StoppedByRestart;
+
+			_current[record.TurnId] = record;
+			_live.Add(entry);
+			WriteLocked(record);
+		}
+		return entry;
+	}
+
+	/// <inheritdoc />
+	public bool TryGetRunning(string nodeId, out string? modelId)
+	{
+		lock (_gate)
+		{
+			for (var i = _live.Count - 1; i >= 0; i--)
+			{
+				var record = _live[i].Record;
+				if (record.State == TurnJournalState.Running && string.Equals(record.NodeId, nodeId, StringComparison.Ordinal))
+				{
+					modelId = record.ModelId;
+					return true;
+				}
+			}
+		}
+		modelId = null;
+		return false;
+	}
+
+	/// <inheritdoc />
+	public void MarkAllStoppedByRestart()
+	{
+		lock (_gate)
+		{
+			_frozen = true;
+			var now = _clock.GetUtcNow().UtcDateTime;
+			foreach (var record in _current.Values)
+			{
+				record.StoppedBy    = Constants.TurnRecovery.StoppedByRestart;
+				record.UpdatedAtUtc = now;
+				WriteLocked(record);
+			}
+		}
+	}
+
+	/// <inheritdoc />
+	public IReadOnlyList<TurnJournalRecordModel> LoadInterrupted(string currentRunId)
+	{
+		var found = new List<TurnJournalRecordModel>();
+		lock (_gate)
+		{
+			if (!Directory.Exists(_root))
+				return found;
+
+			foreach (var path in Directory.EnumerateFiles(_root, "*" + Constants.TurnRecovery.RecordFileExtension))
+			{
+				try
+				{
+					var record = _file.Read<TurnJournalRecordModel>(path);
+					if (record != null && !string.IsNullOrEmpty(record.TurnId) && !string.Equals(record.DaemonRunId, currentRunId, StringComparison.Ordinal))
+						found.Add(record);
+				}
+				catch (Exception ex)
+				{
+					_log.Warning(ex, "Turn journal: could not read {Path}", path);
+				}
+			}
+		}
+		return found.OrderBy(r => r.StartedAtUtc).ToList();
+	}
+
+	/// <inheritdoc />
+	public void Remove(string turnId)
+	{
+		lock (_gate)
+		{
+			if (_frozen)
+				return;
+			DeleteLocked(turnId);
+		}
+	}
+
+	private string PathOf(string turnId) => Path.Combine(_root, turnId + Constants.TurnRecovery.RecordFileExtension);
+
+	/// <summary>A failed write is logged, never thrown: the journal must not break the turn it describes.</summary>
+	private void WriteLocked(TurnJournalRecordModel record)
+	{
+		try
+		{
+			_file.Write(PathOf(record.TurnId), record);
+		}
+		catch (Exception ex)
+		{
+			_log.Warning(ex, "Turn journal: could not write the record of turn {TurnId}", record.TurnId);
+		}
+	}
+
+	private void DeleteLocked(string turnId)
+	{
+		_current.Remove(turnId);
+		try
+		{
+			File.Delete(PathOf(turnId));
+		}
+		catch (Exception ex)
+		{
+			_log.Warning(ex, "Turn journal: could not delete the record of turn {TurnId}", turnId);
+		}
+	}
+
+	private sealed class Entry : ITurnJournalEntry
+	{
+		private readonly TurnJournal _owner;
+		private bool _ended;
+
+		public Entry(TurnJournal owner, TurnJournalRecordModel record)
+		{
+			_owner = owner;
+			Record = record;
+		}
+
+		public TurnJournalRecordModel Record { get; }
+
+		public string TurnId => Record.TurnId;
+
+		public void SetConversationId(string conversationId) => Mutate(r => r.ConversationId = conversationId);
+
+		public void AddProcess(int pid, DateTime startTimeUtc, ProcessKind kind) =>
+			Mutate(r => r.Processes.Add(new TurnJournalProcessModel { Pid = pid, StartTimeUtc = startTimeUtc.ToUniversalTime(), ProcessKind = kind }));
+
+		public void SetBackgroundTasks(IReadOnlyList<TurnJournalBackgroundTaskModel> tasks) =>
+			Mutate(r => r.BackgroundTasks = [.. tasks]);
+
+		public void SetProfileId(string? profileId) => Mutate(r => r.ProfileId = profileId);
+
+		public void Redirect(string? modelId, TurnJournalPath path) => Mutate(r =>
+		{
+			r.ModelId = modelId;
+			r.Path    = path;
+		});
+
+		public void MarkRunning() => Mutate(r => r.State = TurnJournalState.Running);
+
+		public void Complete()
+		{
+			lock (_owner._gate)
+			{
+				if (_ended)
+					return;
+				_ended = true;
+				_owner._live.Remove(this);
+				if (!_owner._frozen)
+					_owner.DeleteLocked(Record.TurnId);
+			}
+		}
+
+		public void Dispose()
+		{
+			lock (_owner._gate)
+			{
+				if (_ended)
+					return;
+				_ended = true;
+				_owner._live.Remove(this);
+			}
+		}
+
+		/// <summary>Applies one change, stamps the update time and writes. Nothing after the entry ended or the journal froze.</summary>
+		private void Mutate(Action<TurnJournalRecordModel> change)
+		{
+			lock (_owner._gate)
+			{
+				if (_ended || _owner._frozen)
+					return;
+				change(Record);
+				Record.UpdatedAtUtc = _owner._clock.GetUtcNow().UtcDateTime;
+				_owner.WriteLocked(Record);
+			}
+		}
+	}
+}

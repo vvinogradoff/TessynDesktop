@@ -25,8 +25,28 @@ public static partial class Constants
 		/// <summary>How long recovery waits for a Codex app-server to be gone before it stops it.</summary>
 		public const int CodexSettleSeconds = 5;
 
+		/// <summary>How often recovery looks at a Claude orphan while it waits for it to end.</summary>
+		public const int OrphanPollSeconds = 1;
+
+		/// <summary>The process start time of a journaled pid may differ by this much from the one the system reports (rounding).</summary>
+		public const int ProcessStartToleranceSeconds = 2;
+
+		/// <summary>How long a stopped orphan is given to be gone.</summary>
+		public const int KillWaitSeconds = 5;
+
+		/// <summary>The process id of the Windows System process, whose start time is the boot time.</summary>
+		public const int SystemProcessId = 4;
+
 		/// <summary>Recovery's delay after the start, so the daemon is fully up.</summary>
 		public const int StartDelaySeconds = 15;
+
+		// ── Log (FR.36.9) ──
+		public const string OrphanNone = "none";
+		public const string OrphanWaited = "waited";
+		public const string OrphanStopped = "stopped";
+
+		/// <summary>One line per decision. No prompt text.</summary>
+		public const string DecisionLogTemplate = "Turn recovery: node {NodeId}, kind {Kind}, interrupted {InterruptedAtUtc:o}, reason '{Reason}', resumed {Resumed}, why not '{Why}', orphan {Orphan}";
 
 		// ── Settings (FR.36.7) ──
 		public const bool DefaultResumeInterruptedTurns = true;

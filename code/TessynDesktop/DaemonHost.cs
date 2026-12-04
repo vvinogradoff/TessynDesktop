@@ -127,6 +127,20 @@ public sealed class DaemonHost
 			Log.Error(ex, "Could not start the elevated run service");
 		}
 
+		// FR.36.3: the recovery pass runs in the background, after the scheduler and the elevated-run reconcile. It must never stop the daemon from
+		// starting, so the service is resolved inside the task and everything is caught and logged.
+		_ = Task.Run(async () =>
+		{
+			try
+			{
+				await Services.GetRequiredService<ITurnRecoveryService>().RunAsync(System.Threading.CancellationToken.None);
+			}
+			catch (Exception ex)
+			{
+				Log.Error(ex, "Turn recovery did not run");
+			}
+		});
+
 		// FR.34.32: the five-minute poll of the tracked providers' usage while a tracked session runs. Never allowed to break start-up.
 		try
 		{
@@ -202,13 +216,12 @@ public sealed class DaemonHost
 		var processManager = Services.GetRequiredService<IClaudeProcessManager>();
 		var engines = Services.GetRequiredService<ISessionEngineRouter>();
 		var context = new ApplicationContext();
+		// FR.36.1: the journal is marked and frozen before the processes are stopped, so the turns that end by it are kept for the next run.
+		var orderlyStop = new OrderlyStop(Services.GetRequiredService<ITurnJournal>(), engines.TerminateAll);
 		// Exit (tray, or a client's request through the named event) terminates the active sessions the way the old window's close did.
 		var exit = new DaemonHostExit(
 			() => processManager.ActiveProcessCount, HostTray.ConfirmAsync,
-			() =>
-			{
-				engines.TerminateAll();
-			},
+			orderlyStop.Run,
 			() => dispatcher.Post(context.ExitThread),
 			ex => Log.Error(ex, "Terminating the sessions failed; shutting down anyway"));
 		_tray = new HostTray(exit);
@@ -363,6 +376,12 @@ public sealed class DaemonHost
 		services.AddTransient<IOrchestrationReachTable, OrchestrationReachTable>();
 		// FR.16.10: a Singleton, because it holds the per-node model of the running turns that both turn services and the MCP server share.
 		services.AddSingleton<ITurnModelRegistry, TurnModelRegistry>();
+		// FR.36: the turn journal is a Singleton (one folder, one lock, one index of running turns); recovery runs once per daemon run. The resumed-turn
+		// router (IResumedTurnRouter, FR.36.5) is registered by the routing work.
+		services.AddSingleton<ITurnJournal, TurnJournal>();
+		services.AddSingleton<IProcessIdentityChecker, ProcessIdentityChecker>();
+		services.AddSingleton<IBootTimeProvider, BootTimeProvider>();
+		services.AddSingleton<ITurnRecoveryService, TurnRecoveryService>();
 		services.AddTransient<IOrchestrationPolicy, OrchestrationPolicy>();
 		services.AddTransient<TessynDesktop.Codex.CodexSettingsService>();
 		// FR.33 phase 5a (tdcp-spec 10.A14): client.hello's engines is stateless. The ChatGPT profile administration is a Singleton: it subscribes to

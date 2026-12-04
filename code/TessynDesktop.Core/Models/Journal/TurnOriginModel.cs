@@ -32,4 +32,25 @@ public sealed class TurnOriginModel
 
 	/// <summary>For a pipeline item: the <c>outputFormat</c> of the last stage.</summary>
 	public string? PipelineOutputFormat { get; set; }
+
+	/// <summary>How often the turn was resumed already (0 for an original turn). The recovery service sets it on the origin it hands to the resumed turn; the journal stores it as the record's attempt (A11.Q3).</summary>
+	public int ResumeAttempt { get; set; }
+
+	/// <summary>The conversation to continue: the Claude session id (<c>--resume</c>) or the Codex thread id of the interrupted turn, applied to the session before the resumed turn runs. Null for an original turn.</summary>
+	public string? ResumeConversationId { get; set; }
+
+	/// <summary>A copy for the resumed turn of an interrupted one: the same kind and routing, with the given attempt and conversation.</summary>
+	public TurnOriginModel CopyForResume(int resumeAttempt, string? resumeConversationId) => new()
+	{
+		Kind                    = Kind,
+		SupervisorNodeId        = SupervisorNodeId,
+		WorkerName              = WorkerName,
+		Detail                  = Detail,
+		ComposedPrompt          = ComposedPrompt,
+		Note                    = Note,
+		PipelineRemainingStages = PipelineRemainingStages == null ? null : [.. PipelineRemainingStages],
+		PipelineOutputFormat    = PipelineOutputFormat,
+		ResumeAttempt           = resumeAttempt,
+		ResumeConversationId    = resumeConversationId,
+	};
 }

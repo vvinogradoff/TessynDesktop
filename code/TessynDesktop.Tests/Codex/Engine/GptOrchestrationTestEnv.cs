@@ -31,7 +31,7 @@ internal sealed class GptOrchestrationTestEnv : IAsyncDisposable
 	public FakeSessionFileService Files { get; } = new();
 	public SessionRegistry Registry { get; }
 	public GatedTurnService Turns { get; } = new();
-	public TurnModelRegistry TurnModels { get; } = new();
+	internal TessynDesktop.Tests.Services.Orchestration.JournalTurnModels TurnModels { get; } = new();
 	public CodexServicesFixture S { get; }
 	public AgentMcpServer Server { get; private set; } = null!;
 	public DirectoryNodeModel Dir { get; private set; } = null!;

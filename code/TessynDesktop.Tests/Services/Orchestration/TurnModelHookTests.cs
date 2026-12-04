@@ -21,7 +21,7 @@ public sealed class TurnModelHookTests : IDisposable
 
 	private TurnEngine InteractiveEngine() => new(_h.Files, _h.Registry, _h.Turns, TestEngines.Claude(_h.Streaming, _h.Process, _h.Files, _h.Settings, _h.Status,
 		new Lazy<IAgentMcpServer>(() => _h.Mcp)), _h.Settings, new Lazy<ITelegramBridgeService>(() => _h.Telegram), _h.Attention.Service, _h.Tags.Service,
-		turnModels: _models);
+		journal: _models.Journal);
 
 	[Fact]
 	public async Task The_interactive_path_records_the_resolved_model_while_the_turn_runs_and_clears_it_after()
@@ -72,7 +72,7 @@ public sealed class TurnModelHookTests : IDisposable
 	}
 
 	[Fact]
-	public async Task A_headless_turn_redirected_into_the_streaming_process_is_governed_by_the_session_model_and_clears_both_entries()
+	public async Task A_headless_turn_redirected_into_the_streaming_process_is_governed_by_the_session_model_and_leaves_no_entry()
 	{
 		var live  = new LiveProcessStreamingManager();
 		var turns = Headless(live, out var engine);
@@ -97,24 +97,72 @@ public sealed class TurnModelHookTests : IDisposable
 		var profiles = new FakeProfileServiceForTurnService();
 		var turns    = new SessionTurnService(router, _h.Files, _h.Settings, profiles, new FakeRegistryForTurnService(),
 			new FakeModelServiceForTurnService(), new Lazy<ITelegramBridgeService>(() => _h.Telegram), _h.Attention.Service, _h.Tags.Service,
-			new ProfileLabelService(profiles, _h.Settings), turnModels: _models);
+			new ProfileLabelService(profiles, _h.Settings), journal: _models.Journal);
 		engine = new TurnEngine(_h.Files, _h.Registry, turns, router, _h.Settings, new Lazy<ITelegramBridgeService>(() => _h.Telegram),
-			_h.Attention.Service, _h.Tags.Service, turnModels: _models);
+			_h.Attention.Service, _h.Tags.Service, journal: _models.Journal);
 		return turns;
 	}
 
-	/// <summary>The real registry, remembering the model of every <see cref="Track"/>.</summary>
-	private sealed class RecordingTurnModels : ITurnModelRegistry
+	/// <summary>The real registry over a journal that remembers the model of every record it begins and every redirect.</summary>
+	private sealed class RecordingTurnModels
 	{
-		public TurnModelRegistry Registry { get; } = new();
-		public List<string?> Tracked { get; } = [];
+		private readonly JournalTurnModels _inner;
 
-		public IDisposable Track(string nodeId, string? modelId)
+		public RecordingTurnModels() => _inner = new JournalTurnModels(new RecordingJournal(this, new JournalTurnModels().Journal));
+
+		public ITurnModelRegistry Registry => _inner;
+		public ITurnJournal Journal => _inner.Journal;
+		public List<string?> Tracked { get; } = [];
+	}
+
+	private sealed class RecordingJournal : ITurnJournal
+	{
+		private readonly RecordingTurnModels _owner;
+		private readonly ITurnJournal _inner;
+
+		public RecordingJournal(RecordingTurnModels owner, ITurnJournal inner)
 		{
-			Tracked.Add(modelId);
-			return Registry.Track(nodeId, modelId);
+			_owner = owner;
+			_inner = inner;
 		}
 
-		public bool TryGetRunning(string nodeId, out string? modelId) => Registry.TryGetRunning(nodeId, out modelId);
+		public ITurnJournalEntry Begin(TurnJournalRecordModel record)
+		{
+			_owner.Tracked.Add(record.ModelId);
+			return new RecordingEntry(_owner, _inner.Begin(record));
+		}
+
+		public bool TryGetRunning(string nodeId, out string? modelId) => _inner.TryGetRunning(nodeId, out modelId);
+		public void MarkAllStoppedByRestart() => _inner.MarkAllStoppedByRestart();
+		public IReadOnlyList<TurnJournalRecordModel> LoadInterrupted(string currentRunId) => _inner.LoadInterrupted(currentRunId);
+		public void Remove(string turnId) => _inner.Remove(turnId);
+	}
+
+	private sealed class RecordingEntry : ITurnJournalEntry
+	{
+		private readonly RecordingTurnModels _owner;
+		private readonly ITurnJournalEntry _inner;
+
+		public RecordingEntry(RecordingTurnModels owner, ITurnJournalEntry inner)
+		{
+			_owner = owner;
+			_inner = inner;
+		}
+
+		public string TurnId => _inner.TurnId;
+		public void SetConversationId(string conversationId) => _inner.SetConversationId(conversationId);
+		public void AddProcess(int pid, DateTime startTimeUtc, ProcessKind kind) => _inner.AddProcess(pid, startTimeUtc, kind);
+		public void SetBackgroundTasks(IReadOnlyList<TurnJournalBackgroundTaskModel> tasks) => _inner.SetBackgroundTasks(tasks);
+		public void SetProfileId(string? profileId) => _inner.SetProfileId(profileId);
+
+		public void Redirect(string? modelId, TurnJournalPath path)
+		{
+			_owner.Tracked.Add(modelId);
+			_inner.Redirect(modelId, path);
+		}
+
+		public void MarkRunning() => _inner.MarkRunning();
+		public void Complete() => _inner.Complete();
+		public void Dispose() => _inner.Dispose();
 	}
 }

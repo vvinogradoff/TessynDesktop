@@ -23,6 +23,15 @@ public interface ITurnJournalEntry : IDisposable
 	/// <summary>Replaces the background-task list of a streaming session (FR.36.6).</summary>
 	void SetBackgroundTasks(IReadOnlyList<TurnJournalBackgroundTaskModel> tasks);
 
+	/// <summary>Records the profile the turn runs on (<c>"default"</c> or a stored profile's id), known once the turn's profile is resolved.</summary>
+	void SetProfileId(string? profileId);
+
+	/// <summary>
+	/// A headless turn redirected into a live streaming process (FR.19.13): the record stays one record, its model becomes the session's resolved
+	/// model (the live process ignores the per-turn pick) and its path <paramref name="path"/> (<see cref="TurnJournalPath.StreamingRedirect"/>).
+	/// </summary>
+	void Redirect(string? modelId, TurnJournalPath path);
+
 	/// <summary>Moves a queued record to <see cref="TurnJournalState.Running"/> when its turn starts.</summary>
 	void MarkRunning();
 

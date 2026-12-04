@@ -95,7 +95,12 @@ public static class ClaudeStreamEventParser
 			content = tool != null ? $"[{tool}] {description}" : description;
 		}
 
-		return new ClaudeStreamEvent { Type = type, Subtype = subtype, Content = content };
+		// FR.36.1: the init event's session id is the one --resume takes (it is the conversation of an interrupted turn).
+		var sessionId = subtype == Constants.Turns.EventSubtypes.Init && root.TryGetProperty("session_id", out var sidEl) && sidEl.ValueKind == JsonValueKind.String
+			? sidEl.GetString()
+			: null;
+
+		return new ClaudeStreamEvent { Type = type, Subtype = subtype, Content = content, SessionId = sessionId };
 	}
 
 	private static ClaudeStreamEvent ParseResultEvent(JsonElement root, string type, string? subtype)
