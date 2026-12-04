@@ -113,10 +113,10 @@ public sealed class FocusCardTextViewTests
 		Assert.True(selected.IndexOf("Title 1", StringComparison.Ordinal) < selected.IndexOf("Last paragraph", StringComparison.Ordinal));
 	}
 
-	/// <summary>Runs a clipboard call, retrying while the clipboard is busy. False when it stayed closed for about five seconds.</summary>
+	/// <summary>Runs a clipboard call, retrying while the clipboard is busy. False when it stayed closed for about a second.</summary>
 	private static bool WithClipboard(Action action)
 	{
-		for (var attempt = 0; attempt < 50; attempt++)
+		for (var attempt = 0; attempt < 10; attempt++)
 		{
 			try
 			{
@@ -156,11 +156,18 @@ public sealed class FocusCardTextViewTests
 
 			// ISSUE.017: the clipboard is a process-wide OS resource; while another process holds it, or Windows is locked, it cannot be opened
 			// (CLIPBRD_E_CANT_OPEN). Retry briefly; if it stays closed the copy half of the test cannot run on this machine right now.
-			clipboardOpen = WithClipboard(Clipboard.Clear);
-			if (clipboardOpen)
+			// The Copy command itself swallows a busy clipboard and leaves it empty, so the whole clear, copy, read cycle is repeated until text arrives.
+			clipboardOpen = false;
+			for (var attempt = 0; attempt < 20 && !clipboardOpen; attempt++)
 			{
+				if (attempt > 0)
+					Thread.Sleep(250);
+				if (!WithClipboard(Clipboard.Clear))
+					continue;
 				ApplicationCommands.Copy.Execute(null, first);
-				clipboardOpen = WithClipboard(() => copied = Clipboard.GetText());
+				copied = "";
+				if (WithClipboard(() => copied = Clipboard.GetText()) && copied.Length > 0)
+					clipboardOpen = true;
 			}
 
 			window.Close();

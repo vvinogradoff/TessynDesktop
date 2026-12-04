@@ -163,7 +163,28 @@ public sealed class ReleaseDaemonTests : IDisposable
 		File.WriteAllText(Path.Combine(RunFolder, "host", "TessynDesktop.exe"), "old host");
 		var marker = new PendingRelease("1.2.0.7", staging, state);
 		Store.Write(marker);
+		WaitUntilUnlocked(Store.MarkerPath);
 		return marker;
+	}
+
+	/// <summary>
+	/// ISSUE.017: PendingReleaseStore.Read deletes the marker when reading it fails with an IOException, so a scanner or indexer holding the file for a
+	/// moment after the write makes the launcher see no marker. Wait (bounded) until the file opens exclusively before the launcher runs.
+	/// </summary>
+	private static void WaitUntilUnlocked(string path)
+	{
+		for (var attempt = 0; attempt < 100; attempt++)
+		{
+			try
+			{
+				using var probe = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+				return;
+			}
+			catch (IOException)
+			{
+				Thread.Sleep(20);
+			}
+		}
 	}
 
 	[Fact]
