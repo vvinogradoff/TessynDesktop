@@ -56,21 +56,7 @@ public sealed class ElevatedRunWrapperTests : IDisposable
 		var process = new Process { StartInfo = info };
 		process.OutputDataReceived += (_, e) => { lock (printed) printed.AppendLine(e.Data); };
 		process.ErrorDataReceived += (_, e) => { lock (printed) printed.AppendLine(e.Data); };
-		// ISSUE.017: an outside actor (real-time scanning of the folder that was just created, most likely) can make CreateProcess fail with
-		// "Access is denied" for a moment, also when no other test runs. Retry the start a few times; the failure is only real if it persists.
-		for (var attempt = 1; ; attempt++)
-		{
-			try
-			{
-				process.Start();
-				break;
-			}
-			catch (System.ComponentModel.Win32Exception) when (attempt < 10)
-			{
-				Thread.Sleep(500);
-			}
-		}
-
+		process.Start();
 		process.BeginOutputReadLine();
 		process.BeginErrorReadLine();
 		return new Running(process, runDir, printed);
