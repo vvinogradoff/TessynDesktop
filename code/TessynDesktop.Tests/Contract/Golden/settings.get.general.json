@@ -75,6 +75,9 @@
         ]
       }
     ],
-    "orchestrationReachAreDefaults": true
+    "orchestrationReachAreDefaults": true,
+    "resumeInterruptedTurns": true,
+    "resumeMaxAgeHours": 24,
+    "resumeMaxAttempts": 1
   }
 }

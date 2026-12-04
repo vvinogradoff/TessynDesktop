@@ -13,6 +13,9 @@ namespace TessynDesktop.Models.Remote;
 /// <param name="ResetCodexModelTiers"><c>true</c> is <b>Reset to defaults</b>: the stored table is dropped so this build's defaults apply. Not combinable with <see cref="CodexModelTiers"/>.</param>
 /// <param name="OrchestrationReach">FR.16.16: the whole edited reach table; the daemon normalises it (4 rows, the "always" cells on, the "n/a" cells off, a missing row gets its defaults).</param>
 /// <param name="ResetOrchestrationReach"><c>true</c> is <b>Reset to defaults</b>: the stored table is dropped. Not combinable with <see cref="OrchestrationReach"/>.</param>
+/// <param name="ResumeInterruptedTurns">FR.36.7: resume interrupted turns at the daemon's start.</param>
+/// <param name="ResumeMaxAgeHours">FR.36.7: 1 to 720; out of range is <c>-32602</c>.</param>
+/// <param name="ResumeMaxAttempts">FR.36.7: 1 to 5; out of range is <c>-32602</c>.</param>
 /// <remarks>Created by Claude</remarks>
 public sealed record GeneralSettingsPatch(
 	string? HttpsProxy = null,
@@ -26,4 +29,7 @@ public sealed record GeneralSettingsPatch(
 	IReadOnlyList<CodexModelTierDto>? CodexModelTiers = null,
 	bool? ResetCodexModelTiers = null,
 		IReadOnlyList<OrchestrationReachRowDto>? OrchestrationReach = null,
-		bool? ResetOrchestrationReach = null);
+		bool? ResetOrchestrationReach = null,
+	bool? ResumeInterruptedTurns = null,
+	int? ResumeMaxAgeHours = null,
+	int? ResumeMaxAttempts = null);
