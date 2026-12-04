@@ -13,6 +13,7 @@ namespace TessynDesktop.Tests.Codex.Engine;
 
 /// <summary>GPT tiers (FR.33.14, TC.CX.24), the Codex skill (FR.33.16, TC.CX.35) and the Codex status and path (FR.33.17, TC.CX.36).</summary>
 /// <remarks>Created by Claude</remarks>
+[Collection(TessynDesktop.Tests.Support.ProcessSpawnCollection.Name)]
 public sealed class CodexTierSkillStatusTests : IAsyncLifetime
 {
 	private readonly CodexServicesFixture _f = new();

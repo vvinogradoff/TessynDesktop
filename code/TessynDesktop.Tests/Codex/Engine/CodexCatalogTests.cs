@@ -14,6 +14,7 @@ namespace TessynDesktop.Tests.Codex.Engine;
 /// the model (TC.CX.01), and no GPT entries without Codex (TC.CX.36).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
+[Collection(TessynDesktop.Tests.Support.ProcessSpawnCollection.Name)]
 public sealed class CodexCatalogTests : IAsyncLifetime
 {
 	private readonly CodexServicesFixture _f = new();

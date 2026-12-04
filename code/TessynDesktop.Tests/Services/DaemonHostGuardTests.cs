@@ -6,6 +6,7 @@ namespace TessynDesktop.Tests.Services;
 
 /// <summary>One daemon host per user session, and the <c>--background</c> start mode (decision A23 Q6). Every test uses its own mutex name, never the real one.</summary>
 /// <remarks>Created by Claude</remarks>
+[Collection(TessynDesktop.Tests.Support.ProcessSpawnCollection.Name)]
 public sealed class DaemonHostGuardTests
 {
 	private static string UniqueName() => @"Local\TessynDesktop.Test." + Guid.NewGuid().ToString("N");

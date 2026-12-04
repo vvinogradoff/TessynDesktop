@@ -9,6 +9,7 @@ namespace TessynDesktop.Tests.Client;
 /// written by the real <see cref="TdcpTokenStore"/>, all in a temp directory (never the real %AppData%).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
+[Collection(TessynDesktop.Tests.Support.ProcessSpawnCollection.Name)]
 public sealed class DaemonDiscoveryTests : IDisposable
 {
 	private readonly string _dir = Path.Combine(Path.GetTempPath(), "cm_test_discovery_" + Path.GetRandomFileName());

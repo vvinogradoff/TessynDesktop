@@ -18,6 +18,7 @@ namespace TessynDesktop.Tests.Services.ElevatedRuns;
 /// with harmless commands (echo, ping, exit). Nothing here asks Windows for administrator rights.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
+[Collection(TessynDesktop.Tests.Support.ProcessSpawnCollection.Name)]
 public sealed class ElevatedRunWrapperTests : IDisposable
 {
 	private readonly string _root = Path.Combine(Path.GetTempPath(), "er_wrapper_" + Guid.NewGuid().ToString("N")[..12]);

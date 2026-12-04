@@ -9,6 +9,7 @@ namespace TessynDesktop.Tests.ApiModels.Routing;
 /// streaming manager and launcher over the fake <c>claude</c> (persistent mode).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
+[Collection(TessynDesktop.Tests.Support.ProcessSpawnCollection.Name)]
 public sealed class ApiRouteStreamingTests : IDisposable
 {
 	private const string NodeId = "node-1";
