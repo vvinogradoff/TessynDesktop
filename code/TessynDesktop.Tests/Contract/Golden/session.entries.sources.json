@@ -1,7 +1,7 @@
 {
   "nodeId": "<id1>",
   "epoch": 0,
-  "total": 7,
+  "total": 8,
   "entries": [
     {
       "index": 0,
@@ -61,8 +61,16 @@
       "content": "[Scheduled] Written before sources existed",
       "source": "scheduled",
       "entryId": "<id2>:6"
+    },
+    {
+      "index": 7,
+      "timestamp": "2026-11-14T08:07:00+00:00",
+      "role": "user",
+      "content": "[Resumed] Your previous turn was interrupted",
+      "source": "resumed",
+      "entryId": "<id2>:7"
     }
   ],
   "fileId": "<id2>",
-  "seq": 7
+  "seq": 8
 }

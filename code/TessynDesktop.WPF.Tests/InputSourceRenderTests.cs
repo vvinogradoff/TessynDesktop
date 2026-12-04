@@ -16,6 +16,7 @@ public sealed class InputSourceRenderTests
 	[Theory]
 	[InlineData("scheduled")]
 	[InlineData("orchestrated")]
+	[InlineData("resumed")]
 	[InlineData("telegram")]
 	[InlineData("web")]
 	public void A_user_entry_keeps_its_source(string source)

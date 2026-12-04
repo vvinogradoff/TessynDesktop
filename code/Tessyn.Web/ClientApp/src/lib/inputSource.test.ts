@@ -16,6 +16,11 @@ describe('input source', () => {
 		expect(inputLabel('orchestrated')).toBe('Supervisor');
 	});
 
+	it('a resumed input is automated and labelled Resumed (FR.36.8)', () => {
+		expect(isAutomatedInput('resumed')).toBe(true);
+		expect(inputLabel('resumed')).toBe('Resumed');
+	});
+
 	it('the desktop user, the web and Telegram are the user\'s own', () => {
 		for (const s of [undefined, 'web', 'telegram'] as const) {
 			expect(isAutomatedInput(s)).toBe(false);
@@ -34,6 +39,9 @@ describe('user entry row', () => {
 		const supervisor = row(user({ source: 'orchestrated' }));
 		expect(supervisor).toContain('msg user auto');
 		expect(supervisor).toContain('<span>Supervisor</span>');
+		const resumed = row(user({ source: 'resumed' }));
+		expect(resumed).toContain('msg user auto');
+		expect(resumed).toContain('<span>Resumed</span>');
 	});
 
 	it('the user\'s own, web and Telegram inputs have no auto class', () => {

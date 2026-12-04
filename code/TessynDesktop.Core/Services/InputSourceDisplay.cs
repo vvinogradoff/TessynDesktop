@@ -8,13 +8,14 @@ public sealed class InputSourceDisplay
 {
 	/// <summary>True for "scheduled" (scheduled turns and mailbox deliveries) and "orchestrated" (a supervisor's prompt).</summary>
 	public bool IsAutomated(string? source) =>
-		source is EntrySources.Scheduled or EntrySources.Orchestrated;
+		source is EntrySources.Scheduled or EntrySources.Orchestrated or EntrySources.Resumed;
 
 	/// <summary>The header label of an input: SCHEDULED or SUPERVISOR for an automated one, "You" for any other.</summary>
 	public string Label(string? source) => source switch
 	{
 		EntrySources.Scheduled    => Constants.InputNav.LabelScheduled,
 		EntrySources.Orchestrated => Constants.InputNav.LabelSupervisor,
+		EntrySources.Resumed      => Constants.InputNav.LabelResumed,
 		_                         => Constants.InputNav.LabelUser,
 	};
 }

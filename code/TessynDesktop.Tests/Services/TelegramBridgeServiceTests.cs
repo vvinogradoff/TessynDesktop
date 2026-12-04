@@ -1127,6 +1127,36 @@ public sealed partial class TelegramBridgeServiceTests : IDisposable
 		Assert.Equal("USER: line one\nline two", _client.SentMessages[0].text);
 	}
 
+	// ── A resumed input is mirrored like a scheduled one (FR.36.8, TC.RCV.48) ─────
+
+	[Fact]
+	public async Task Full_ResumedInput_IsPostedLikeAScheduledInput()
+	{
+		var node = StartMirror(TelegramMirrorMode.Full);
+
+		_daemon.RaiseEntryAppended(node.FileName, Constants.SessionFile.RoleUser, "[Scheduled] tick");
+		_daemon.RaiseEntryAppended(node.FileName, Constants.SessionFile.RoleUser, "[Resumed] Your previous turn was interrupted at 10:00 because the PC restarted.");
+
+		await WaitUntil(() => _client.SentMessages.Count > 1);
+		var texts = _client.SentMessages.Select(m => m.text).ToList();
+		Assert.Contains("USER: [Scheduled] tick", texts);
+		Assert.Contains("USER: [Resumed] Your previous turn was interrupted at 10:00 because the PC restarted.", texts);
+	}
+
+	[Fact]
+	public async Task Full_ResumedMailboxInput_ShrinksToItsFirstLineAsAMailboxDeliveryDoes()
+	{
+		var node = StartMirror(TelegramMirrorMode.Full);
+
+		_daemon.RaiseEntryAppended(node.FileName, Constants.SessionFile.RoleUser,
+			"[Resumed] Your previous turn was interrupted at 10:00 because the PC restarted.\n\nYou were handling this when it stopped:\n[Scheduled] Worker 'W2' result\n[Worker finished] W2\nlong result text");
+
+		await WaitUntil(() => _client.SentMessages.Count > 0);
+		await Task.Delay(200);
+		Assert.Single(_client.SentMessages);
+		Assert.Equal("⚙️ [Resumed] Your previous turn was interrupted at 10:00 because the PC restarted.", _client.SentMessages[0].text);
+	}
+
 	// ── Helpers ───────────────────────────────────────────────────────────────
 
 	private static async Task WaitUntil(Func<bool> condition, int timeoutMs = 2000)
