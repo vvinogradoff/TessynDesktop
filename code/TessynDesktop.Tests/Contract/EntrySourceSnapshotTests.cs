@@ -32,7 +32,8 @@ public sealed class EntrySourceSnapshotTests : IDisposable
 			+ EntryIdsEnv.EntryText("USER", 3, "from the supervisor", "profile=\"work\" source=\"orchestrated\"")
 			+ EntryIdsEnv.EntryText("USER", 4, "typed in Telegram", "source=\"telegram\"")
 			+ EntryIdsEnv.EntryText("USER", 5, "typed in the web client", "source=\"web\"")
-			+ EntryIdsEnv.EntryText("USER", 6, "[Scheduled] Written before sources existed"));
+			+ EntryIdsEnv.EntryText("USER", 6, "[Scheduled] Written before sources existed")
+			+ EntryIdsEnv.EntryText("USER", 7, "[Resumed] Your previous turn was interrupted", "source=\"resumed\""));
 	}
 
 	public void Dispose() => _env.Dispose();
@@ -43,7 +44,7 @@ public sealed class EntrySourceSnapshotTests : IDisposable
 		var result = await _env.ResultAsync("session.entries", _env.NodeParams());
 
 		var sources = result["entries"]!.AsArray().Select(e => e!["source"]?.GetValue<string>()).ToArray();
-		Assert.Equal([null, null, "scheduled", "orchestrated", "telegram", "web", "scheduled"], sources);
+		Assert.Equal([null, null, "scheduled", "orchestrated", "telegram", "web", "scheduled", "resumed"], sources);
 		AssertGolden("session.entries.sources", result);
 	}
 
@@ -53,7 +54,7 @@ public sealed class EntrySourceSnapshotTests : IDisposable
 		var result = await _env.LegacyResultAsync("session.entries", _env.NodeParams());
 
 		var sources = result["entries"]!.AsArray().Select(e => e!["source"]?.GetValue<string>()).ToArray();
-		Assert.Equal([null, null, "scheduled", "orchestrated", "telegram", "web", "scheduled"], sources);
+		Assert.Equal([null, null, "scheduled", "orchestrated", "telegram", "web", "scheduled", "resumed"], sources);
 	}
 
 	[Fact]
@@ -69,9 +70,10 @@ public sealed class EntrySourceSnapshotTests : IDisposable
 	{
 		var fileId = new string('a', 32);
 		var payload = new EntriesAppendedPayload(
-			_env.Session.NodeId, fileId, 1, 3,
+			_env.Session.NodeId, fileId, 1, 4,
 			[
 				new SessionEntryDto { Index = 1, Timestamp = EntryIdsEnv.Start.AddMinutes(1), Role = "user", Content = "tick", Source = "scheduled", EntryId = fileId + ":1" },
+				new SessionEntryDto { Index = 3, Timestamp = EntryIdsEnv.Start.AddMinutes(3), Role = "user", Content = "[Resumed] Your previous turn was interrupted", Source = "resumed", EntryId = fileId + ":3" },
 				new SessionEntryDto { Index = 2, Timestamp = EntryIdsEnv.Start.AddMinutes(2), Role = "user", Content = "Next", EntryId = fileId + ":2" },
 			]);
 

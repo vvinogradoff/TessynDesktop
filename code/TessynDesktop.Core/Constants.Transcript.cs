@@ -33,6 +33,7 @@ public static partial class Constants
 
 		public const string LabelScheduled = "SCHEDULED";
 		public const string LabelSupervisor = "SUPERVISOR";
+		public const string LabelResumed = "RESUMED";
 		public const string LabelUser = "You";
 	}
 }

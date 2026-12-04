@@ -3,7 +3,7 @@
 // "orchestrated" (a supervisor's prompt). From a selected automated input the arrow keys visit every input; from one of mine, only mine.
 'use strict';
 (function (root) {
-  const AUTO_LABEL = { scheduled: 'SCHEDULED', orchestrated: 'SUPERVISOR' };
+  const AUTO_LABEL = { scheduled: 'SCHEDULED', orchestrated: 'SUPERVISOR', resumed: 'RESUMED' };
   const LINE_PX = 40;            // one arrow-key step with nothing selected
   const PAGE_FRACTION = 0.875;   // PgUp/PgDn move this much of the viewport
 

@@ -12,6 +12,7 @@ public sealed class InputSourceDisplayTests
 	[Theory]
 	[InlineData(EntrySources.Scheduled, true, "SCHEDULED")]
 	[InlineData(EntrySources.Orchestrated, true, "SUPERVISOR")]
+	[InlineData(EntrySources.Resumed, true, "RESUMED")]
 	[InlineData(EntrySources.Telegram, false, "You")]
 	[InlineData(EntrySources.Web, false, "You")]
 	[InlineData(null, false, "You")]

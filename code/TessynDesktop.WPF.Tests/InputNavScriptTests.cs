@@ -47,6 +47,17 @@ public sealed class InputNavScriptTests
 	}
 
 	[Fact]
+	public void A_resumed_input_is_automated_labelled_RESUMED_and_skipped_by_my_inputs_navigation()
+	{
+		var result = Run("const r=[it(0,'U'),it(1,'U','resumed'),it(2,'U')]; out.push(n.isAuto(r[1]), n.labelOf(r[1]), n.find(r, 0, 1, true), n.find(r, 0, 1, false));");
+
+		Assert.True(result[0].GetBoolean());
+		Assert.Equal("RESUMED", result[1].GetString());
+		Assert.Equal(2, result[2].GetInt32());   // my inputs only: position 2, the resumed one at 1 is skipped
+		Assert.Equal(1, result[3].GetInt32());   // every input: the resumed one
+	}
+
+	[Fact]
 	public void From_one_of_mine_the_arrows_visit_my_inputs_only()
 	{
 		var result = Run("out.push(walk(0, 1, true), walk(9, -1, true));");
