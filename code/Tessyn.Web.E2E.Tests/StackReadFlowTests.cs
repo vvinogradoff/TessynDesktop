@@ -98,6 +98,33 @@ public sealed class StackReadFlowTests
 	}
 
 	[Fact]
+	public async Task F02b_ReParentedSessions_TreeChangedPushed_SnapshotAndWorkersReflect()
+	{
+		// FR.15.24 / TC.15.14: the fields a move_session sets, then the events it raises. The browser side (reloading the expanded lists) is the SPA unit test.
+		await using var stack = await WebStack.StartAsync();
+		var browser = await stack.LoginAsync();
+		var seed = stack.Seed;
+		await using var events = await SseClient.OpenAsync(browser, "/api/events");
+		await events.WaitForMethodAsync("link.status");
+		var registry = stack.Daemon.Registry;
+
+		// A top-level session goes under the supervisor; a worker goes to the top level (the registry operation move_session calls).
+		Assert.Equal(ReparentOutcome.Moved, registry.ReparentSession(registry.FindModelByNodeId(seed.FavoriteId)!, registry.FindModelByNodeId(seed.SupervisorId), modelId: null).Outcome);
+		Assert.Equal(ReparentOutcome.Moved, registry.ReparentSession(registry.FindModelByNodeId(seed.WorkerOneId)!, newSupervisor: null, modelId: null).Outcome);
+		await events.WaitForMethodAsync("tree.changed");
+
+		var snapshot = await stack.RpcAsync(browser, "tree.snapshot");
+		var alpha = Directory(snapshot, SeedModel.AlphaLabel);
+		var top = Names(alpha["sessions"]!);
+		Assert.Contains(SeedModel.WorkerOneName, top);
+		Assert.DoesNotContain(SeedModel.FavoriteName, top);
+		Assert.Equal(2, alpha["sessions"]!.AsArray().Single(x => x!["id"]!.GetValue<string>() == seed.SupervisorId)!["workerCount"]!.GetValue<int>());
+
+		var workers = await stack.RpcAsync(browser, "tree.workers", P($$"""{"supervisorId":"{{seed.SupervisorId}}"}"""));
+		Assert.Equal(new[] { SeedModel.FavoriteName, SeedModel.WorkerTwoName }, workers["workers"]!.AsArray().Select(w => w!["name"]!.GetValue<string>()).Order().ToArray());
+	}
+
+	[Fact]
 	public async Task F03_CreateSession_Positions_TreeChangedPushed_SnapshotReflects()
 	{
 		await using var stack = await WebStack.StartAsync();

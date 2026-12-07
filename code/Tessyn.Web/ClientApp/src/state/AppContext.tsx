@@ -19,7 +19,8 @@ import { clearDrafts, readJson, removeKey, writeJson } from '../lib/storage';
 import { initialState, reduce } from './appState';
 import type { AppState, PanelTab, SessionTab, TurnSettings } from './appState';
 import { probeViewport, publishEvent, requestComposerFocus } from './bus';
-import { setExpanded } from './expansion';
+import { runTreeRefresh } from '../lib/treeWorkers';
+import { isExpanded, setExpanded } from './expansion';
 
 const PAGE = 50;
 const FETCH_LIMIT = 200;
@@ -41,6 +42,8 @@ export interface Actions {
 	setPanelTab(tab: PanelTab): void;
 	refreshTree(): Promise<void>;
 	loadWorkers(supervisorId: string): Promise<void>;
+	/** The supervisors whose loaded worker lists the search projection shows (kept across tree refreshes). */
+	holdWorkers(supervisorIds: string[]): void;
 	resync(): Promise<void>;
 	send(text: string): Promise<boolean>;
 	stop(): Promise<void>;
@@ -102,6 +105,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 	stateRef.current = state;
 	const streamRef = useRef<EventStream | null>(null);
 	const treeTimer = useRef<number | undefined>(undefined);
+	const refreshSeq = useRef(0);
+	/** Supervisors whose worker lists the tree search projection uses; a refresh keeps them. */
+	const heldWorkers = useRef<ReadonlySet<string>>(new Set());
 	const fetchingAfter = useRef<{ running: boolean; dirty: boolean }>({ running: false, dirty: false });
 	const navTarget = useRef<NavTarget | null>(null);
 	const focusSeq = useRef(1);
@@ -125,10 +131,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 	// ---- loading ---------------------------------------------------------------------------------------------
 	const refreshTree = useCallback(async () => {
 		try {
-			const r = await rpc<TreeSnapshotResult>('tree.snapshot', {});
-			if (r.directories) dispatch({ type: 'tree', directories: r.directories });
+			// FR.15.24: a moved session changes the worker lists too, so the refresh reloads the expanded ones with the snapshot.
+			await runTreeRefresh({
+				seq: refreshSeq,
+				fetchSnapshot: () => rpc<TreeSnapshotResult>('tree.snapshot', {}),
+				fetchWorkers: (supervisorId) => rpc<TreeWorkersResult>('tree.workers', { supervisorId }),
+				isExpanded: (k) => isExpanded(k, false),
+				currentWorkers: () => stateRef.current.workers,
+				held: () => heldWorkers.current,
+				apply: (directories, refreshed, expandedNow, held) => dispatch({ type: 'treeSync', directories, refreshed, expandedNow, held }),
+			});
 		} catch (e) { fail(e); }
 	}, [fail]);
+
+	const holdWorkers = useCallback((ids: string[]) => { heldWorkers.current = new Set(ids); }, []);
 
 	const loadWorkers = useCallback(async (supervisorId: string) => {
 		try {
@@ -463,6 +479,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		setPanelTab: (tab) => dispatch({ type: 'panelTab', tab }),
 		refreshTree,
 		loadWorkers,
+		holdWorkers,
 		resync,
 		async send(text) {
 			const s = stateRef.current.session;
@@ -639,7 +656,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 				dispatch({ type: 'bumpLists' });
 			} catch (e) { fail(e); }
 		},
-	}), [captureFrame, fail, fetchAfter, fetchAttention, goTo, loadSession, loadWorkers, refreshTree, reloadEntries, resync, startSession, stopSession, toast]);
+	}), [captureFrame, fail, fetchAfter, fetchAttention, goTo, holdWorkers, loadSession, loadWorkers, refreshTree, reloadEntries, resync, startSession, stopSession, toast]);
 
 	return <AppCtx.Provider value={{ state, actions }}>{children}</AppCtx.Provider>;
 }

@@ -8,6 +8,7 @@ import type { ProjChild } from '../lib/searchProjection';
 import { effectiveState } from '../state/appState';
 import { useApp } from '../state/AppContext';
 import { isExpanded, toggleExpanded, useExpansionVersion } from '../state/expansion';
+import { supervisorKey } from '../lib/treeWorkers';
 import { actionKeys } from '../lib/delivery';
 import { NameDialog } from './Dialogs';
 import { SessionRow } from './SessionRow';
@@ -48,6 +49,12 @@ export function TreeTab({ active, nowMs }: { active: boolean; nowMs: number }) {
 		() => (result && query !== '' ? projectSearch(state.tree, state.workers, result.matches) : null),
 		[result, query, state.tree, state.workers],
 	);
+	const usedKey = projection?.usedWorkers.join(',') ?? '';
+	// A tree refresh must not drop the lists the search shows (no refetch flicker on every tree.changed).
+	useEffect(() => {
+		actions.holdWorkers(usedKey ? usedKey.split(',') : []);
+		return () => actions.holdWorkers([]);
+	}, [usedKey, actions]);
 	const needKey = projection?.needWorkers.join(',') ?? '';
 	useEffect(() => {
 		if (!needKey) return;
@@ -58,7 +65,7 @@ export function TreeTab({ active, nowMs }: { active: boolean; nowMs: number }) {
 
 	const renderSession = (s: TreeSessionDto, indent: number, workers?: TreeSessionDto[]) => {
 		const st = effectiveState(state, s.state);
-		const supKey = `sup:${s.id}`;
+		const supKey = supervisorKey(s.id);
 		const expanded = workers ? true : isExpanded(supKey, false);
 		const shownWorkers = workers ?? (expanded ? state.workers[s.id] ?? [] : []);
 		const trailing = (

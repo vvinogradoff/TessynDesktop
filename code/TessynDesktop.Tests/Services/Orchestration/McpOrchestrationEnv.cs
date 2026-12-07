@@ -20,6 +20,7 @@ internal sealed class McpOrchestrationEnv : IDisposable
 	private McpOrchestrationEnv()
 	{
 		F        = new OrchestrationFixture();
+		Attention = new AttentionService(new AttentionLedgerStore(Path.Combine(Path.GetTempPath(), "orch-mcp-att-" + Guid.NewGuid().ToString("N"))), Files);
 		Registry = new SessionRegistry(F.Settings, Files, new FakeDirectoryLabelService(), new FakeClaudeSessionStatusService());
 		Server   = new AgentMcpServer(
 			F.Settings,
@@ -28,7 +29,7 @@ internal sealed class McpOrchestrationEnv : IDisposable
 			Registry, Files,
 			F.Models, tdcpServer: new TdcpServer(null!, null!, "tdcp-test-token"), configMerger: null!,
 			new FakeTelegramBridge(), new FakeNotificationService(), new FakeDirectoryLabelService(),
-			new AttentionService(new AttentionLedgerStore(Path.Combine(Path.GetTempPath(), "orch-mcp-att-" + Guid.NewGuid().ToString("N"))), Files),
+			Attention,
 			TagTestEnv.Unused(),
 			clock: F.Clock,
 			sessionModels: F.Catalog,
@@ -49,6 +50,7 @@ internal sealed class McpOrchestrationEnv : IDisposable
 
 	public OrchestrationFixture F { get; }
 	public FakeSessionFileService Files { get; } = new();
+	public AttentionService Attention { get; }
 	public SessionRegistry Registry { get; }
 	public RecordingTurnService Turns { get; } = new();
 	public RecordingScheduler Scheduler { get; } = new();

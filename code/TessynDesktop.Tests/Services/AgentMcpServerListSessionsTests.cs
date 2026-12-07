@@ -21,7 +21,14 @@ internal sealed class RecordingTurnService : ISessionTurnService
 	public List<string> RunNodeIds { get; } = new();
 	public List<string> CancelledNodeIds { get; } = new();
 
-	public SemaphoreSlim GetTurnLock(string nodeId) => _lock;
+	/// <summary>Runs when a turn lock is asked for: a test changes the tree here, between a tool's early checks and its apply step (FR.15.24).</summary>
+	public Action<string>? OnGetTurnLock { get; set; }
+
+	public SemaphoreSlim GetTurnLock(string nodeId)
+	{
+		OnGetTurnLock?.Invoke(nodeId);
+		return _lock;
+	}
 
 	public Task<TurnResultModel> RunTurnAsync(SessionNodeModel node, string prompt,
 		TurnSource source, CancellationToken cancellationToken = default)

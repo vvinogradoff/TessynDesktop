@@ -438,7 +438,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			""serverInfo"": {{ ""name"": ""{Constants.Agent.McpServerName}"", ""version"": ""1.0"" }}
 		}}")!;
 
-	/// <summary>FR.16.15: the same guidance ends the descriptions of the five model-choosing tools, for every caller.</summary>
+	/// <summary>FR.16.15: the same guidance ends the descriptions of the model-choosing tools (spawn_session, orchestrate_parallel, orchestrate_pipeline, set_session_model, create_session and move_session), for every caller.</summary>
 	private const string GuidanceSuffix = " " + Constants.Agent.ProviderGuidance;
 
 	private static JsonNode HandleToolsList()
@@ -465,6 +465,9 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			BuildToolDef(Constants.CreateSession.ToolName,
 				Constants.CreateSession.ToolDescription + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription + GuidanceSuffix,
 				CreateSessionSchema()),
+			BuildToolDef(Constants.MoveSession.ToolName,
+				Constants.MoveSession.ToolDescription + GuidanceSuffix,
+				MoveSessionSchema()),
 			BuildToolDef("send_to_session",
 				"Resume an existing session and run a turn on the profile it is pinned to (the result states it as [profile=<name>]). A target whose pinned profile is removed or logged out returns an error naming the profile; migrate=true (only for your own descendants) first moves it to your profile. Use mode=async to not block. Supports an optional markdown outputFormat hint.",
 				SendToSessionSchema()),
@@ -547,6 +550,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			"spawn_session"        => await SpawnSessionAsync(arguments, callerNode),
 			Constants.Orchestration.ListModelsToolName => await ListModelsAsync(arguments, callerNode),
 			Constants.CreateSession.ToolName => await CreateSessionAsync(arguments, callerNode),
+			Constants.MoveSession.ToolName => await MoveSessionAsync(arguments, callerNode),
 			"send_to_session"      => await SendToSessionAsync(arguments, callerNode),
 			"read_session"         => await ReadSessionAsync(arguments),
 			"stop_session"         => StopSession(arguments),

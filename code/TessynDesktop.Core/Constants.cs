@@ -179,8 +179,9 @@ public static partial class Constants
 			"`mcp__" + Agent.McpServerName + "__orchestrate_pipeline` for pipelined fan-out where items flow through stages independently (no barrier; returns one markdown document), " +
 			"`mcp__" + Agent.McpServerName + "__workflow_phase` to mark a named phase for progress tracking in the UI, " +
 			"`mcp__" + Agent.McpServerName + "__workflow_log` to emit a progress message visible in the session tree, " +
-			"`mcp__" + Agent.McpServerName + "__get_budget` to check remaining token budget for the current orchestration, and " +
-			"`mcp__" + Agent.McpServerName + "__set_session_model` to switch the model of a child session mid-orchestration. " +
+			"`mcp__" + Agent.McpServerName + "__get_budget` to check remaining token budget for the current orchestration, " +
+			"`mcp__" + Agent.McpServerName + "__set_session_model` to switch the model of a child session mid-orchestration, and " +
+			"`mcp__" + Agent.McpServerName + "__" + MoveSession.ToolName + "` to move a session that has no workers under another session (it becomes that session's worker) or to the top level with `under=top` (only for top-level sessions on an orchestration-level model; supports `model`). " +
 			"For detailed guidance on orchestrating multi-session workflows, or on how to respond if you were spawned as a worker by another session, use the `" + Agent.OrchestrationSkillName + "` skill.";
 
 		/// <summary>
@@ -267,8 +268,9 @@ public static partial class Constants
 				"`mcp__" + Agent.McpServerName + "__orchestrate_pipeline` for pipelined fan-out where items flow through stages independently (no barrier; returns one markdown document), " +
 				"`mcp__" + Agent.McpServerName + "__workflow_phase` to mark a named phase for progress tracking in the UI, " +
 				"`mcp__" + Agent.McpServerName + "__workflow_log` to emit a progress message visible in the session tree, " +
-				"`mcp__" + Agent.McpServerName + "__get_budget` to check remaining token budget for the current orchestration, and " +
-				"`mcp__" + Agent.McpServerName + "__set_session_model` to switch the model of a child session mid-orchestration. " +
+				"`mcp__" + Agent.McpServerName + "__get_budget` to check remaining token budget for the current orchestration, " +
+				"`mcp__" + Agent.McpServerName + "__set_session_model` to switch the model of a child session mid-orchestration, and " +
+				"`mcp__" + Agent.McpServerName + "__" + MoveSession.ToolName + "` to move a session that has no workers under another session (it becomes that session's worker) or to the top level with `under=top` (only for top-level sessions on an orchestration-level model; supports `model`). " +
 				"For detailed guidance on orchestrating multi-session workflows, or on how to respond if you were spawned as a worker by another session, use the `" + Agent.OrchestrationSkillName + "` skill.";
 
 			/// <summary><see cref="TelegramNotifyGuidance"/> for Codex: the same policy without the Claude Code Task tool.</summary>
@@ -920,7 +922,7 @@ SESSION TRANSCRIPT TO COMPACT:
 		/// <summary>FR.16.2: the tier refusal of a worker spawn. {0} caller tier name, {1} model tier name, {2} caller model (or <c>default</c>), {3} requested model.</summary>
 		public const string TierViolationSpawnFormat = "Tier violation: a {0} session cannot spawn a {1} worker. Caller model: '{2}', requested: '{3}'.";
 
-		/// <summary>FR.16.15: the last sentences of the descriptions of spawn_session, orchestrate_parallel, orchestrate_pipeline, set_session_model and create_session.</summary>
+		/// <summary>FR.16.15: the last sentences of the descriptions of spawn_session, orchestrate_parallel, orchestrate_pipeline, set_session_model, create_session and move_session.</summary>
 		public const string ProviderGuidance = "Choose models with list_models. Stay with your own provider's models, and local models, whenever they can do the task. If only another provider's model can do it (for example, your provider's models would refuse the task), do not choose one yourself: ask the user to decide and to name the exact model (post_attention; a worker tells its supervisor), then use that model.";
 
 		/// <summary>Rows per <c>list_sessions</c> page when the caller gives no <c>limit</c> (FR.15.13).</summary>
@@ -1120,6 +1122,14 @@ SESSION TRANSCRIPT TO COMPACT:
 			the background. Only top-level sessions can call it, and the number of sessions created
 			per hour is capped.
 
+			## Moving a session
+
+			`move_session nodeId=<id> under=<session id>` adopts a session that has no workers as a worker
+			of that session; `under=top` hands a worker back to the user as a top-level session. An optional
+			`model` changes its model in the same step (worker rules apply against the new supervisor).
+			Only top-level sessions on an orchestration-level model (tier 3 or higher) can call it, and the
+			session must be idle.
+
 			## Elevated runs
 
 			You cannot run commands as administrator yourself. When something really needs it (for
@@ -1147,7 +1157,7 @@ SESSION TRANSCRIPT TO COMPACT:
 			- You are headless and the CLI process is terminated between turns. Never use the CLI's
 			  native `ScheduleWakeup`/`CronCreate`/`CronList`/`CronDelete` — those schedules won't
 			  survive. Use `mcp__cmx__schedule_wake` if you need to poll or resume later.
-			- Do not call `notify_user`, `post_attention` or `create_session` — a worker session's call
+			- Do not call `notify_user`, `post_attention`, `create_session` or `move_session` — a worker session's call
 			  is dropped or refused before it ever reaches the user (they are reserved for the top-level
 			  session the user is actually talking to); put anything the user needs to see in your
 			  final response to your supervisor instead.
@@ -1241,6 +1251,14 @@ SESSION TRANSCRIPT TO COMPACT:
 			the background. Only top-level sessions can call it, and the number of sessions created
 			per hour is capped.
 
+			## Moving a session
+
+			`move_session nodeId=<id> under=<session id>` adopts a session that has no workers as a worker
+			of that session; `under=top` hands a worker back to the user as a top-level session. An optional
+			`model` changes its model in the same step (worker rules apply against the new supervisor).
+			Only top-level sessions on an orchestration-level model (tier 3 or higher) can call it, and the
+			session must be idle.
+
 			## As a worker
 
 			If your prompt is a specific, scoped task sent by another session, you're a worker in
@@ -1253,7 +1271,7 @@ SESSION TRANSCRIPT TO COMPACT:
 			  depth is limited and nesting adds latency for no benefit on simple tasks.
 			- You are headless. Never use Codex sub-agents or Codex's own scheduling. Use
 			  `mcp__cmx__schedule_wake` if you need to poll or resume later.
-			- Do not call `notify_user`, `post_attention` or `create_session` — a worker session's call
+			- Do not call `notify_user`, `post_attention`, `create_session` or `move_session` — a worker session's call
 			  is dropped or refused before it ever reaches the user (they are reserved for the top-level
 			  session the user is actually talking to); put anything the user needs to see in your
 			  final response to your supervisor instead.
