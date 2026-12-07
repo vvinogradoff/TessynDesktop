@@ -13,6 +13,8 @@ export interface Projection {
 	directories: ProjDirectory[];
 	/** Supervisors that have matching workers whose rows are not loaded yet (caller loads via tree.workers). */
 	needWorkers: string[];
+	/** Every supervisor whose workers the projection shows or needs. */
+	usedWorkers: string[];
 }
 
 export function projectSearch(
@@ -24,6 +26,7 @@ export function projectSearch(
 	const matchById = new Map<string, TreeSearchMatchDto>();
 	matches.forEach((m, i) => { rankById.set(m.id, i); matchById.set(m.id, m); });
 	const needWorkers: string[] = [];
+	const usedWorkers: string[] = [];
 
 	const projectSession = (s: TreeSessionDto): ProjSession | null => {
 		const rank = rankById.get(s.id);
@@ -31,6 +34,7 @@ export function projectSearch(
 		const m = matchById.get(s.id)!;
 		let ws: TreeSessionDto[] = [];
 		if (m.workerIds.length > 0) {
+			usedWorkers.push(s.id);
 			const loaded = workers[s.id];
 			if (loaded) {
 				const byId = new Map(loaded.map((w) => [w.id, w]));
@@ -70,5 +74,5 @@ export function projectSearch(
 		result.push({ kind: 'directory', id: d.id, label: d.label, rank, children });
 	}
 	result.sort((a, b) => a.rank - b.rank);
-	return { directories: result, needWorkers };
+	return { directories: result, needWorkers, usedWorkers };
 }

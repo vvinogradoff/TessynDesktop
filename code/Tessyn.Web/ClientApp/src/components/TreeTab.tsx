@@ -49,6 +49,12 @@ export function TreeTab({ active, nowMs }: { active: boolean; nowMs: number }) {
 		() => (result && query !== '' ? projectSearch(state.tree, state.workers, result.matches) : null),
 		[result, query, state.tree, state.workers],
 	);
+	const usedKey = projection?.usedWorkers.join(',') ?? '';
+	// A tree refresh must not drop the lists the search shows (no refetch flicker on every tree.changed).
+	useEffect(() => {
+		actions.holdWorkers(usedKey ? usedKey.split(',') : []);
+		return () => actions.holdWorkers([]);
+	}, [usedKey, actions]);
 	const needKey = projection?.needWorkers.join(',') ?? '';
 	useEffect(() => {
 		if (!needKey) return;
