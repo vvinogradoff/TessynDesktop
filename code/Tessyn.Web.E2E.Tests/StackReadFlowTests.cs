@@ -109,8 +109,8 @@ public sealed class StackReadFlowTests
 		var registry = stack.Daemon.Registry;
 
 		// A top-level session goes under the supervisor; a worker goes to the top level (the registry operation move_session calls).
-		Assert.True(registry.ReparentSession(registry.FindModelByNodeId(seed.FavoriteId)!, registry.FindModelByNodeId(seed.SupervisorId), modelId: null));
-		Assert.True(registry.ReparentSession(registry.FindModelByNodeId(seed.WorkerOneId)!, newSupervisor: null, modelId: null));
+		Assert.Equal(ReparentOutcome.Moved, registry.ReparentSession(registry.FindModelByNodeId(seed.FavoriteId)!, registry.FindModelByNodeId(seed.SupervisorId), modelId: null).Outcome);
+		Assert.Equal(ReparentOutcome.Moved, registry.ReparentSession(registry.FindModelByNodeId(seed.WorkerOneId)!, newSupervisor: null, modelId: null).Outcome);
 		await events.WaitForMethodAsync("tree.changed");
 
 		var snapshot = await stack.RpcAsync(browser, "tree.snapshot");

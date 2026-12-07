@@ -109,7 +109,7 @@ public sealed class WpfMoveSessionE2ETests : IDisposable
 
 	/// <summary>The move itself: the registry operation <c>move_session</c> calls (sets the fields, saves, raises the tree events).</summary>
 	private void Move(SessionNodeModel node, SessionNodeModel? under) =>
-		Assert.True(_env.Registry.ReparentSession(node, under, modelId: null));
+		Assert.Equal(ReparentOutcome.Moved, _env.Registry.ReparentSession(node, under, modelId: null).Outcome);
 
 	[Fact]
 	public async Task A_top_level_session_moved_under_an_expanded_supervisor_shows_under_it_and_leaves_the_top_level_rows()
