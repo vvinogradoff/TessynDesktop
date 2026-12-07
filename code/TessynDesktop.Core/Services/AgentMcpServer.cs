@@ -438,7 +438,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			""serverInfo"": {{ ""name"": ""{Constants.Agent.McpServerName}"", ""version"": ""1.0"" }}
 		}}")!;
 
-	/// <summary>FR.16.15: the same guidance ends the descriptions of the five model-choosing tools, for every caller.</summary>
+	/// <summary>FR.16.15: the same guidance ends the descriptions of the model-choosing tools (spawn_session, orchestrate_parallel, orchestrate_pipeline, set_session_model, create_session and move_session), for every caller.</summary>
 	private const string GuidanceSuffix = " " + Constants.Agent.ProviderGuidance;
 
 	private static JsonNode HandleToolsList()

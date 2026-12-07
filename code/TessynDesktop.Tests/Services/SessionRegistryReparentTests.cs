@@ -49,7 +49,7 @@ public sealed class SessionRegistryReparentTests : IDisposable
 
 		var done = _registry.ReparentSession(moved, supervisor, "claude-sonnet-5-5");
 
-		Assert.True(done);
+		Assert.Equal(ReparentOutcome.Moved, done.Outcome);
 		Assert.Equal(saves + 1, _settings.SaveCount);
 		Assert.Equal(supervisor.NodeId, moved.SupervisorNodeId);
 		Assert.Equal(1, moved.OrchestrationDepth);
@@ -124,12 +124,59 @@ public sealed class SessionRegistryReparentTests : IDisposable
 		var saves = _settings.SaveCount;
 		_events.Clear();
 
-		Assert.False(_registry.ReparentSession(moved, ghost, "claude-sonnet-5-5"));
-		Assert.False(_registry.ReparentSession(ghost, null, null));
+		Assert.Equal(ReparentOutcome.NotInTree, _registry.ReparentSession(moved, ghost, "claude-sonnet-5-5").Outcome);
+		Assert.Equal(ReparentOutcome.NotInTree, _registry.ReparentSession(ghost, null, null).Outcome);
 
 		Assert.Null(moved.SupervisorNodeId);
 		Assert.Null(moved.ModelId);
 		Assert.Equal(saves, _settings.SaveCount);
 		Assert.Empty(_events);
+	}
+
+	[Fact]
+	public void Reparent_SessionGotAWorker_RefusedUnderTheLock_NothingChanged()
+	{
+		var dir = Dir();
+		var supervisor = _registry.AddSession(dir, "Sup");
+		var moved      = _registry.AddSession(dir, "Moved");
+		var worker     = _registry.AddSession(dir, "Worker");
+		worker.SupervisorNodeId   = moved.NodeId;   // a spawn that landed after the caller counted no workers
+		worker.OrchestrationDepth = 1;
+		var saves = _settings.SaveCount;
+		_events.Clear();
+
+		var result = _registry.ReparentSession(moved, supervisor, "claude-sonnet-5-5");
+
+		Assert.Equal(new ReparentResultModel(ReparentOutcome.HasWorkers, WorkerCount: 1), result);
+		Assert.Null(moved.SupervisorNodeId);
+		Assert.Equal(0, moved.OrchestrationDepth);
+		Assert.Null(moved.ModelId);
+		Assert.Equal(1, worker.OrchestrationDepth);
+		Assert.Equal(saves, _settings.SaveCount);
+		Assert.Empty(_events);
+		Assert.Empty(_settingsEvents);
+	}
+
+	[Fact]
+	public void Reparent_DepthReadUnderTheLock_BeyondTheLimit_Refused_NothingChanged()
+	{
+		var dir = Dir();
+		var supervisor = _registry.AddSession(dir, "Sup");
+		var moved      = _registry.AddSession(dir, "Moved");
+		supervisor.OrchestrationDepth = Constants.Agent.MaxOrchestrationDepth;   // it got deeper since the caller read it
+		var saves = _settings.SaveCount;
+		_events.Clear();
+
+		var result = _registry.ReparentSession(moved, supervisor, null);
+
+		Assert.Equal(new ReparentResultModel(ReparentOutcome.DepthLimit, SupervisorDepth: Constants.Agent.MaxOrchestrationDepth), result);
+		Assert.Null(moved.SupervisorNodeId);
+		Assert.Equal(0, moved.OrchestrationDepth);
+		Assert.Equal(saves, _settings.SaveCount);
+		Assert.Empty(_events);
+
+		supervisor.OrchestrationDepth = Constants.Agent.MaxOrchestrationDepth - 1;   // exactly at the limit is allowed
+		Assert.Equal(ReparentOutcome.Moved, _registry.ReparentSession(moved, supervisor, null).Outcome);
+		Assert.Equal(Constants.Agent.MaxOrchestrationDepth, moved.OrchestrationDepth);
 	}
 }

@@ -422,18 +422,18 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 
 	// ---- TC.DOM.34 to TC.DOM.36 ----
 
-	private static readonly string[] FiveTools = ["spawn_session", "orchestrate_parallel", "orchestrate_pipeline", "set_session_model", "create_session", "move_session"];
+	private static readonly string[] ModelChoosingTools = ["spawn_session", "orchestrate_parallel", "orchestrate_pipeline", "set_session_model", "create_session", "move_session"];
 	private static readonly string[] ThreeWorkerTools = ["spawn_session", "orchestrate_parallel", "orchestrate_pipeline"];
 
 	private static JsonNode Tool(string name) => ToolsList()["tools"]!.AsArray().Single(t => t!["name"]!.GetValue<string>() == name)!;
 
 	[Fact]
-	public void TC_DOM_34_the_five_descriptions_end_with_the_provider_guidance_and_are_the_same_for_every_caller()
+	public void TC_DOM_34_the_model_choosing_descriptions_end_with_the_provider_guidance_and_are_the_same_for_every_caller()
 	{
 		const string guidance = "Choose models with list_models. Stay with your own provider's models, and local models, whenever they can do the task. If only another provider's model can do it (for example, your provider's models would refuse the task), do not choose one yourself: ask the user to decide and to name the exact model (post_attention; a worker tells its supervisor), then use that model.";
 
 		Assert.Equal(guidance, Constants.Agent.ProviderGuidance);
-		foreach (var name in FiveTools)
+		foreach (var name in ModelChoosingTools)
 			Assert.EndsWith(guidance, Tool(name)["description"]!.GetValue<string>());
 
 		Assert.Equal(ToolsList().ToJsonString(), ToolsList().ToJsonString());   // built from constants: no per-caller text

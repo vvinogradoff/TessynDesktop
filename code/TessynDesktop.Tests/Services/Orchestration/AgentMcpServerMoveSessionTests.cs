@@ -62,6 +62,44 @@ public sealed class AgentMcpServerMoveSessionTests : IAsyncLifetime
 		Assert.Equal(model, node.ModelId);
 	}
 
+	// The real tree.snapshot and tree.workers over the same registry (FR.15.24, TC.15.12).
+	private TdcpDispatcher TreeRpc()
+	{
+		var activity = new ActivityByNodeService();
+		var states   = new SessionStateBuilder(_e.Registry, TestEngines.Claude(new FakeStreamingManagerForTurnService()), new FakeAttentionService(), activity);
+		return new TdcpDispatcher(
+		[
+			new TreeRemoteRpcModule(new RemoteTreeReader(_e.F.Settings), _e.Registry, states, activity, new TreeVersionTracker(), new FakeDirectoryLabelService(),
+				new InProcFakeIndexService(), new FakeSessionSearchService()),
+		]);
+	}
+
+	private async Task<JsonNode> Rpc(string method, string paramsJson = "{}")
+	{
+		var request  = $$"""{"jsonrpc":"2.0","id":1,"method":"{{method}}","params":{{paramsJson}}}""";
+		var response = await TreeRpc().HandleTextAsync(request, TdcpTransport.Relay, CancellationToken.None);
+		return response["result"] ?? throw new InvalidOperationException("Unexpected error response: " + response["error"]);
+	}
+
+	/// <summary>The top-level rows of tree.snapshot: id to workerCount.</summary>
+	private async Task<Dictionary<string, int>> SnapshotRows()
+	{
+		var result = await Rpc("tree.snapshot");
+		return result["directories"]!.AsArray()
+			.SelectMany(d => d!["sessions"]!.AsArray())
+			.ToDictionary(n => n!["id"]!.GetValue<string>(), n => n!["workerCount"]?.GetValue<int>() ?? 0);
+	}
+
+	private async Task<List<string>> WorkersRpc(SessionNodeModel supervisor)
+	{
+		var result = await Rpc("tree.workers", $$"""{"supervisorId":"{{supervisor.NodeId}}"}""");
+		return result["workers"]!.AsArray().Select(n => n!["id"]!.GetValue<string>()).ToList();
+	}
+
+	private async Task<List<string>> ListLines(SessionNodeModel caller) =>
+		TextOf(await _e.Call("list_sessions", Args(), caller)).Split('\n').ToList();
+
+
 	// ---- TC.15.10 ----
 
 	[Fact]
@@ -489,6 +527,98 @@ public sealed class AgentMcpServerMoveSessionTests : IAsyncLifetime
 		Assert.Equal(Constants.SessionEngines.Codex, gpt.EngineId);
 	}
 
+	[Fact]
+	public async Task MoveSession_PromoteDepth2Worker_FieldsReset()
+	{
+		var mid    = _e.AddWorker(_e.Cl, "Mid", Sonnet);
+		var worker = _e.AddWorker(mid, "Deep", Sonnet);
+		Assert.Equal(2, worker.OrchestrationDepth);
+
+		var text = TextOf(await Move(_e.Cl, worker, "top"));
+
+		Assert.Equal($"Moved 'Deep' ({worker.NodeId}): now a top-level session.", text);
+		Assert.Null(worker.SupervisorNodeId);
+		Assert.Equal(0, worker.OrchestrationDepth);
+		AssertUnchanged(mid, _e.Cl.NodeId, 1, Sonnet);
+	}
+
+	[Fact]
+	public async Task MoveSession_GptSessionUnderGptSupervisor_NoModel_Allowed()
+	{
+		var gpt = Top("G", "gpt-x-luna");
+		gpt.EngineId = Constants.SessionEngines.Codex;
+
+		var text = TextOf(await Move(_e.Cl, gpt, _e.Gp.NodeId));
+
+		Assert.Equal($"Moved 'G' ({gpt.NodeId}): now a worker of 'Gp' ({_e.Gp.NodeId}), depth 1.", text);
+		Assert.Equal(_e.Gp.NodeId, gpt.SupervisorNodeId);
+		Assert.Equal("gpt-x-luna", gpt.ModelId);
+		Assert.Equal(Constants.SessionEngines.Codex, gpt.EngineId);
+	}
+
+	[Fact]
+	public async Task MoveSession_RunningTarget_Refused_WithoutTakingTheLock()
+	{
+		var target = Top("T", Sonnet);
+		_e.Registry.SetSessionRunning(target.NodeId, true);   // the early IsSessionRunning return
+		try
+		{
+			Assert.Equal("'T' is busy; stop it or wait for its turn to finish.", await MoveError(_e.Cl, target, _e.Cl.NodeId));
+			AssertUnchanged(target, null, 0, Sonnet);
+			Assert.Empty(_e.Files.Appended);
+		}
+		finally
+		{
+			_e.Registry.SetSessionRunning(target.NodeId, false);
+		}
+
+		var turnLock = _e.Turns.GetTurnLock(target.NodeId);
+		Assert.True(turnLock.Wait(0), "the lock was never taken");
+		turnLock.Release();
+
+		await Move(_e.Cl, target, _e.Cl.NodeId);
+		Assert.Equal(_e.Cl.NodeId, target.SupervisorNodeId);
+	}
+
+	[Fact]
+	public async Task MoveSession_SessionGotAWorkerBeforeTheApply_RefusedByTheRegistryRecheck()
+	{
+		var target = Top("T", Sonnet);
+		// A spawn lands between the tool's early checks and its apply step: the turn lock is asked for in between.
+		_e.Turns.OnGetTurnLock = id =>
+		{
+			if (id == target.NodeId)
+				_e.AddWorker(target, "Late", Haiku);
+		};
+
+		Assert.Equal("'T' has 1 worker(s); only a session without workers can be moved.", await MoveError(_e.Cl, target, _e.Cl.NodeId));
+
+		_e.Turns.OnGetTurnLock = null;
+		AssertUnchanged(target, null, 0, Sonnet);
+		Assert.Empty(_e.Files.Appended);
+		var turnLock = _e.Turns.GetTurnLock(target.NodeId);
+		Assert.True(turnLock.Wait(0), "the lock is released after the refusal");
+		turnLock.Release();
+	}
+
+	[Fact]
+	public async Task MoveSession_SupervisorDeeperBeforeTheApply_RefusedByTheRegistryRecheck()
+	{
+		var supervisor = Top("Sup", Sonnet);
+		var target     = Top("T", Sonnet);
+		_e.Turns.OnGetTurnLock = id =>
+		{
+			if (id == target.NodeId)
+				supervisor.OrchestrationDepth = Constants.Agent.MaxOrchestrationDepth;   // it was moved deep meanwhile
+		};
+
+		Assert.Equal("Orchestration depth limit exceeded (max 5). This session is at depth 5.", await MoveError(_e.Cl, target, supervisor.NodeId));
+
+		_e.Turns.OnGetTurnLock = null;
+		AssertUnchanged(target, null, 0, Sonnet);
+		Assert.Empty(_e.Files.Appended);
+	}
+
 	// ---- TC.15.12 ----
 
 	[Fact]
@@ -552,21 +682,35 @@ public sealed class AgentMcpServerMoveSessionTests : IAsyncLifetime
 	public async Task MoveSession_Promoted_NowTopLevelEverywhere()
 	{
 		var worker = _e.AddWorker(_e.Cl, "W", Sonnet);
-		var before = _e.Count;
+		var short8 = ShortOf(worker);
+
+		// Before: the worker nests under the caller everywhere.
+		var rowsBefore = await SnapshotRows();
+		Assert.DoesNotContain(worker.NodeId, rowsBefore.Keys);
+		Assert.Equal(1, rowsBefore[_e.Cl.NodeId]);
+		Assert.Equal([worker.NodeId], await WorkersRpc(_e.Cl));
+		var rowBefore = (await ListLines(_e.Cl)).Single(l => l.TrimStart().StartsWith(short8));
+		Assert.True(rowBefore.Length > rowBefore.TrimStart().Length, "the worker row is indented under its supervisor");
 
 		await Move(_e.Cl, worker, "top");
 
-		// list_sessions: the row carries no "worker of" flag any more.
-		var list = TextOf(await _e.Call("list_sessions", Args(), _e.Cl));
-		var row  = list.Split('\n').Single(l => l.Contains(" W "));
-		Assert.DoesNotContain("worker of", row);
+		// tree.snapshot: a top-level row, and the old supervisor has no worker left; tree.workers is empty.
+		var rows = await SnapshotRows();
+		Assert.Contains(worker.NodeId, rows.Keys);
+		Assert.Equal(0, rows[worker.NodeId]);
+		Assert.Equal(0, rows[_e.Cl.NodeId]);
+		Assert.Empty(await WorkersRpc(_e.Cl));
 
-		// tree.snapshot: a top-level row; the old supervisor has no worker.
-		var snapshot = new RemoteTreeReader(_e.F.Settings).Snapshot();
-		Assert.Contains(snapshot.TopLevelSessions(), s => s.NodeId == worker.NodeId);
-		Assert.DoesNotContain(snapshot.AllSessions, s => snapshot.IsWorker(s) && s.SupervisorNodeId == _e.Cl.NodeId);
+		// list_sessions: the row is not indented and carries no "worker of" flag; the caller line of the session itself says top-level.
+		var row = (await ListLines(_e.Cl)).Single(l => l.TrimStart().StartsWith(short8));
+		Assert.Equal(row.TrimStart().Length, row.Length);
+		Assert.DoesNotContain("worker of", row);
+		var you = (await ListLines(worker)).Single(l => l.StartsWith("You: ", StringComparison.Ordinal));
+		Assert.Contains("top-level session in", you);
+		Assert.DoesNotContain("worker (depth", you);
 
 		// create_session and post_attention from it are accepted.
+		var before  = _e.Count;
 		var created = TextOf(await _e.Call("create_session", Args(("name", "Made by W")), worker));
 		Assert.StartsWith("Session 'Made by W' created", created);
 		Assert.Equal(before + 1, _e.Count);
@@ -582,15 +726,23 @@ public sealed class AgentMcpServerMoveSessionTests : IAsyncLifetime
 		var oldSup = Top("OldSup", Sonnet);
 		var newSup = Top("NewSup", Sonnet);
 		var target = Top("T", Sonnet);
+		var short8 = ShortOf(target);
 		await Move(_e.Cl, target, oldSup.NodeId);
+		Assert.Equal([target.NodeId], await WorkersRpc(oldSup));
 
 		await Move(_e.Cl, target, newSup.NodeId);
 
-		var snapshot = new RemoteTreeReader(_e.F.Settings).Snapshot();
-		IEnumerable<string> WorkersOf(SessionNodeModel s) => snapshot.AllSessions.Where(x => snapshot.IsWorker(x) && x.SupervisorNodeId == s.NodeId).Select(x => x.NodeId);
-		Assert.Contains(target.NodeId, WorkersOf(newSup));
-		Assert.DoesNotContain(target.NodeId, WorkersOf(oldSup));
-		Assert.DoesNotContain(snapshot.TopLevelSessions(), s => s.NodeId == target.NodeId);
+		// tree.snapshot: no top-level row for it, the new supervisor counts it and the old one does not; tree.workers agrees.
+		var rows = await SnapshotRows();
+		Assert.DoesNotContain(target.NodeId, rows.Keys);
+		Assert.Equal(1, rows[newSup.NodeId]);
+		Assert.Equal(0, rows[oldSup.NodeId]);
+		Assert.Equal([target.NodeId], await WorkersRpc(newSup));
+		Assert.Empty(await WorkersRpc(oldSup));
+
+		// list_sessions: the caller line of the session itself says worker, depth 1, of its new supervisor.
+		var you = (await ListLines(target)).Single(l => l.StartsWith("You: ", StringComparison.Ordinal));
+		Assert.Contains($"worker (depth 1) of {ShortOf(newSup)}", you);
 
 		var posted = TextOf(await _e.Call("post_attention", Args(("items", new JsonArray(new JsonObject { ["kind"] = "todo", ["title"] = "Do it" }))), target));
 		Assert.Equal(Constants.Attention.WorkerRefusalText, posted);

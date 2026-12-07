@@ -187,7 +187,7 @@ internal sealed class InProcFakeRegistry : ISessionRegistry
     public void InsertSessionIntoGroup(GroupNodeModel parent, SessionNodeModel session, int index)
         => LastInsertSessionIntoGroupArgs = (parent, session, index);
     public bool MoveSession(SessionNodeModel session, DirectoryNodeModel targetDirectory, GroupNodeModel? targetGroup, int index) => throw new System.NotSupportedException();
-    public bool ReparentSession(SessionNodeModel session, SessionNodeModel? newSupervisor, string? modelId) => throw new System.NotSupportedException();
+    public ReparentResultModel ReparentSession(SessionNodeModel session, SessionNodeModel? newSupervisor, string? modelId) => throw new System.NotSupportedException();
     public bool ReorderGroup(DirectoryNodeModel directory, GroupNodeModel? parentGroup, GroupNodeModel group, int index) => throw new System.NotSupportedException();
     public void RaiseTreeModified() { }
     public void RaiseDaemonTreeMutation() { }

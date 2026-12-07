@@ -77,8 +77,19 @@ public sealed partial class AgentMcpServer
 
 		// 9. Busy: the turn lock with no wait; the move is applied while it is held.
 		var oldSupervisor = string.IsNullOrEmpty(target.SupervisorNodeId) ? null : _registry.FindModelByNodeId(target.SupervisorNodeId);
-		if (!TryApplyMoveUnderTurnLock(target, newSupervisor, modelChange))
-			throw new McpToolException(string.Format(Constants.MoveSession.BusyFormat, targetName));
+		var moved = TryApplyMoveUnderTurnLock(target, newSupervisor, modelChange)
+		            ?? throw new McpToolException(string.Format(Constants.MoveSession.BusyFormat, targetName));
+
+		// The registry re-checks under its lock what the checks above saw earlier (a spawn or another move may have run in between).
+		switch (moved.Outcome)
+		{
+			case ReparentOutcome.HasWorkers:
+				throw new McpToolException(string.Format(Constants.MoveSession.HasWorkersFormat, targetName, moved.WorkerCount));
+			case ReparentOutcome.DepthLimit:
+				throw new McpToolException(string.Format(Constants.MoveSession.DepthLimitFormat, Constants.Agent.MaxOrchestrationDepth, moved.SupervisorDepth));
+			case ReparentOutcome.NotInTree:
+				throw new McpToolException($"{Constants.MoveSession.SessionNotFoundText}: {target.NodeId}");
+		}
 
 		_log.Information("move_session: {Caller} moved {NodeId} under {Supervisor} (model {Model})",
 			callerNode.NodeId, target.NodeId, newSupervisor?.NodeId ?? Constants.MoveSession.TopWord, modelChange ?? "-");
@@ -154,6 +165,7 @@ public sealed partial class AgentMcpServer
 
 		var supervisorModel = GetCallerEffectiveModel(supervisor);
 		var supervisorTier  = TierOf(supervisorModel);
+		// FR.16.4 / FR.16.10: a session with no resolvable model ("default", no GPT default) runs at DefaultModelTier, so it is checked as such.
 		var sessionTier     = TierOf(null);
 		if (supervisorTier < sessionTier)
 			throw new McpToolException(string.Format(Constants.Agent.TierViolationSpawnFormat,
@@ -167,25 +179,23 @@ public sealed partial class AgentMcpServer
 		return string.IsNullOrEmpty(model) || string.Equals(model, Constants.Remote.DefaultOptionId, StringComparison.OrdinalIgnoreCase) ? null : model;
 	}
 
-	/// <summary>Applies the move while holding the session's turn lock, taken with no wait. False when a turn is running or queued (the lock is held).</summary>
-	private bool TryApplyMoveUnderTurnLock(SessionNodeModel target, SessionNodeModel? newSupervisor, string? modelChange)
+	/// <summary>Applies the move while holding the session's turn lock, taken with no wait. Null when a turn is running or queued (the lock is held).</summary>
+	private ReparentResultModel? TryApplyMoveUnderTurnLock(SessionNodeModel target, SessionNodeModel? newSupervisor, string? modelChange)
 	{
 		if (_registry.IsSessionRunning(target.NodeId))
-			return false;
+			return null;
 
 		var turnLock = _turnService.Value.GetTurnLock(target.NodeId);
 		if (!turnLock.Wait(0))
-			return false;
+			return null;
 
 		try
 		{
 			// A turn that started between the two checks has set the running flag by now.
 			if (_registry.IsSessionRunning(target.NodeId))
-				return false;
+				return null;
 
-			if (!_registry.ReparentSession(target, newSupervisor, modelChange))
-				throw new McpToolException($"{Constants.MoveSession.SessionNotFoundText}: {target.NodeId}");
-			return true;
+			return _registry.ReparentSession(target, newSupervisor, modelChange);
 		}
 		finally
 		{

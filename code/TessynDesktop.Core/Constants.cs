@@ -922,7 +922,7 @@ SESSION TRANSCRIPT TO COMPACT:
 		/// <summary>FR.16.2: the tier refusal of a worker spawn. {0} caller tier name, {1} model tier name, {2} caller model (or <c>default</c>), {3} requested model.</summary>
 		public const string TierViolationSpawnFormat = "Tier violation: a {0} session cannot spawn a {1} worker. Caller model: '{2}', requested: '{3}'.";
 
-		/// <summary>FR.16.15: the last sentences of the descriptions of spawn_session, orchestrate_parallel, orchestrate_pipeline, set_session_model and create_session.</summary>
+		/// <summary>FR.16.15: the last sentences of the descriptions of spawn_session, orchestrate_parallel, orchestrate_pipeline, set_session_model, create_session and move_session.</summary>
 		public const string ProviderGuidance = "Choose models with list_models. Stay with your own provider's models, and local models, whenever they can do the task. If only another provider's model can do it (for example, your provider's models would refuse the task), do not choose one yourself: ask the user to decide and to name the exact model (post_attention; a worker tells its supervisor), then use that model.";
 
 		/// <summary>Rows per <c>list_sessions</c> page when the caller gives no <c>limit</c> (FR.15.13).</summary>

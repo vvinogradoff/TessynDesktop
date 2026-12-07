@@ -614,15 +614,24 @@ public sealed class SessionRegistry : ISessionRegistry
         return true;
     }
 
-    public bool ReparentSession(SessionNodeModel session, SessionNodeModel? newSupervisor, string? modelId)
+    public ReparentResultModel ReparentSession(SessionNodeModel session, SessionNodeModel? newSupervisor, string? modelId)
     {
         lock (_appSettings.SyncRoot)
         {
             if (FindModelByNodeId(session.NodeId) is null || (newSupervisor != null && FindModelByNodeId(newSupervisor.NodeId) is null))
-                return false;
+                return new ReparentResultModel(ReparentOutcome.NotInTree);
+
+            // A concurrent spawn or move may have given the session a worker since the caller looked: its workers' depths would go stale.
+            var workers = SnapshotSessionsForListing().Count(s => string.Equals(s.SupervisorNodeId, session.NodeId, StringComparison.OrdinalIgnoreCase));
+            if (workers > 0)
+                return new ReparentResultModel(ReparentOutcome.HasWorkers, WorkerCount: workers);
+
+            var depth = newSupervisor == null ? 0 : newSupervisor.OrchestrationDepth + 1;
+            if (depth > Constants.Agent.MaxOrchestrationDepth)
+                return new ReparentResultModel(ReparentOutcome.DepthLimit, SupervisorDepth: newSupervisor!.OrchestrationDepth);
 
             session.SupervisorNodeId   = newSupervisor?.NodeId;
-            session.OrchestrationDepth = newSupervisor == null ? 0 : newSupervisor.OrchestrationDepth + 1;
+            session.OrchestrationDepth = depth;
             if (!string.IsNullOrEmpty(modelId))
                 session.ModelId = modelId;
             _appSettings.Save();
@@ -632,7 +641,7 @@ public sealed class SessionRegistry : ISessionRegistry
         RaiseDaemonTreeMutation();
         if (!string.IsNullOrEmpty(modelId))
             RaiseSessionSettingsChanged(session.NodeId);
-        return true;
+        return new ReparentResultModel(ReparentOutcome.Moved);
     }
 
     public void RaiseTreeModified() => Raise(new TreeChangedEventArgs { Kind = TreeChangeKind.SettingsModified });
