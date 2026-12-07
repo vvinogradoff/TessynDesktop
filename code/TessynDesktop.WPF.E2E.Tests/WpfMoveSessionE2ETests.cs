@@ -10,8 +10,7 @@ namespace TessynDesktop.WPF.E2E.Tests;
 
 /// <summary>
 /// End to end for a re-parented session in the WPF client (FR.15.24 <c>move_session</c>, TC.15.14, UC.15.5/UC.15.6): the BUILT WPF app against a real loopback daemon with the real tree
-/// module and registry. The test sets what a move sets (<c>SupervisorNodeId</c>, <c>OrchestrationDepth</c>) and raises the events a move raises (<c>RaiseTreeModified</c>, then
-/// <c>RaiseDaemonTreeMutation</c>, which the stand-in publisher turns into <c>tree.changed</c>). Rows are told apart by their order: a supervisor's open worker list follows the
+/// module and registry. The test calls <c>SessionRegistry.ReparentSession</c> (what <c>move_session</c> calls) and the real <see cref="RemoteNotificationPublisher"/> turns the events into <c>tree.changed</c>. Rows are told apart by their order: a supervisor's open worker list follows the
 /// supervisor's row, and the top-level sessions follow it in registration order.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
@@ -36,6 +35,8 @@ public sealed class WpfMoveSessionE2ETests : IDisposable
 	private readonly SessionNodeModel _workerA;
 	private readonly SessionNodeModel _workerB;
 	private readonly SessionNodeModel _loose;
+	private readonly InProcDaemonClient _daemonClient;
+	private readonly RemoteNotificationPublisher _publisher;
 
 	public WpfMoveSessionE2ETests()
 	{
@@ -56,17 +57,14 @@ public sealed class WpfMoveSessionE2ETests : IDisposable
 		var activity = new ActivityByNodeService();
 		var states = new SessionStateBuilder(_env.Registry, TestEngines.Claude(_env.Streaming), _env.Attention, activity);
 		var versions = new TreeVersionTracker();
-		// What the daemon's notification publisher does: a structural change of the tree is a new tree version, and tree.changed follows the daemon-mutation event.
-		_env.Registry.TreeChanged += (_, e) =>
-		{
-			if (e.Kind != TreeChangeKind.DaemonMutation && e.Kind != TreeChangeKind.SessionIsRunningChanged)
-				versions.Increment();
-			else if (e.Kind == TreeChangeKind.DaemonMutation)
-				_host!.Bus.Publish(RemoteProtocol.Events.TreeChanged, new TreeChangedPayload(versions.Current));
-		};
 		var tree = new TreeRemoteRpcModule(new RemoteTreeReader(_env.Settings), _env.Registry, states, activity, versions,
 			new FakeDirectoryLabelService(), new InProcFakeIndexService(), new FakeSessionSearchService());
 		_host = new ClientTestHost((run, log) => new TdcpDispatcher([new ClientRpcModule(runInfo: run, eventLog: log), _env.Module, tree]));
+
+		// The daemon's real notification publisher over the real registry (through the in-process daemon client): the move's events become tree.changed exactly as in production.
+		_daemonClient = new InProcDaemonClient(_env.Registry, new InProcFakeTurnService(), new InProcFakeScheduler(), _env.Files, new InProcFakeIndexService(), _env.Attention, _env.Tags);
+		_publisher = new RemoteNotificationPublisher(_daemonClient, _env.Files, _host.Bus, versions, _env.Epochs, states);
+		_publisher.Start();
 
 		var tokens = new TdcpTokenStore(Path.Combine(_root, "tdcp-token.dat"));
 		tokens.Save(ClientTestHost.Token);
@@ -82,6 +80,8 @@ public sealed class WpfMoveSessionE2ETests : IDisposable
 
 	public void Dispose()
 	{
+		_publisher.Stop();
+		_daemonClient.Dispose();
 		_host.Dispose();
 		_env.Dispose();
 		try
@@ -107,19 +107,9 @@ public sealed class WpfMoveSessionE2ETests : IDisposable
 		Assert.True(await _rows.WaitForOrderAsync(process, names, StepTimeout), $"{what}: the rows never came in the order {string.Join(" > ", names)}. Log:\n" + _app.ReadLog());
 	}
 
-	/// <summary>What a move does to the tree, then the events it raises (FR.15.24).</summary>
-	private void Move(SessionNodeModel node, SessionNodeModel? under)
-	{
-		lock (_env.Settings.SyncRoot)
-		{
-			node.SupervisorNodeId = under?.NodeId;
-			node.OrchestrationDepth = under == null ? 0 : under.OrchestrationDepth + 1;
-		}
-
-		_env.Settings.Save();
-		_env.Registry.RaiseTreeModified();
-		_env.Registry.RaiseDaemonTreeMutation();
-	}
+	/// <summary>The move itself: the registry operation <c>move_session</c> calls (sets the fields, saves, raises the tree events).</summary>
+	private void Move(SessionNodeModel node, SessionNodeModel? under) =>
+		Assert.True(_env.Registry.ReparentSession(node, under, modelId: null));
 
 	[Fact]
 	public async Task A_top_level_session_moved_under_an_expanded_supervisor_shows_under_it_and_leaves_the_top_level_rows()
