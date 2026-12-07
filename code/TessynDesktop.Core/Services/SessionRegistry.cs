@@ -614,6 +614,27 @@ public sealed class SessionRegistry : ISessionRegistry
         return true;
     }
 
+    public bool ReparentSession(SessionNodeModel session, SessionNodeModel? newSupervisor, string? modelId)
+    {
+        lock (_appSettings.SyncRoot)
+        {
+            if (FindModelByNodeId(session.NodeId) is null || (newSupervisor != null && FindModelByNodeId(newSupervisor.NodeId) is null))
+                return false;
+
+            session.SupervisorNodeId   = newSupervisor?.NodeId;
+            session.OrchestrationDepth = newSupervisor == null ? 0 : newSupervisor.OrchestrationDepth + 1;
+            if (!string.IsNullOrEmpty(modelId))
+                session.ModelId = modelId;
+            _appSettings.Save();
+        }
+
+        Raise(new TreeChangedEventArgs { Kind = TreeChangeKind.SettingsModified, Session = session });
+        RaiseDaemonTreeMutation();
+        if (!string.IsNullOrEmpty(modelId))
+            RaiseSessionSettingsChanged(session.NodeId);
+        return true;
+    }
+
     public void RaiseTreeModified() => Raise(new TreeChangedEventArgs { Kind = TreeChangeKind.SettingsModified });
 
     public void RaiseDaemonTreeMutation() => Raise(new TreeChangedEventArgs { Kind = TreeChangeKind.DaemonMutation });

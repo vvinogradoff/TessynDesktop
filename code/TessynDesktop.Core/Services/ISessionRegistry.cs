@@ -151,6 +151,14 @@ public interface ISessionRegistry
     /// </summary>
     bool ReorderGroup(DirectoryNodeModel directory, GroupNodeModel? parentGroup, GroupNodeModel group, int index);
 
+    /// <summary>
+    /// Re-parents <paramref name="session"/> in ONE step (one lock, one <c>Save()</c>, FR.15.24): <c>SupervisorNodeId</c> and <c>OrchestrationDepth</c> change together
+    /// (the new supervisor's depth + 1, or none and 0 when <paramref name="newSupervisor"/> is null), and <c>ModelId</c> too when <paramref name="modelId"/> is given.
+    /// The node keeps its place in its list. Raises <see cref="TreeChangeKind.SettingsModified"/>, then <see cref="TreeChangeKind.DaemonMutation"/>, and the
+    /// session-settings event when the model was set. Returns false, changing nothing, when the session or the supervisor is not in the tree.
+    /// </summary>
+    bool ReparentSession(SessionNodeModel session, SessionNodeModel? newSupervisor, string? modelId);
+
     /// <summary>Raises <see cref="TreeChangeKind.SettingsModified"/> after a change to tree data that bypassed the registry (a directory's local tool profile).</summary>
     void RaiseTreeModified();
 

@@ -49,7 +49,11 @@ internal sealed class FakeSessionFileService : ISessionFileService
         ReadEntriesCalls++;
         return Entries.TryGetValue(fileName, out var entries) ? entries : Array.Empty<SessionEntryModel>();
     }
-    public void AppendMessage(string fileName, string role, string content, string? profileName = null, string? modelId = null, string? effort = null, string? source = null) { }
+    /// <summary>Every message appended, in order: file name, role, content (FR.15.24).</summary>
+    public List<(string FileName, string Role, string Content)> Appended { get; } = new();
+
+    public void AppendMessage(string fileName, string role, string content, string? profileName = null, string? modelId = null, string? effort = null, string? source = null) =>
+        Appended.Add((fileName, role, content));
     public void AppendCompactionSeparator(string fileName) { }
     public string GetFullPath(string fileName) => fileName;
     public void RewriteSessionFile(string fileName, string content) { }

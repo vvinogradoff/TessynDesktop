@@ -422,7 +422,7 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 
 	// ---- TC.DOM.34 to TC.DOM.36 ----
 
-	private static readonly string[] FiveTools = ["spawn_session", "orchestrate_parallel", "orchestrate_pipeline", "set_session_model", "create_session"];
+	private static readonly string[] FiveTools = ["spawn_session", "orchestrate_parallel", "orchestrate_pipeline", "set_session_model", "create_session", "move_session"];
 	private static readonly string[] ThreeWorkerTools = ["spawn_session", "orchestrate_parallel", "orchestrate_pipeline"];
 
 	private static JsonNode Tool(string name) => ToolsList()["tools"]!.AsArray().Single(t => t!["name"]!.GetValue<string>() == name)!;
