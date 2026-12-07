@@ -202,7 +202,12 @@ QA's traceability table, TC to test, is in `.orch-work/150-fr36-qa.md`. It is no
   - TC_CX_40 failed once, as it also did before FR.36 (ISSUE.017).
   - The elevated rerun `e8fa1a5e` passed 3 of 3: TC.RCV.50 in 49 s, TC.RCV.51 in 62 s, and TC_CX_40.
   - The host tests are WebView2-free. They can run without elevation through `tools\e2e\Run-WpfE2E.ps1 -Hidden --no-build --filter "FullyQualifiedName~HostInterruptedTurnsE2ETests"`.
-- **Manual, still to do:** TC.RCV.53 (a PC restart during a real two-worker orchestration), TC.RCV.54 (a streaming session with a background task across a restart), TC.RCV.55 (a Codex worker across a restart).
+- **Manual, TC.RCV.53 passed on 2026-12-07.** A real PC restart interrupted two Haiku workers of a supervisor during a 9-minute command.
+  - The journal froze at the shutdown query.
+  - After the start, recovery resumed both with the reason "the PC restarted".
+  - Both transcripts show the SYSTEM line and the RESUMED entry.
+  - The supervisor received both results as "resumed after a restart".
+- **Manual, still to do:** TC.RCV.54 (a streaming session with a background task across a restart) and TC.RCV.55 (a Codex worker across a restart).
 - **Flaky under load** (ISSUE.017): a few tests failed in full-suite runs and passed alone.
   - `ReleaseDaemonTests.TC_REL_21` failed alone on the review-fix branch, which did not yet have ISSUE.017's fix for it. On `feat/fr36` with that fix, the WPF suite passed 3241 of 3241.
   - The one core failure on `9035fee5`, a notification-ack timeout under load, is listed in ISSUE.017.

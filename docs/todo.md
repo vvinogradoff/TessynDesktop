@@ -1450,7 +1450,13 @@ Architect decisions A11 (Q1–Q10) of 2026-12-03 and the supervisor's calls S1�
   - Core, WPF and web suites are green.
   - WPF E2E: run `0fd2e889` 219/222 (a harness bug in the host tests, fixed; one known TC_CX_40 flake), rerun `e8fa1a5e` 3/3.
 - [DONE] An independent code review (0 high, 5 medium, 6 low). The mediums and L1, L2, L5 are fixed; M5 is unchanged on purpose; L3, L4 and L6 are known limits in the summary.
-- [ ] The manual checks: a PC restart during a real two-worker orchestration, a streaming session with a background task, a Codex worker (FR.36.10, TC.RCV.53–55)
+- [DONE] Manual check TC.RCV.53 (2026-12-07): a real PC restart while two Haiku workers of a supervisor ran a 9-minute command.
+  - At 14:48:09 the journal froze at the shutdown query.
+  - About 16 s after the 14:51:23 start, recovery decided both workers with the reason "the PC restarted" and resumed them as attempt 1.
+  - Both transcripts got the SYSTEM line and a `[Resumed]` USER entry with `source="resumed"`.
+  - Both results reached the supervisor with the note "Worker '...' result (resumed after a restart)", and the journal was empty afterwards.
+  - The freeze line was logged twice, 19 ms apart. That is harmless: the freeze is idempotent.
+- [ ] The manual checks TC.RCV.54 (a streaming session with a background task) and TC.RCV.55 (a Codex worker) (FR.36.10)
 - [ ] The web client deploy: the **Resumed** label of Tessyn Web goes live with the next deploy of the web client
 
 ## ISSUE.017 — Tests that fail only under full-suite load
