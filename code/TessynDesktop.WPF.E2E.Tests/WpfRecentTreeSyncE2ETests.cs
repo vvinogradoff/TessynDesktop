@@ -9,14 +9,17 @@ namespace TessynDesktop.WPF.E2E.Tests;
 
 /// <summary>
 /// End to end for FR.9.6 / FR.1.15 (ISSUE.495): picking a session in the Recent dropdown selects it in the session tree, expands its collapsed ancestors and
-/// scrolls the tree so its row is visible, as a click on the tree row would. The BUILT WPF app runs against a real loopback daemon; the tree rows are read
-/// through UI Automation (selected state and position against the list that holds them).
+/// scrolls the tree so its row is visible, as a click on the tree row would. The same for a session picked in the Recent tab, whose pick happens while the
+/// Sessions tab is behind it: the tree shows the row when the Sessions tab comes back (TC.RT.19). The BUILT WPF app runs against a real loopback daemon; the
+/// tree rows are read through UI Automation (selected state and position against the list that holds them).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 [Collection("wpf-app-e2e")]
 public sealed class WpfRecentTreeSyncE2ETests : IDisposable
 {
 	private const int Sessions = 40;
+	private const string SessionsTab = "Sessions";
+	private const string RecentTab = "Recent";
 	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
 	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
 
@@ -44,6 +47,7 @@ public sealed class WpfRecentTreeSyncE2ETests : IDisposable
 		var recent = new RecentTestModule([_deep, _last, .. all.Where(n => n != _deep && n != _last)]);   // the two targets head the dropdown (it lists in the given order), far down the tree
 
 		var activity = new ActivityByNodeService();
+		activity.Set(_last.NodeId, DateTimeOffset.UtcNow.AddMinutes(-5));   // the newest: the first row of the Recent tab (a virtualised list has rows only for what it shows)
 		var states = new SessionStateBuilder(_env.Base.Registry, TestEngines.Claude(new StubStreamingManager()), _env.Attention, activity);
 		var tree = new TreeRemoteRpcModule(new RemoteTreeReader(_env.Base.Settings), _env.Base.Registry, states, activity, new TreeVersionTracker(),
 			new FakeDirectoryLabelService(), new InProcFakeIndexService(), new FakeSessionSearchService());
@@ -160,6 +164,29 @@ public sealed class WpfRecentTreeSyncE2ETests : IDisposable
 			await PickFromDropdownAsync(process, _deep);
 
 			await ExpectSelectedAndVisibleAsync(process, _deep.Name);
+		}
+		finally
+		{
+			_app.Stop(process);
+		}
+	}
+
+	/// <summary>TC.RT.19: the pick in the Recent tab selects the session in the tree behind it; clicking the Sessions tab then shows the tree scrolled to the selected row.</summary>
+	[Fact]
+	public async Task Picking_a_session_far_down_the_tree_in_the_Recent_tab_shows_its_row_when_the_Sessions_tab_comes_back()
+	{
+		using var process = await StartAsync();
+		try
+		{
+			Assert.False(RowState(process, _last.Name).Visible, "Precondition: the last session starts below the visible part of the tree.");
+
+			Assert.True(await _clicker.SelectTabAsync(process, RecentTab, StepTimeout), "The Recent tab was not found. Log:" + Environment.NewLine + _app.ReadLog());
+			Assert.True(await _clicker.ClickAsync(process, "Open " + _last.Name, StepTimeout),
+				$"The row of {_last.Name} was not found in the Recent tab. Log:" + Environment.NewLine + _app.ReadLog());
+			Assert.True(await _app.WaitForLogAsync(process, StepTimeout, $"Session {_last.NodeId} opened"), "The session did not open. Log:" + Environment.NewLine + _app.ReadLog());
+			Assert.True(await _clicker.SelectTabAsync(process, SessionsTab, StepTimeout), "The Sessions tab was not found. Log:" + Environment.NewLine + _app.ReadLog());
+
+			await ExpectSelectedAndVisibleAsync(process, _last.Name);
 		}
 		finally
 		{

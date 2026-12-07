@@ -89,6 +89,12 @@ public sealed partial class TreeViewModel : ObservableObject, IDisposable
 	public event EventHandler<TreeNodeViewModel>? SelectionChanged;
 
 	/// <summary>
+	/// Raised by <see cref="SelectNodeById"/> once the node is selected, also when it already was the selected node (no <see cref="SelectionChanged"/> then): the tree view scrolls
+	/// its row into view, as a pick in the Recent dropdown, the Recent tab or a Tags list requires (FR.1.15).
+	/// </summary>
+	public event EventHandler<TreeNodeViewModel>? RevealRequested;
+
+	/// <summary>
 	/// Raised when the selected node is gone from the tree (deleted here or by another client); the argument is its id. The selection is cleared first.
 	/// A selected worker whose supervisor is not expanded is not counted as gone: workers are only in the tree while loaded.
 	/// </summary>
@@ -138,13 +144,15 @@ public sealed partial class TreeViewModel : ObservableObject, IDisposable
 	/// <summary>The node with this id, or null when it is not in the tree (a worker that was not loaded yet).</summary>
 	public TreeNodeViewModel? FindNode(string nodeId) => _byId.GetValueOrDefault(nodeId);
 
-	/// <summary>Selects a node by id (expanding its ancestors) and raises <see cref="SelectionChanged"/>. False when unknown (e.g. a worker not loaded yet).</summary>
+	/// <summary>Selects a node by id (expanding its ancestors) and raises <see cref="SelectionChanged"/> and <see cref="RevealRequested"/>. False when unknown (e.g. a worker not loaded yet).</summary>
 	public bool SelectNodeById(string nodeId)
 	{
 		if (!RevealNode(nodeId))
 			return false;
 
-		SelectedNode = _byId[nodeId];
+		var node = _byId[nodeId];
+		SelectedNode = node;
+		RevealRequested?.Invoke(this, node);
 		return true;
 	}
 
