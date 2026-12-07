@@ -19,7 +19,8 @@ import { clearDrafts, readJson, removeKey, writeJson } from '../lib/storage';
 import { initialState, reduce } from './appState';
 import type { AppState, PanelTab, SessionTab, TurnSettings } from './appState';
 import { probeViewport, publishEvent, requestComposerFocus } from './bus';
-import { setExpanded } from './expansion';
+import { reloadExpandedWorkers } from '../lib/treeWorkers';
+import { isExpanded, setExpanded } from './expansion';
 
 const PAGE = 50;
 const FETCH_LIMIT = 200;
@@ -126,7 +127,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 	const refreshTree = useCallback(async () => {
 		try {
 			const r = await rpc<TreeSnapshotResult>('tree.snapshot', {});
-			if (r.directories) dispatch({ type: 'tree', directories: r.directories });
+			if (!r.directories) return;
+			// FR.15.24: a moved session changes the worker lists too, so reload the expanded ones with the snapshot.
+			const workers = await reloadExpandedWorkers(r.directories, stateRef.current.workers, (k) => isExpanded(k, false),
+				(supervisorId) => rpc<TreeWorkersResult>('tree.workers', { supervisorId }));
+			dispatch({ type: 'treeSync', directories: r.directories, workers });
 		} catch (e) { fail(e); }
 	}, [fail]);
 

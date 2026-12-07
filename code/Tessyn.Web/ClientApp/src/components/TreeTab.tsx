@@ -8,6 +8,7 @@ import type { ProjChild } from '../lib/searchProjection';
 import { effectiveState } from '../state/appState';
 import { useApp } from '../state/AppContext';
 import { isExpanded, toggleExpanded, useExpansionVersion } from '../state/expansion';
+import { supervisorKey } from '../lib/treeWorkers';
 import { actionKeys } from '../lib/delivery';
 import { NameDialog } from './Dialogs';
 import { SessionRow } from './SessionRow';
@@ -58,7 +59,7 @@ export function TreeTab({ active, nowMs }: { active: boolean; nowMs: number }) {
 
 	const renderSession = (s: TreeSessionDto, indent: number, workers?: TreeSessionDto[]) => {
 		const st = effectiveState(state, s.state);
-		const supKey = `sup:${s.id}`;
+		const supKey = supervisorKey(s.id);
 		const expanded = workers ? true : isExpanded(supKey, false);
 		const shownWorkers = workers ?? (expanded ? state.workers[s.id] ?? [] : []);
 		const trailing = (

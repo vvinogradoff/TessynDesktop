@@ -81,6 +81,8 @@ export type Action =
 	| { type: 'hello'; hello: HelloResult }
 	| { type: 'tree'; directories: TreeDirectoryDto[] }
 	| { type: 'workers'; supervisorId: string; workers: TreeSessionDto[] }
+	/** A tree refresh: the snapshot and the whole worker cache (lists of collapsed supervisors dropped). */
+	| { type: 'treeSync'; directories: TreeDirectoryDto[]; workers: Record<string, TreeSessionDto[]> }
 	| { type: 'catalog'; catalog: CatalogResult }
 	| { type: 'sessionChanged'; state: SessionStateDto }
 	| { type: 'panel'; open: boolean }
@@ -158,6 +160,7 @@ export function reduce(s: AppState, a: Action): AppState {
 			return { ...s, codex: a.hello.codex ?? null, serverOffsetMs: Number.isNaN(t) ? s.serverOffsetMs : t - Date.now() };
 		}
 		case 'tree': return { ...s, tree: a.directories, treeLoaded: true, states: {} };
+		case 'treeSync': return { ...s, tree: a.directories, treeLoaded: true, states: {}, workers: a.workers };
 		case 'workers': return { ...s, workers: { ...s.workers, [a.supervisorId]: a.workers } };
 		case 'catalog': return { ...s, catalog: a.catalog };
 		case 'sessionChanged': return applySessionChanged(s, a.state);
