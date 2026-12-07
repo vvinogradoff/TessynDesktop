@@ -14,8 +14,9 @@ public sealed class PushTests
 
 	private static object Subscription(string endpoint = Endpoint) => new { endpoint, keys = new { p256dh = "BPublicKeyValue", auth = "authSecret" } };
 
-	private static string Posted(string kind, string itemId = "A1", string title = "Pick one", string nodeId = "n1", string session = "Build") =>
-		$"[{{\"method\":\"attention.posted\",\"params\":{{\"nodeId\":\"{nodeId}\",\"sessionName\":\"{session}\",\"itemId\":\"{itemId}\",\"number\":1,\"kind\":\"{kind}\",\"title\":\"{title}\"}}}}]";
+	private static string Posted(string kind, string itemId = "A1", string title = "Pick one", string nodeId = "n1", string session = "Build", bool? desktopAway = null) =>
+		$"[{{\"method\":\"attention.posted\",\"params\":{{\"nodeId\":\"{nodeId}\",\"sessionName\":\"{session}\",\"itemId\":\"{itemId}\",\"number\":1,\"kind\":\"{kind}\",\"title\":\"{title}\""
+		+ (desktopAway is { } away ? $",\"desktopAway\":{(away ? "true" : "false")}" : string.Empty) + "}}]";
 
 	private static async Task<(TessynWebFactory Factory, FakePushSender Sender, HttpClient Browser)> StartAsync(Action<TessynWebFactory>? configure = null)
 	{
@@ -166,6 +167,58 @@ public sealed class PushTests
 			var sent = await sender.WaitForAsync(1);
 
 			Assert.Equal(urgent, Assert.Single(sent).Message.IsUrgent);
+		}
+	}
+
+	[Fact]
+	public async Task An_item_posted_while_the_desktop_is_away_pushes()
+	{
+		var (factory, sender, browser) = await StartAsync();
+		using (factory)
+		using (browser)
+		{
+			await browser.PostAsJsonAsync(Constants.Push.SubscribePath, Subscription());
+			await using var daemon = await FakeDaemon.ConnectAsync(factory);
+
+			await daemon.PostEventsAsync(Posted("ask", desktopAway: true));
+			var sent = await sender.WaitForAsync(1);
+
+			Assert.Equal("A1", Assert.Single(sent).Message.ItemId);
+		}
+	}
+
+	[Fact]
+	public async Task An_item_posted_while_the_desktop_is_present_does_not_push_and_a_later_away_item_does()
+	{
+		var (factory, sender, browser) = await StartAsync();
+		using (factory)
+		using (browser)
+		{
+			await browser.PostAsJsonAsync(Constants.Push.SubscribePath, Subscription());
+			await using var daemon = await FakeDaemon.ConnectAsync(factory);
+
+			await daemon.PostEventsAsync(Posted("critical", itemId: "A1", desktopAway: false));
+			await daemon.PostEventsAsync(Posted("ask", itemId: "A2", desktopAway: true));
+			var sent = await sender.WaitForAsync(2, TimeSpan.FromSeconds(1));
+
+			Assert.Equal("A2", Assert.Single(sent).Message.ItemId);
+		}
+	}
+
+	[Fact]
+	public async Task An_item_without_the_desktop_stamp_of_an_older_daemon_pushes_as_before()
+	{
+		var (factory, sender, browser) = await StartAsync();
+		using (factory)
+		using (browser)
+		{
+			await browser.PostAsJsonAsync(Constants.Push.SubscribePath, Subscription());
+			await using var daemon = await FakeDaemon.ConnectAsync(factory);
+
+			await daemon.PostEventsAsync(Posted("ask"));
+			var sent = await sender.WaitForAsync(1);
+
+			Assert.Equal("A1", Assert.Single(sent).Message.ItemId);
 		}
 	}
 

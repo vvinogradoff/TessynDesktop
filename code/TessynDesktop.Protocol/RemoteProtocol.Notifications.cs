@@ -16,6 +16,13 @@ public static partial class RemoteProtocol
 		public const string RegisterMethod = "client.register";
 
 		/// <summary>
+		/// <c>client.setPresence { clientId, away }</c> answers <c>{ ok }</c>: a desktop client reports whether its screensaver covers the window. The daemon stamps
+		/// <c>desktopAway</c> on <c>attention.posted</c> (the phone is pushed only while the desktop is away). Reported on connect, on reconnect and on every change;
+		/// the report counts only while a stream with the same <c>clientId</c> is open. Loopback only.
+		/// </summary>
+		public const string SetPresenceMethod = "client.setPresence";
+
+		/// <summary>
 		/// Notification <c>{ notificationId, nodeId?, title, message, kind, raisedUtc }</c>, published beside every desktop notification the host would show. Local
 		/// stream only. A client that presents <c>toast</c> shows it, then acknowledges it (<see cref="AckMethod"/>); it drops a replayed one older than
 		/// <see cref="MaxReplayAge"/>.

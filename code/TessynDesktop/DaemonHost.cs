@@ -461,6 +461,7 @@ public sealed class DaemonHost
 		// Package J2: the host's toast and completion sound stay silent while a connected client has registered to present them
 		// (notifications.local). The presence registry is a singleton: registrations and open streams must be one shared state.
 		services.AddSingleton<IClientPresenceRegistry, ClientPresenceRegistry>();
+		services.AddSingleton<IDesktopPresence>(sp => (ClientPresenceRegistry)sp.GetRequiredService<IClientPresenceRegistry>()); // the same state: desktop screensaver reports ride on the client stream
 		services.AddSingleton<WindowsNotificationService>();
 		services.AddSingleton<INotificationAckBook, NotificationAckBook>();
 		services.AddSingleton<INotificationService>(sp => new NotificationFanOut(

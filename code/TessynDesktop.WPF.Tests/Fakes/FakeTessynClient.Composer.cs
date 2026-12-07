@@ -131,6 +131,18 @@ public sealed partial class FakeTessynClient
 		return Task.FromResult(new ClientRegisterResult(true));
 	}
 
+	/// <summary>The values passed to <see cref="ClientSetPresenceAsync"/>, in order.</summary>
+	public List<bool> PresenceReports { get; } = [];
+
+	public Task<ClientRegisterResult> ClientSetPresenceAsync(bool away, CancellationToken cancellationToken = default)
+	{
+		Record("client.setPresence:" + away);
+		lock (PresenceReports)
+			PresenceReports.Add(away);
+
+		return Task.FromResult(new ClientRegisterResult(true));
+	}
+
 	/// <summary>The ids passed to <see cref="NotificationAckAsync"/>, in order.</summary>
 	public List<string> AckedNotifications { get; } = [];
 

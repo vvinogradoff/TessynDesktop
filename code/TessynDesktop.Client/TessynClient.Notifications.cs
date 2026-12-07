@@ -23,6 +23,18 @@ public sealed partial class TessynClient
 		CallAsync<NotificationAckResult>(RemoteProtocol.Notifications.AckMethod, Params(("nodeId", Node(nodeId))), cancellationToken);
 
 	/// <inheritdoc />
+	public Task<ClientRegisterResult> ClientSetPresenceAsync(bool away, CancellationToken cancellationToken = default)
+	{
+		if (string.IsNullOrEmpty(_options.ClientId))
+			throw new InvalidOperationException("ClientSetPresenceAsync needs TessynClientOptions.ClientId.");
+
+		return CallAsync<ClientRegisterResult>(
+			RemoteProtocol.Notifications.SetPresenceMethod,
+			Params(("clientId", Node(_options.ClientId)), ("away", Node(away))),
+			cancellationToken);
+	}
+
+	/// <inheritdoc />
 	public async Task<ClientRegisterResult> ClientRegisterAsync(IReadOnlyList<string> presents, CancellationToken cancellationToken = default)
 	{
 		if (string.IsNullOrEmpty(_options.ClientId))

@@ -7,5 +7,6 @@ namespace TessynDesktop.Models.Remote;
 /// <param name="Number">The item number in the session's ledger.</param>
 /// <param name="Kind">The item kind name: <c>critical</c>, <c>ask</c>, <c>todo</c>, <c>alert</c> or <c>decided</c>.</param>
 /// <param name="Title">The item title, cut to about 120 characters.</param>
+/// <param name="DesktopAway">True when the desktop showed its screensaver (or no desktop client was connected) at the moment the item was posted; the web relay pushes to the phone only then.</param>
 /// <remarks>Created by Claude</remarks>
-public sealed record AttentionPostedPayload(string NodeId, string SessionName, string ItemId, int Number, string Kind, string Title);
+public sealed record AttentionPostedPayload(string NodeId, string SessionName, string ItemId, int Number, string Kind, string Title, bool DesktopAway);

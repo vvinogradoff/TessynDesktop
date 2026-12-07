@@ -108,6 +108,34 @@ public sealed class NotificationClientTests : IDisposable
 	}
 
 	[Fact]
+	public async Task ClientSetPresenceAsync_FollowsTheScreensaverAndEndsWithTheConnection()
+	{
+		var client = NewClient("wpf");
+		await client.ConnectAsync();
+
+		// The report counts once the client's stream is open, which the client starts right after the hello.
+		Assert.True((await client.ClientSetPresenceAsync(away: false)).Ok);
+		Assert.True(await BecomesAsync(() => _env.Presence.IsDesktopAway, false));
+
+		await client.ClientSetPresenceAsync(away: true);
+		Assert.True(_env.Presence.IsDesktopAway);
+
+		await client.ClientSetPresenceAsync(away: false);
+		await client.DisposeAsync();
+
+		Assert.True(await BecomesAsync(() => _env.Presence.IsDesktopAway, true));
+	}
+
+	[Fact]
+	public async Task ClientSetPresenceAsync_NeedsAClientId()
+	{
+		await using var client = NewClient(clientId: null);
+		await client.ConnectAsync();
+
+		await Assert.ThrowsAsync<InvalidOperationException>(() => client.ClientSetPresenceAsync(away: true));
+	}
+
+	[Fact]
 	public async Task AnUnknownChannel_IsRefusedByTheDaemon()
 	{
 		await using var client = NewClient("wpf");

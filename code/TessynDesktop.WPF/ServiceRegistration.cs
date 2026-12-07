@@ -217,6 +217,7 @@ public sealed class ServiceRegistration
 			services.AddSingleton<ISoundPlayer, WinmmSoundPlayer>();
 
 		services.AddSingleton<IHostedService, FocusItemSoundHost>();
+		services.AddSingleton<IHostedService, DesktopPresenceHost>(); // the screensaver state goes to the daemon: the phone is pushed only while the desktop is away
 
 		services.AddSingleton<WindowPlacementClamper>();
 		services.AddSingleton<Win32WindowPlacement>();

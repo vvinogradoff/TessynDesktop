@@ -17,6 +17,13 @@ public partial interface ITessynClient
 	Task<ClientRegisterResult> ClientRegisterAsync(IReadOnlyList<string> presents, CancellationToken cancellationToken = default);
 
 	/// <summary>
+	/// <c>client.setPresence { clientId, away }</c>: reports whether this desktop client's screensaver covers its window. The daemon stamps it on
+	/// <c>attention.posted</c>, so the phone is pushed only while the desktop is away. Needs <see cref="TessynClientOptions.ClientId"/>; send it after every
+	/// connect and reconnect (the daemon forgets it when the client's stream closes) and on every change. Loopback only.
+	/// </summary>
+	Task<ClientRegisterResult> ClientSetPresenceAsync(bool away, CancellationToken cancellationToken = default);
+
+	/// <summary>
 	/// <c>notification.ack { notificationId }</c>: tells the daemon this client showed the toast of a <c>notification.raised</c>. Send it right after showing it:
 	/// the host waits about 3 s and shows its own toast when no ack came. A client drops a replayed notification older than 30 s
 	/// (<see cref="NotificationRaisedPayload.IsReplay"/>) without showing or acknowledging it.

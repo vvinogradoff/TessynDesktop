@@ -36,7 +36,7 @@ internal sealed class NotificationWireEnv : IDisposable
 
 		var runInfo  = new DaemonRunInfo();
 		var eventLog = new EventLog(Bus);
-		Dispatcher = new TdcpDispatcher([new ClientRpcModule(runInfo: runInfo, eventLog: eventLog, presence: withPresence ? Presence : null, acks: withPresence ? Acks : null)]);
+		Dispatcher = new TdcpDispatcher([new ClientRpcModule(runInfo: runInfo, eventLog: eventLog, presence: withPresence ? Presence : null, acks: withPresence ? Acks : null, desktopPresence: Presence)]);
 		Server = new TdcpTestHost(Dispatcher, bus: Bus, runInfo: runInfo, presence: Presence, keepAlive: TimeSpan.FromMilliseconds(100));
 	}
 

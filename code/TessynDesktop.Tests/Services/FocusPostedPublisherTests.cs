@@ -17,6 +17,7 @@ public sealed class FocusPostedPublisherTests : IDisposable
 	private readonly FakeSessionRegistry _registry = new();
 	private readonly RemoteEventBus _bus = new();
 	private readonly List<RemoteNotification> _published = [];
+	private readonly ClientPresenceRegistry _presence = new();
 	private readonly FocusPostedPublisher _publisher;
 	private readonly SessionNodeModel _node = AttentionTestEnv.Node("n1");
 
@@ -24,7 +25,7 @@ public sealed class FocusPostedPublisherTests : IDisposable
 	{
 		_registry.AddNode(_node);
 		_bus.Published += n => { lock (_published) _published.Add(n); };
-		_publisher = new FocusPostedPublisher(_env.Service, _registry, _bus);
+		_publisher = new FocusPostedPublisher(_env.Service, _registry, _bus, _presence);
 		_publisher.Start();
 	}
 
@@ -57,6 +58,42 @@ public sealed class FocusPostedPublisherTests : IDisposable
 		Assert.Contains("Session-n1", raw);
 		Assert.DoesNotContain("secret", raw);
 		Assert.DoesNotContain("private", raw);
+	}
+
+	private bool DesktopAwayOf(RemoteNotification notification) => notification.Params["desktopAway"]!.GetValue<bool>();
+
+	[Fact]
+	public void WithNoDesktopClientConnected_TheItemIsStampedAway()
+	{
+		Post("t");
+
+		Assert.True(DesktopAwayOf(Assert.Single(Posted())));
+	}
+
+	[Fact]
+	public void WhileAClientReportsPresent_TheItemIsStampedPresent()
+	{
+		using var stream = _presence.OpenStream("wpf");
+		_presence.SetDesktopAway("wpf", away: false);
+
+		Post("t");
+
+		Assert.False(DesktopAwayOf(Assert.Single(Posted())));
+	}
+
+	[Fact]
+	public void TheStampFollowsThePresenceAtTheMomentOfPosting()
+	{
+		using var stream = _presence.OpenStream("wpf");
+		_presence.SetDesktopAway("wpf", away: true);
+		Post("first");
+		_presence.SetDesktopAway("wpf", away: false);
+		Post("second");
+		_presence.SetDesktopAway("wpf", away: true);
+
+		var posted = Posted();
+
+		Assert.Equal([true, false], posted.Select(DesktopAwayOf));
 	}
 
 	[Fact]

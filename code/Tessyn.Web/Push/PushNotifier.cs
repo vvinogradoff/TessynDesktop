@@ -7,7 +7,8 @@ using Tessyn.Web.Options;
 namespace Tessyn.Web.Push;
 
 /// <summary>
-/// Turns the daemon's <c>attention.posted</c> into Web Pushes to every subscription. Only critical, alert, ask and todo push. More than
+/// Turns the daemon's <c>attention.posted</c> into Web Pushes to every subscription. Only critical, alert, ask and todo push, and only while the daemon
+/// stamped <c>desktopAway</c> (the desktop shows its screensaver or is closed; a missing stamp pushes as before). More than
 /// <see cref="PushOptions.BurstMaxIndividual"/> items inside <see cref="PushOptions.BurstWindowSeconds"/> are merged into one "N new Focus items".
 /// A failure never reaches the relay: <see cref="OnAttentionPosted"/> neither throws nor waits for the delivery.
 /// </summary>
@@ -46,6 +47,10 @@ public sealed class PushNotifier : IDisposable
 			var posted = element.Deserialize<AttentionPostedParams>(_json.Options);
 			var kind = posted?.Kind?.ToLowerInvariant();
 			if (posted is null || kind is null || !Constants.Push.PushingKinds.Contains(kind) || string.IsNullOrWhiteSpace(posted.ItemId))
+				return;
+
+			// The user works at the desktop (no screensaver): the item is on screen there, so the phone stays quiet. A missing field is an older daemon.
+			if (posted.DesktopAway == false)
 				return;
 
 			Enqueue(MessageFor(posted, kind));

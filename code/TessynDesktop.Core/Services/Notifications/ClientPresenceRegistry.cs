@@ -7,11 +7,12 @@ namespace TessynDesktop.Services;
 
 /// <inheritdoc cref="IClientPresenceRegistry" />
 /// <remarks>Created by Claude</remarks>
-public sealed class ClientPresenceRegistry : IClientPresenceRegistry
+public sealed class ClientPresenceRegistry : IClientPresenceRegistry, IDesktopPresence
 {
 	private sealed class Entry
 	{
 		public HashSet<string> Presents = [];
+		public bool? DesktopAway;
 		public int OpenStreams;
 		public DateTimeOffset LastTouched;
 	}
@@ -68,6 +69,31 @@ public sealed class ClientPresenceRegistry : IClientPresenceRegistry
 			return _clients.Values.Any(e => e.OpenStreams > 0 && e.Presents.Contains(channel));
 	}
 
+	/// <inheritdoc />
+	public bool IsDesktopAway
+	{
+		get
+		{
+			lock (_gate)
+				return !_clients.Values.Any(e => e.OpenStreams > 0 && e.DesktopAway == false);
+		}
+	}
+
+	/// <inheritdoc />
+	public void SetDesktopAway(string clientId, bool away)
+	{
+		lock (_gate)
+		{
+			DropIdle();
+			if (!_clients.ContainsKey(clientId) && _clients.Count >= Constants.Composer.MaxPresenceClients)
+				throw new InvalidOperationException($"At most {Constants.Composer.MaxPresenceClients} clients can be registered.");
+
+			var entry = Get(clientId);
+			entry.DesktopAway = away;
+			entry.LastTouched = _time.GetUtcNow();
+		}
+	}
+
 	private void DropIdle()
 	{
 		var now = _time.GetUtcNow();
@@ -88,7 +114,7 @@ public sealed class ClientPresenceRegistry : IClientPresenceRegistry
 	// A client with nothing registered and no stream is forgotten, so ids of finished clients do not pile up.
 	private void Prune(string clientId, Entry entry)
 	{
-		if (entry.Presents.Count == 0 && entry.OpenStreams == 0)
+		if (entry.Presents.Count == 0 && entry.OpenStreams == 0 && entry.DesktopAway == null)
 			_clients.Remove(clientId);
 	}
 
@@ -100,6 +126,11 @@ public sealed class ClientPresenceRegistry : IClientPresenceRegistry
 			{
 				entry.OpenStreams = Math.Max(0, entry.OpenStreams - 1);
 				entry.LastTouched = _time.GetUtcNow();
+
+				// The report belongs to the connection: a client that reconnects reports again.
+				if (entry.OpenStreams == 0)
+					entry.DesktopAway = null;
+
 				Prune(clientId, entry);
 			}
 		}

@@ -29,6 +29,7 @@ public sealed class ClientRpcModule : IRemoteRpcModule
 	private readonly bool           _hasAuthErrors;
 	private readonly IClientPresenceRegistry? _presence;
 	private readonly INotificationAckBook? _acks;
+	private readonly IDesktopPresence? _desktopPresence;
 	private readonly bool            _hasSettings;
 	private readonly bool            _hasProfileAdmin;
 	private readonly bool            _hasSound;
@@ -64,8 +65,10 @@ public sealed class ClientRpcModule : IRemoteRpcModule
 		IAttentionOverviewService? attentionOverview = null, IDaemonHealthService? health = null,
 		IMcpRegistryService? mcpRegistry = null, ITelegramTokenStore? telegramTokens = null, IRelayConfigStore? relayConfig = null, IClaudeModelService? models = null,
 		bool? elevated = null, ISessionEngineAvailability? engines = null, TessynDesktop.Codex.ICodexProfileService? codexProfiles = null,
-		CodexSettingsService? codexSettings = null, IElevatedRunService? elevatedRuns = null, TessynDesktop.Services.ApiModels.IApiModelRegistry? apiModels = null)
+		CodexSettingsService? codexSettings = null, IElevatedRunService? elevatedRuns = null, TessynDesktop.Services.ApiModels.IApiModelRegistry? apiModels = null,
+		IDesktopPresence? desktopPresence = null)
 	{
+		_desktopPresence  = desktopPresence;   // client.setPresence: the screensaver state of a desktop client, loopback only
 		_hasApiModels     = apiModels != null; // FR.34.5: the apiModels.admin capability, loopback hello only
 		_codexSettings    = codexSettings;     // FR.33.17: the read-only Codex status of client.hello, for every client
 		_engines          = engines;           // FR.33 (tdcp-spec 10.A14): the engines whose CLI was found, on both transports
@@ -109,8 +112,27 @@ public sealed class ClientRpcModule : IRemoteRpcModule
 		if (_presence != null)
 			registry.AddSync(RemoteProtocol.Notifications.RegisterMethod, RegisterClient, remoteCallable: false);
 
+		if (_desktopPresence != null)
+			registry.AddSync(RemoteProtocol.Notifications.SetPresenceMethod, SetPresence, remoteCallable: false);
+
 		if (_presence != null && _acks != null)
 			registry.AddSync(RemoteProtocol.Notifications.AckMethod, AcknowledgeNotification, remoteCallable: false);
+	}
+
+	private ClientRegisterResult SetPresence(JsonNode? @params)
+	{
+		var clientId = ReadClientId(@params, required: true)!;
+		var away = TdcpParams.RequireBool(@params, "away");
+		try
+		{
+			_desktopPresence!.SetDesktopAway(clientId, away);
+		}
+		catch (InvalidOperationException ex)
+		{
+			throw new TdcpInvalidParamsException(ex.Message);
+		}
+
+		return new ClientRegisterResult(true);
 	}
 
 	private ClientRegisterResult RegisterClient(JsonNode? @params)
