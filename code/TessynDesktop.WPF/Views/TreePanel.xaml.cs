@@ -14,18 +14,28 @@ public partial class TreePanel : UserControl
 		InitializeComponent();
 		_dragDrop = new TreeDragDrop(RowList, () => DataContext as TreeViewModel);
 		DataContextChanged += OnDataContextChanged;
+		IsVisibleChanged += OnIsVisibleChanged;
 	}
 
 	private TreeViewModel? _observed;
 
+	/// <summary>The selected row is still to be scrolled into view: a hidden list cannot scroll, so a selection made while the panel is hidden waits for it to show.</summary>
+	private bool _scrollPending;
+
 	private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
 	{
 		if (_observed != null)
+		{
 			_observed.PropertyChanged -= OnTreePropertyChanged;
+			_observed.RevealRequested -= OnRevealRequested;
+		}
 
 		_observed = e.NewValue as TreeViewModel;
 		if (_observed != null)
+		{
 			_observed.PropertyChanged += OnTreePropertyChanged;
+			_observed.RevealRequested += OnRevealRequested;
+		}
 	}
 
 	/// <summary>
@@ -34,14 +44,40 @@ public partial class TreePanel : UserControl
 	/// </summary>
 	private void OnTreePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
 	{
-		if (e.PropertyName != nameof(TreeViewModel.SelectedNode))
+		if (e.PropertyName == nameof(TreeViewModel.SelectedNode))
+			RequestScroll();
+	}
+
+	/// <summary>A session picked elsewhere is scrolled to also when it already was the selected one (FR.1.15).</summary>
+	private void OnRevealRequested(object? sender, TreeNodeViewModel node) => RequestScroll();
+
+	/// <summary>
+	/// The panel shows again: its tab came to the front of its pane (a session was picked in the Recent or the Tags tab meanwhile), or its auto-hidden pane slid out.
+	/// The selection made while it was hidden is scrolled to now (FR.1.15).
+	/// </summary>
+	private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+	{
+		if (e.NewValue is true && _scrollPending)
+			QueueScroll();
+	}
+
+	private void RequestScroll()
+	{
+		_scrollPending = true;
+		QueueScroll();
+	}
+
+	private void QueueScroll() => Dispatcher.InvokeAsync(ScrollSelectionIntoView, System.Windows.Threading.DispatcherPriority.Loaded);
+
+	/// <summary>Scrolls the selected row into view once the panel is shown; while it is hidden (another tab of its pane is in front) the scroll stays pending.</summary>
+	private void ScrollSelectionIntoView()
+	{
+		if (!_scrollPending || !IsVisible)
 			return;
 
-		Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
-		{
-			if (_observed?.SelectedNode is { } node && _observed.Rows.Contains(node))
-				RowList.ScrollIntoView(node);
-		});
+		_scrollPending = false;
+		if (_observed?.SelectedNode is { } node && _observed.Rows.Contains(node))
+			RowList.ScrollIntoView(node);
 	}
 
 	private readonly TreeDragDrop _dragDrop;
