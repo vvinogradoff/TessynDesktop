@@ -23,12 +23,16 @@ Related requirements: FR.1.15, FR.1.16 in [requirements.md](/docs/requirements.m
 | TC.RT.13 | The draft pencil and the "drafts first" order still use the composer draft only | AUTOMATED (Core, VM) | UC.RT.08 | FR.9.20 |
 | TC.RT.14 | The startup scan (`SessionLastActivityScanner`) includes reply drafts too | AUTOMATED (Core) | UC.RT.08 | FR.9.20 |
 | TC.RT.15 | End to end: typing in a Focus reply box gives the row the 15-minute recency colour and moves it to the top of the Recent tab | AUTOMATED (E2E) | UC.RT.08 | FR.9.20 |
+| TC.RT.16 | A session picked in the Recent tab (or a Tags list) while the Sessions tab is behind it: when the Sessions tab comes back, its row is selected and in view, also inside a collapsed directory | AUTOMATED (VM, STA) | UC.RT.09 | FR.1.15 |
+| TC.RT.17 | Picking the session that already is the selected one, after the tree was scrolled away from it: the tree shows its row again | AUTOMATED (VM, STA) | UC.RT.09 | FR.1.15 |
+| TC.RT.18 | Switching to another tab and back without a pick leaves the tree where the user scrolled it | AUTOMATED (VM, STA) | UC.RT.09 | FR.1.15 |
+| TC.RT.19 | End to end: a session far down the tree picked in the Recent tab is selected and visible after a click on the Sessions tab | AUTOMATED (E2E) | UC.RT.09 | FR.1.15 |
 
 ## FR → TC coverage
 
 | FR | Test cases |
 |---|---|
-| FR.1.15 | TC.RT.09 |
+| FR.1.15 | TC.RT.09, TC.RT.16–TC.RT.19 |
 | FR.1.16 | TC.RT.01–TC.RT.08, TC.RT.10 |
 
 ---
@@ -43,6 +47,29 @@ Related requirements: FR.1.15, FR.1.16 in [requirements.md](/docs/requirements.m
 - **TC.RT.01-3 Same path, other case:** `C:\Proj\X` vs `c:\proj\x` → `true` (OrdinalIgnoreCase).
 - **TC.RT.01-4 Another path:** a different path → `false`.
 - **TC.RT.01-5 Prefix is not equality:** `C:\Proj\X` vs `C:\Proj\X2` and `C:\Proj\X\Sub` → `false`.
+
+### TC.RT.16 — A pick while the Sessions tab is behind is shown when it comes back — FR.1.15 (UC.RT.09)
+
+`TreeScrollOnShowTests` (WPF, STA; the tree panel as the Sessions tab of a real docking area, with Recent and Tags in the same pane). Tree: directory First (expanded) and directory Second (collapsed), 120 sessions each.
+- **TC.RT.16-1 Expanded directory:** the Recent tab is in front; the 95th session of First is selected as a click on its Recent row does (`SelectNodeById`). The Sessions tab is brought to the front. **Expected:** the session is selected and its row lies wholly inside the visible part of the tree.
+- **TC.RT.16-2 Collapsed directory:** the same with a session of Second. **Expected:** Second is expanded, the session is selected and its row is in view.
+- **TC.RT.16-3 Any way of hiding:** the tree panel is collapsed (as an auto-hidden pane that slid in, or a hidden floating window), a session is selected, then the panel is shown. **Expected:** its row is in view.
+
+### TC.RT.17 — Picking the selected session again shows its row — FR.1.15 (UC.RT.09)
+
+`TreeScrollOnShowTests` (WPF, STA).
+- **TC.RT.17-1:** a session far down the tree is selected and scrolled to; the tree is scrolled back to the top; the Recent tab is brought to the front and the same session is picked again; the Sessions tab comes back. **Expected:** the session's row is in view.
+- **TC.RT.17-2 (VM):** `SelectNodeById` called twice for the same session raises `RevealRequested` twice and `SelectionChanged` once; an unknown id raises neither.
+
+### TC.RT.18 — A tab switch without a pick does not scroll — FR.1.15 (UC.RT.09)
+
+`TreeScrollOnShowTests` (WPF, STA). A session near the top is selected; the tree is scrolled down so that its row is out of view; the Recent tab and then the Sessions tab are brought to the front. **Expected:** the tree's scroll position is unchanged.
+
+### TC.RT.19 — End to end: a pick in the Recent tab is shown in the tree — FR.1.15 (UC.RT.09)
+
+`WpfRecentTreeSyncE2ETests` (the built WPF app against a loopback daemon; 41 sessions, the target is the last one in the tree and the newest, so the first row of the Recent tab). Precondition: the target's tree row is out of view.
+1. Click the **Recent** tab, then the target's row (`Open <name>`). **Expected:** the session opens.
+2. Click the **Sessions** tab. **Expected:** the target's tree row is selected and inside the visible part of the tree (UI Automation).
 
 ---
 

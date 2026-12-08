@@ -56,5 +56,8 @@ In a `python - <<'PY'` block run through the Bash tool, a C# `\n` in a Python st
 ## PowerShell 5.1: `Set-Content -Encoding utf8` puts a BOM into the commit subject (2026-12-04)
 A message file written with `Set-Content -Encoding utf8` starts with a UTF-8 BOM, and `git commit -F` keeps it as the first character of the subject (`﻿Merge ...`). **Fix:** write the file without a BOM: `[IO.File]::WriteAllText($f, $text, (New-Object System.Text.UTF8Encoding $false))`. A commit that already has one: amend it the same way, while it is still unpushed.
 
+## `git merge -F -` does not read stdin (2026-12-07)
+`git merge --no-ff <branch> -F - <<'EOF' ... EOF` in Git Bash failed with "error: could not read file '-'" and merged nothing (`git commit -F -` does read stdin; `git merge -F` does not). **Fix:** write the message to a file with the Write tool (no BOM) and run `git merge --no-ff <branch> -F <file>`.
+
 ## Bash tool hangs on simple `cd ...; ls` / `grep -r` in this tree (2026-11-26)
 Plain Bash calls (`cd /c/Projects/...; ls`, `grep -o ... | sort -u`) did not finish within 120 s and were moved to the background, several times in a row. **Fix:** use the PowerShell tool or the Grep/Glob tools for listing and searching.

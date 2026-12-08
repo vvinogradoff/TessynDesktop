@@ -130,3 +130,9 @@ Related requirements: FR.1.15, FR.1.16 in [requirements.md](/docs/requirements.m
 **Main flow:** 1. The User types an answer into the item's reply box without sending it. 2. The session's row in the tree gets the 15-minute recency colour, and the session appears at the top of the Recent tab and the Recent dropdown. 3. The draft pencil does not appear (it is for the composer draft).
 **Alternative flows:** **A1** — The User deletes all the text: the reply draft no longer counts, and the recency falls back to the other activity. **A2** — The answer is typed on the web: the same on the desktop. **A3** — The item is closed: its draft is deleted and no longer counts.
 **Covers:** FR.9.20.
+
+## UC.RT.09 — A session picked in the Recent tab or a Tags list is shown in the tree
+**Actor:** the User. **Precondition:** the Sessions, Recent and Tags tabs share one pane (the default layout); the tree holds more sessions than it shows at once.
+**Main flow:** 1. On the Recent tab the User clicks a session whose tree row is out of view (far down, or inside a collapsed directory or group). 2. The session opens; in the tree, behind the Recent tab, it is selected and its collapsed ancestors are expanded. 3. The User clicks the Sessions tab: the tree is scrolled so that the session's row is visible.
+**Alternative flows:** **A1** — The same from a Tags list. **A2** — The picked session already was the selected one, and the User had scrolled the tree away from it: the tree shows its row again. **A3** — The User switches to another tab and back without picking a session: the tree stays where the User scrolled it.
+**Covers:** FR.1.15.
