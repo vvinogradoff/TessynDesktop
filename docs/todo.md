@@ -1388,6 +1388,13 @@ Architect decisions A1 and A3 of 2026-12-01 are in. Docs (applied to `docs\` 202
   - Manual TC.AM.83–TC.AM.86 with the real OpenRouter key passed, including a vision re-check.
 - [DONE] Merged into master (`8a4b1ef`) and master into `wpf/focus-guard` (`5c285e0`). The main tree is built for self-update; the suites are green apart from the known baseline. The API worktrees and branches are removed, and the E2E logs are kept in `.apimodels-work\e2e` (Architect decision A9, 2026-12-02).
 - [DONE] "Image input" (`SupportsVision`) defaults to on for new API models (A9, 2026-12-02). FR.34.2 is updated.
+- [ ] Proposal (Architect A25, 2026-12-09; nothing built): an API session must not outgrow its provider's context window.
+  - **Why:** the `claude` CLI does not know an API model's window (`unrecognized_model` in its stderr), so it never auto-compacts in time.
+  - **The case:** "DNS Penetration Testing" (13ed91cf, `api:venice-deepseek`) reached ~130,700 tokens against Venice's 128,000. Every turn then ended with `400 Invalid request parameters`, and the context guard's one shortened retry (~93,600 tokens) failed too.
+  - **Options to specify:**
+    - Tessyn compacts an API session by itself before the gateway's token count reaches the model's window, or the CLI is told the real window.
+    - The guard's shortened retry must fit, output reserve included.
+  - **The way out today:** Compact now, then Reload session (FR.11.15).
 
 ### Provider usage (FR.34.28–FR.34.33)
 
