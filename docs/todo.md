@@ -1395,6 +1395,12 @@ Architect decisions A1 and A3 of 2026-12-01 are in. Docs (applied to `docs\` 202
     - Tessyn compacts an API session by itself before the gateway's token count reaches the model's window, or the CLI is told the real window.
     - The guard's shortened retry must fit, output reserve included.
   - **The way out today:** Compact now, then Reload session (FR.11.15).
+- [ ] Proposal (Architect A26, 2026-12-09; nothing built): the gateway logs the real upstream exception and labels it honestly (FR.34).
+  - **Why:** an upstream failure is logged only at Debug and without the exception, and every exception that is not TLS or a timeout is reported as "could not reach the provider (connection failed)". On 2026-12-09 the cause was a `FileNotFoundException` in the response decompression (next item); finding it took a heap snapshot.
+  - **Change:** log the exception type and message at Warning, never a header value or a body. A non-network exception becomes an internal error, not "connection failed".
+- [ ] Proposal (Architect A26, 2026-12-09; nothing built): the daemon and WPF notice when the .NET runtime they run on is removed (FR.32).
+  - **Why:** an update installed .NET 10.0.16 on 2026-12-09 at 18:56 and removed 10.0.15, which the running daemon and WPF (started 2026-12-08) were loaded from. From then on neither could load an assembly it had not used yet, and every Venice request failed until Tessyn was restarted.
+  - **Change:** check `RuntimeEnvironment.GetRuntimeDirectory()` periodically. When it is gone, show "The .NET runtime was updated; restart Tessyn" with a Restart action. FR.36 makes a restart cheap: running turns resume.
 
 ### Provider usage (FR.34.28–FR.34.33)
 
