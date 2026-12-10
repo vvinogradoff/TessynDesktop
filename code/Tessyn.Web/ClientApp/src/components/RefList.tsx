@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react';
 import type { AttentionRefDto } from '../api/types';
 import { formatBytes } from '../lib/media';
 import { safeHttpUrl } from '../lib/url';
+import { externalHref } from '../lib/browserLinks';
 import { useApp } from '../state/AppContext';
 
 function hostOf(url: string): string {
@@ -41,7 +42,7 @@ export function RefList({ refs }: { refs: AttentionRefDto[] }) {
 				return (
 					<li key={`${i}-${r.url}`}>
 						{href
-							? <a className="ref-chip url" data-testid="ref-url" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open link in a new tab: ${label}`}><span className="ref-ico" aria-hidden="true">🔗</span><span className="ref-label">{label}</span></a>
+							? <a className="ref-chip url" data-testid="ref-url" href={externalHref(href)} target="_blank" rel="noopener noreferrer" aria-label={`Open link in a new tab: ${label}`}><span className="ref-ico" aria-hidden="true">🔗</span><span className="ref-label">{label}</span></a>
 							: <span className="ref-chip url disabled" title="Unsupported link"><span className="ref-ico" aria-hidden="true">🔗</span><span className="ref-label">{label}</span></span>}
 					</li>
 				);

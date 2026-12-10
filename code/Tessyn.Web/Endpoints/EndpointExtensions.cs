@@ -13,6 +13,7 @@ public static class EndpointExtensions
 		app.MapLinkEndpoints();
 		app.MapAttachmentEndpoints();
 		app.MapPushEndpoints();
+		app.MapGoEndpoints();
 		app.MapSpaFallback();
 		return app;
 	}

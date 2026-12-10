@@ -31,6 +31,7 @@ public static class Constants
 		public const string Rpc = "/api/rpc";
 		public const string Requests = "/api/requests/{requestId}";
 		public const string Events = "/api/events";
+		public const string Go = "/go";
 		public const string Attachments = "/api/attachments";
 		public const string LinkStream = "/link/stream";
 		public const string LinkReply = "/link/reply";

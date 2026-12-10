@@ -1,5 +1,5 @@
 // Minimal app-shell service worker: caches hashed assets (cache-first) and index.html (network-first).
-// Never touches /api/* or /link/*.
+// Never touches /api/*, /link/* or /go (the open-in-browser hop must reach the server untouched).
 const CACHE = 'tessyn-shell-v1';
 const SHELL = ['/', '/index.html'];
 
@@ -61,7 +61,7 @@ self.addEventListener('fetch', (event) => {
 	if (req.method !== 'GET') return;
 	const url = new URL(req.url);
 	if (url.origin !== self.location.origin) return;
-	if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/link/') || url.pathname === '/healthz') return;
+	if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/link/') || url.pathname === '/healthz' || url.pathname === '/go') return;
 
 	if (url.pathname.startsWith('/assets/')) {
 		event.respondWith(

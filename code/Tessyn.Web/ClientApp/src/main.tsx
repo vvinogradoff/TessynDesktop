@@ -4,6 +4,7 @@ import { httpTransport } from './api/http';
 import { setTransport } from './api/rpc';
 import { App } from './App';
 import { watchBadge } from './lib/badge';
+import { installExternalLinkRewrite } from './lib/browserLinks';
 import './styles.css';
 
 async function boot(): Promise<void> {
@@ -18,6 +19,7 @@ async function boot(): Promise<void> {
 		}
 	}
 	watchBadge();
+	installExternalLinkRewrite();
 	createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
 }
 

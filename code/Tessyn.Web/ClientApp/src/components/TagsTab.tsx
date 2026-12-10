@@ -1,4 +1,5 @@
 import { safeHttpsUrl } from '../lib/url';
+import { externalHref, openExternal } from '../lib/browserLinks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rpc } from '../api/rpc';
 import type { TagChipDto, TagRefDto, TagSearchResult } from '../api/types';
@@ -27,7 +28,7 @@ function Chip({ chip, onToggle }: { chip: TagChipDto; onToggle: () => void }) {
 	const timer = useRef<number | undefined>(undefined);
 	const fired = useRef(false);
 	const href = safeHttpsUrl(chip.url);
-	const open = () => { if (href) window.open(href, '_blank', 'noopener,noreferrer'); };
+	const open = () => { if (href) openExternal(href); };
 	return (
 		<span className={`chip ${chip.selected ? 'sel' : ''}`}>
 			<button type="button" className="chip-main" aria-pressed={chip.selected}
@@ -37,7 +38,7 @@ function Chip({ chip, onToggle }: { chip: TagChipDto; onToggle: () => void }) {
 				onClick={() => { if (!fired.current) onToggle(); }}>
 				<span className="kind-ico">{KIND_ICON[chip.kind]}</span>{chip.label}<span className="count">{chip.sessionCount}</span>
 			</button>
-			{href && <a className="chip-link" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${chip.label}`}>↗</a>}
+			{href && <a className="chip-link" href={externalHref(href)} target="_blank" rel="noopener noreferrer" aria-label={`Open ${chip.label}`}>↗</a>}
 		</span>
 	);
 }

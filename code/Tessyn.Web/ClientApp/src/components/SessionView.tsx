@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { SessionTagDto } from '../api/types';
 import { backLabel, topFrame } from '../lib/navStack';
 import { safeHttpsUrl } from '../lib/url';
+import { externalHref } from '../lib/browserLinks';
 import { useApp } from '../state/AppContext';
 import { Composer } from './Composer';
 import { FocusView } from './FocusView';
@@ -30,7 +31,7 @@ function TagRow({ tags }: { tags: SessionTagDto[] }) {
 				const href = safeHttpsUrl(t.url);
 				const key = `${t.kind}:${t.label}`;
 				return href
-					? <a key={key} className="chip static" href={href} target="_blank" rel="noopener noreferrer" title={t.label}><span className="chip-label">{t.label}</span></a>
+					? <a key={key} className="chip static" href={externalHref(href)} target="_blank" rel="noopener noreferrer" title={t.label}><span className="chip-label">{t.label}</span></a>
 					: <span key={key} className="chip static" title={t.label}><span className="chip-label">{t.label}</span></span>;
 			})}
 		</div>

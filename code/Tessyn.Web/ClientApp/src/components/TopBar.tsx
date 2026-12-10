@@ -4,7 +4,7 @@ import { canTogglePush, pushMenuLabel } from '../lib/push';
 import type { PushState } from '../lib/push';
 import { useApp } from '../state/AppContext';
 
-export function TopBar({ onSettings, onCompact }: { onSettings: () => void; onCompact: () => void }) {
+export function TopBar({ onSettings, onCompact, onBrowserLinks }: { onSettings: () => void; onCompact: () => void; onBrowserLinks: () => void }) {
 	const { state, actions } = useApp();
 	const [menu, setMenu] = useState(false);
 	const [push, setPush] = useState<PushState>('unsupported');
@@ -55,6 +55,7 @@ export function TopBar({ onSettings, onCompact }: { onSettings: () => void; onCo
 					<div className="menu" role="menu">
 						{open?.detail && <button type="button" role="menuitem" onClick={() => { setMenu(false); onCompact(); }}>Compact session…</button>}
 						<button type="button" role="menuitem" disabled={!canTogglePush(push)} onClick={togglePush}>{pushMenuLabel(push)}</button>
+						<button type="button" role="menuitem" onClick={() => { setMenu(false); onBrowserLinks(); }}>Open in browser…</button>
 						<button type="button" role="menuitem" onClick={() => { setMenu(false); void actions.logout(); }}>Log out</button>
 					</div>
 				)}

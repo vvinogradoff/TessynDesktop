@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { SessionEntryDto } from '../api/types';
 import { fileNameOf, findLocalPaths, findMediaLinks, hostAllowed } from '../lib/media';
 import type { MediaLink } from '../lib/media';
+import { externalHref } from '../lib/browserLinks';
 import { useApp } from '../state/AppContext';
 
 function MediaPreview({ link, auto }: { link: MediaLink; auto: boolean }) {
@@ -17,7 +18,7 @@ function MediaPreview({ link, auto }: { link: MediaLink; auto: boolean }) {
 		);
 	}
 	if (mode === 'failed') {
-		return <a className="media-failed" href={link.url} target="_blank" rel="noopener noreferrer">Preview unavailable. Open {link.host}</a>;
+		return <a className="media-failed" href={externalHref(link.url)} target="_blank" rel="noopener noreferrer">Preview unavailable. Open {link.host}</a>;
 	}
 	return (
 		<figure className="media" data-testid="media-preview">
