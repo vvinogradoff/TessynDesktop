@@ -17,6 +17,9 @@ async function login(page: Page) {
 }
 
 async function openStress(page: Page) {
+	// after a reload the app restores the open session from the URL hash: wait for the page to settle, reuse it if it is open
+	await expect(page.getByText('No session open').or(page.locator('.sv-tags .chip').first())).toBeVisible();
+	if (await page.locator('.sv-header', { hasText: STRESS }).count() && await page.locator('.sv-tags .chip').first().isVisible()) return;
 	if ((await page.getByRole('button', { name: 'Sessions', exact: true }).getAttribute('aria-pressed')) !== 'true') await page.getByRole('button', { name: 'Sessions', exact: true }).click();
 	await page.getByRole('tab', { name: 'Recent' }).click();
 	await page.locator('.tab.active .srow', { hasText: STRESS }).first().click();
@@ -38,6 +41,8 @@ test.describe('open in browser', () => {
 	});
 
 	test('a tag chip and a markdown GitHub link go through /go; other hosts do not', async ({ page }) => {
+		// the default is now 'Always Safari'; this test covers the server-redirect method
+		await page.evaluate(() => localStorage.setItem('tessyn.browserLinks.v2', JSON.stringify({ hosts: ['github.com', '*.github.com'], strategy: 'redirect' })));
 		await openStress(page);
 		const chip = gh(page);
 		await expect(chip).toHaveAttribute('href', GO);
@@ -47,6 +52,13 @@ test.describe('open in browser', () => {
 		await expect(md).toHaveAttribute('href', GO);
 		const other = page.locator('.md a[href^="https://example.com"]').first();
 		if (await other.count()) await expect(other).toHaveAttribute('href', /^https:\/\/example\.com/);
+	});
+
+	test('on an iPhone the default turns listed links into x-safari-https links', async ({ page }) => {
+		await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }));
+		await page.reload();
+		await openStress(page);
+		await expect(gh(page)).toHaveAttribute('href', /^x-safari-https:\/\/github\.com\//);
 	});
 
 	test('the settings dialog adds, removes and resets sites and switches the method, no overflow in portrait and landscape', async ({ page }) => {

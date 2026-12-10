@@ -3,7 +3,7 @@ import { readJson, removeKey, writeJson } from './storage';
 // "Open in browser": links to these hosts go through our own /go hop, so iOS keeps the navigation in the browser instead of
 // handing it to the app that claims the domain through Universal Links (GitHub). Per device, in localStorage; no server state.
 
-export type BrowserLinkStrategy = 'redirect' | 'page' | 'direct';
+export type BrowserLinkStrategy = 'safari' | 'redirect' | 'page' | 'direct';
 
 export interface BrowserLinkSettings {
 	hosts: string[];
@@ -11,14 +11,17 @@ export interface BrowserLinkSettings {
 }
 
 export const DEFAULT_HOSTS: readonly string[] = ['github.com', '*.github.com'];
-export const DEFAULT_STRATEGY: BrowserLinkStrategy = 'redirect';
+export const DEFAULT_STRATEGY: BrowserLinkStrategy = 'safari';
 export const STRATEGIES: { id: BrowserLinkStrategy; label: string; hint: string }[] = [
-	{ id: 'redirect', label: 'Server redirect', hint: 'Tessyn answers with a 302 to the link (default).' },
+	{ id: 'safari', label: 'Always Safari', hint: 'On iPhone and iPad the link becomes x-safari-https://, which opens in Safari and never in an app (iOS 17+; default). Elsewhere the link opens as it is.' },
+	{ id: 'redirect', label: 'Server redirect', hint: 'Tessyn answers with a 302 to the link.' },
 	{ id: 'page', label: 'Redirect page', hint: 'Tessyn shows a blank page that moves on at once (try this if the redirect still opens the app).' },
 	{ id: 'direct', label: 'Direct (off)', hint: 'The link is opened as it is; the list is ignored.' },
 ];
 
-const KEY = 'browserLinks';
+// v2: the default method became 'safari'; a new key makes devices that stored the old default start from the new one.
+const KEY = 'browserLinks.v2';
+const SAFARI_PREFIX = 'x-safari-';
 const GO_PATH = '/go';
 
 export function defaultSettings(): BrowserLinkSettings {
@@ -68,8 +71,14 @@ export function externalHref(url: string, settings: BrowserLinkSettings = loadBr
 	let u: URL;
 	try { u = new URL(url); } catch { return url; }
 	if (u.protocol !== 'https:' || !hostMatches(u.hostname, settings.hosts)) return url;
+	if (settings.strategy === 'safari') return isAppleMobile() ? SAFARI_PREFIX + url : url;
 	const mode = settings.strategy === 'page' ? '&m=page' : '';
 	return `${GO_PATH}?u=${encodeURIComponent(url)}${mode}`;
+}
+
+/** iPhone or iPad, including iPadOS that reports itself as a Mac with touch. */
+export function isAppleMobile(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoints'> = navigator): boolean {
+	return /iPhone|iPad|iPod/.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
 }
 
 /** Opens a link in a new window through the same rule (long-press on a tag chip). */
