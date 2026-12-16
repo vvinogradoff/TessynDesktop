@@ -22,9 +22,12 @@
                 <Setter Property="Background" Value="{DynamicResource Colour.FocusTodo}" />
                 <Setter Property="TextElement.Foreground" Value="{DynamicResource Colour.FocusTodoText}" />
             </Trigger>
+            <!-- An alert is outlined (FR.23.1, A6 2026-12-16): a transparent fill alone read as a bare number before the session name. -->
             <Trigger Property="Tag" Value="alert">
                 <Setter Property="Background" Value="{DynamicResource Colour.FocusAlert}" />
                 <Setter Property="TextElement.Foreground" Value="{DynamicResource Colour.FocusAlertText}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource Colour.FocusAlertText}" />
+                <Setter Property="BorderThickness" Value="1" />
             </Trigger>
             <!-- An approved elevated run in progress (FR.23.42): neutral, not a Focus kind. -->
             <Trigger Property="Tag" Value="running">
