@@ -193,6 +193,9 @@ export class MockDaemon {
 			{ number: 4, type: 'text', text: 'Anything to add to the rollback plan?', choices: [], recommended: 'Keep the snapshot for 7 days.', recommendedChoices: [] },
 			{ number: 5, type: 'yesNo', text: 'Notify the data team?', choices: [], recommendedChoices: [] },
 		];
+		// a second questionnaire card: "Send answers" takes only the ticked ones (FR.23.45)
+		const archive = this.addAttention(att2, 'ask', 'Archive the old import logs?', 'They are older than 90 days.', [], undefined);
+		archive.questions = [{ number: 1, type: 'yesNo', text: 'Compress before archiving?', choices: [], recommended: 'yes', recommendedChoices: [] }];
 
 		// --- tree filler with a spread of recency
 		const filler: Array<[string, MockDir, MockGroup | undefined, number | null, Partial<MockSession>?]> = [

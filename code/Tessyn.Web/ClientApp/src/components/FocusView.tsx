@@ -3,8 +3,8 @@ import type { AttentionAnswer, AttentionItemDto, AttentionKind } from '../api/ty
 import { actionKeys } from '../lib/delivery';
 import { APPROVE_ON_PC, elevatedRunOf, isInProgress, outcomeLine, runningItems } from '../lib/elevated';
 import { formatSmartTime } from '../lib/format';
-import { recommendedValues, restoreValues, toAnswers } from '../lib/questionnaire';
-import type { QuestionnaireDraft, QuestionValue, QuestionValues } from '../lib/questionnaire';
+import { canReplyCard, isTicked, needsReadyTick, NOT_READY_TOOLTIP, pruneTicks, READY_LABEL, recommendedValues, restoreValues, sendableCards, setTick, toAnswers } from '../lib/questionnaire';
+import type { QuestionnaireDraft, QuestionValue, QuestionValues, ReadyTicks } from '../lib/questionnaire';
 import { readJson, readText, removeKey, writeJson, writeText } from '../lib/storage';
 import { nowMs } from '../state/appState';
 import { useApp } from '../state/AppContext';
@@ -39,6 +39,8 @@ interface CardProps {
 	onQuestion: (number: number, value: QuestionValue) => void;
 	onReply: () => void;
 	onDismiss: () => void;
+	ticks: ReadyTicks;
+	onReady: (on: boolean) => void;
 }
 
 /** The elevated-run card (FR.23.32), read-only: the facts, the status and "Approve on the PC"; no reply box, no Reply, no Dismiss and no Run/Decline/Stop (those live on the PC). */
@@ -84,13 +86,10 @@ export function applyButtonAnswer(current: string, lastButtonText: string | null
 	return { text: `${current.replace(/\s+$/, '')}\n${addition}`, lastButtonText: null };
 }
 
-/** Questionnaire cards can always be answered: the answers are the reply (FR.23.35). */
-const hasQuestions = (i: AttentionItemDto) => (i.questions?.length ?? 0) > 0;
-
 const draftKey = (nodeId: string, itemId: string) => `reply.q.${nodeId}.${itemId}`;
 const SAVE_DEBOUNCE_MS = 400;
 
-function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply, onDismiss }: CardProps) {
+function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply, onDismiss, ticks, onReady }: CardProps) {
 	const lastButtonText = useRef<string | null>(null);
 	const pick = (answer: string) => {
 		const next = applyButtonAnswer(text, lastButtonText.current, answer);
@@ -99,7 +98,10 @@ function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply
 	};
 	if (elevatedRunOf(item)) return <ElevatedOpenCard item={item} nodeId={nodeId} now={now} />;
 	const questions = item.questions ?? [];
-	const canReply = hasQuestions(item) || !!text.trim();
+	// A questionnaire can be answered with an empty note (FR.23.35), but only once the User has ticked the card (FR.23.45).
+	const gated = needsReadyTick(item);
+	const canReply = canReplyCard(ticks, item, text);
+	const replyIfAllowed = () => { if (canReply) onReply(); };
 	return (
 		<article className={`card kind-border-${item.kind}`} data-testid="focus-card" data-item-id={item.id}>
 			<header>
@@ -120,12 +122,18 @@ function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply
 					Use recommendation: {item.recommendation}
 				</button>
 			)}
-			{questions.length > 0 && values && <QuestionnaireView itemId={item.id} questions={questions} values={values} onChange={onQuestion} onSend={onReply} />}
+			{questions.length > 0 && values && <QuestionnaireView itemId={item.id} questions={questions} values={values} onChange={onQuestion} onSend={replyIfAllowed} />}
 			{questions.length > 0 && <label className="qn-note-label" htmlFor={`${item.id}-note`}>Note (optional)</label>}
 			<textarea id={`${item.id}-note`} rows={2} placeholder="Reply..." value={text} onChange={(e) => onText(e.target.value)} aria-label={`Reply to A${item.number}`}
-				onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && canReply) { e.preventDefault(); onReply(); } }} />
+				onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); replyIfAllowed(); } }} />
+			{gated && (
+				<label className="qn-ready">
+					<input type="checkbox" checked={isTicked(ticks, item)} onChange={(e) => onReady(e.target.checked)} />
+					{READY_LABEL}
+				</label>
+			)}
 			<div className="card-actions">
-				<ActionButton actionKey={actionKeys.reply(nodeId)} label="Reply" className="btn primary" disabled={!canReply} onClick={onReply} />
+				<ActionButton actionKey={actionKeys.reply(nodeId)} label="Reply" className="btn primary" disabled={!canReply} title={gated && !canReply ? NOT_READY_TOOLTIP : undefined} onClick={onReply} />
 				<span className="spacer" />
 				<ActionButton actionKey={actionKeys.dismiss(nodeId, item.id)} label={DISMISS_LABEL[item.kind]} className="btn" onClick={onDismiss} />
 			</div>
@@ -160,6 +168,8 @@ export function FocusView() {
 	const [showDecisions, setShowDecisions] = useState(false);
 	const [showClosed, setShowClosed] = useState(false);
 	const [qvals, setQvals] = useState<Record<string, QuestionValues>>({});
+	// Never persisted (FR.23.45): every new view of a card starts unticked.
+	const [ticks, setTicks] = useState<ReadyTicks>({});
 	const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 	const now = nowMs(state);
 
@@ -199,19 +209,23 @@ export function FocusView() {
 	const actionable = openItems.filter((i) => i.kind !== 'decided');
 	const decisions = openItems.filter((i) => i.kind === 'decided');
 	const closed = items.filter((i) => i.status !== 'open');
-	const withText = openItems.filter((i) => hasQuestions(i) || textOf(i.id).trim());
-	const closedKey = items.filter((i) => i.status !== 'open' && hasQuestions(i)).map((i) => i.id).join('|');
+	const sendable = sendableCards(ticks, openItems, textOf);
+	const closedKey = items.filter((i) => i.status !== 'open' && needsReadyTick(i)).map((i) => i.id).join('|');
 
 	// The draft is deleted when the item closes (FR.23.37). Pending debounced saves still fire after unmount, so a last edit is kept.
 	useEffect(() => {
 		for (const id of closedKey.split('|').filter(Boolean)) removeKey(draftKey(nodeId, id));
 	}, [closedKey, nodeId]);
 
+	useEffect(() => setTicks({}), [nodeId]);
+	useEffect(() => setTicks((t) => pruneTicks(t, openItems)));
+
 	if (!open.attention) return <div className="focus"><div className="empty">Loading…</div></div>;
 
 	const card = (i: AttentionItemDto) => (
 		<OpenCard key={i.id} item={i} nodeId={nodeId} text={textOf(i.id)} now={now} onText={(v) => setText(i.id, v)}
-			values={valuesOf(i)} onQuestion={(n, v) => setQuestion(i, n, v)} onReply={() => void send([i])} onDismiss={() => void actions.dismissAttention(i.id)} />
+			values={valuesOf(i)} onQuestion={(n, v) => setQuestion(i, n, v)} onReply={() => void send([i])} onDismiss={() => void actions.dismissAttention(i.id)}
+			ticks={ticks} onReady={(on) => setTicks((t) => setTick(t, i, on))} />
 	);
 
 	return (
@@ -241,9 +255,9 @@ export function FocusView() {
 					{showClosed && closed.map((i) => <ClosedCard key={i.id} item={i} nodeId={nodeId} />)}
 				</>
 			)}
-			{withText.length > 0 && (
+			{sendable.length > 0 && (
 				<div className="send-all">
-					<ActionButton actionKey={actionKeys.reply(nodeId)} label={`Send answers (${withText.length})`} className="btn primary" onClick={() => void send(withText)} />
+					<ActionButton actionKey={actionKeys.reply(nodeId)} label={`Send answers (${sendable.length})`} className="btn primary" onClick={() => void send(sendable)} />
 				</div>
 			)}
 		</div>
