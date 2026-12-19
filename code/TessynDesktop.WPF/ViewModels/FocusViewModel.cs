@@ -521,7 +521,7 @@ public sealed partial class FocusViewModel : ObservableObject, IDisposable
 	private void RaiseCountsChanged()
 	{
 		OnPropertyChanged(nameof(TopOpenKind));
-		AnswerCount = Items.Count(i => i.HasReply && !i.IsInProgress);
+		AnswerCount = Items.Count(i => i.CanBeSent && !i.IsInProgress);
 		OnPropertyChanged(nameof(HasRunning));
 		OnPropertyChanged(nameof(RunningHeader));
 		OnPropertyChanged(nameof(HasItems));
@@ -538,9 +538,16 @@ public sealed partial class FocusViewModel : ObservableObject, IDisposable
 	/// <summary>A reply box changed: the "Send answers" count follows and the text is saved as the item's draft (unless it came from the daemon).</summary>
 	internal void OnReplyTextChanged(FocusItemViewModel item)
 	{
-		AnswerCount = Items.Count(i => i.HasReply && !i.IsInProgress);
+		AnswerCount = Items.Count(i => i.CanBeSent && !i.IsInProgress);
 		SendAnswersCommand.NotifyCanExecuteChanged();
 		ScheduleDraft(item);
+	}
+
+	/// <summary>A card's "I'm ready to send answers" changed: the "Send answers" count and button follow (FR.23.45).</summary>
+	internal void OnReadyChanged()
+	{
+		AnswerCount = Items.Count(i => i.CanBeSent && !i.IsInProgress);
+		SendAnswersCommand.NotifyCanExecuteChanged();
 	}
 
 	/// <summary>A question of a card changed (an answer, a Reset): the values are saved as the item's draft with its note (FR.23.37).</summary>
@@ -578,9 +585,9 @@ public sealed partial class FocusViewModel : ObservableObject, IDisposable
 
 	private bool CanSendAnswers() => NodeId != null && AnswerCount > 0;
 
-	/// <summary>Sends every non-empty reply box as one answer set (the daemon builds the single prompt and starts the turn).</summary>
+	/// <summary>Sends every non-empty reply box, and every ticked questionnaire card (FR.23.45), as one answer set (the daemon builds the single prompt and starts the turn).</summary>
 	[RelayCommand(CanExecute = nameof(CanSendAnswers))]
-	private Task SendAnswersAsync() => SendAsync(Items.Where(i => i.HasReply && !i.IsInProgress).ToList());
+	private Task SendAnswersAsync() => SendAsync(Items.Where(i => i.CanBeSent && !i.IsInProgress).ToList());
 
 	internal Task ReplyAsync(FocusItemViewModel item) => SendAsync([item]);
 

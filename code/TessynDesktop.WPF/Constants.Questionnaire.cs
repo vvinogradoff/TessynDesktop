@@ -10,6 +10,9 @@ public static partial class Constants
 		/// <summary>The label of the reply box of a questionnaire card (FR.23.35).</summary>
 		public const string NoteLabel = "Note (optional)";
 
+		/// <summary>The tooltip of the disabled Reply of an unticked card (FR.23.45).</summary>
+		public const string TickReadyToolTip = "Tick \"I'm ready to send answers\" first";
+
 		/// <summary>The marker on the recommended button, or under the text box while its text equals the recommendation.</summary>
 		public const string RecommendedMarker = "recommended";
 

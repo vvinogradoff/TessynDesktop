@@ -191,6 +191,7 @@ public sealed class FocusQuestionnaireTests
 		using var _ = focus;
 		card.Questions[1].Choices[2].IsSelected = true;   // Disk
 
+		card.IsReadyToSend = true;   // FR.23.45
 		Assert.True(card.HasReply);
 		Assert.True(card.ReplyCommand.CanExecute(null));
 		Assert.Equal(1, focus.AnswerCount);
@@ -222,6 +223,106 @@ public sealed class FocusQuestionnaireTests
 		card.ReplyText = "go";
 		await focus.SendAnswersCommand.ExecuteAsync(null);
 		Assert.Null(_client.ReplyAnswers.Single().Questions);
+	}
+
+	private void SeedTwoQuestionnairesAndTwoPlainCards()
+	{
+		AttentionItemDto Card(int number, bool questionnaire) => new()
+		{
+			Id = "A" + number, Number = number, Kind = AttentionKind.Ask, Status = AttentionStatus.Open, Title = "Card " + number,
+			CreatedUtc = DateTimeOffset.UnixEpoch.AddMinutes(number), Questions = questionnaire ? Questions() : [],
+		};
+		_client.Attention[Node] = [Card(1, true), Card(2, true), Card(3, false), Card(4, false)];
+	}
+
+	private async Task<FocusViewModel> ShowFocusAsync()
+	{
+		var focus = new FocusViewModel(_client, new ImmediateUiDispatcher(), NullLogger<FocusViewModel>.Instance);
+		focus.ReplySync.Delay = TimeSpan.Zero;
+		await focus.SetSessionAsync(Node);
+		return focus;
+	}
+
+	[Fact]
+	public async Task AQuestionnaireCardStartsUnticked_ReplyIsDisabledAndSendAnswersLeavesItOut()
+	{
+		Seed();
+		var (focus, card) = await ShowAsync();
+		using var _ = focus;
+
+		Assert.False(card.IsReadyToSend);
+		Assert.False(card.ReplyCommand.CanExecute(null));
+		Assert.Equal("Tick \"I'm ready to send answers\" first", card.ReplyToolTip);
+		Assert.Equal(0, focus.AnswerCount);
+		Assert.False(focus.SendAnswersCommand.CanExecute(null));
+
+		// changing answers, typing the note and Reset never tick it
+		card.Questions[0].Choices[1].IsSelected = true;
+		card.ReplyText = "a note";
+		card.Questions[0].Reset();
+		Assert.False(card.IsReadyToSend);
+		Assert.Equal(0, focus.AnswerCount);
+
+		card.IsReadyToSend = true;
+		Assert.True(card.ReplyCommand.CanExecute(null));
+		Assert.Null(card.ReplyToolTip);
+		Assert.Equal(1, focus.AnswerCount);
+		Assert.True(focus.SendAnswersCommand.CanExecute(null));
+
+		card.IsReadyToSend = false;
+		Assert.False(card.ReplyCommand.CanExecute(null));
+		Assert.Equal(0, focus.AnswerCount);
+		Assert.False(focus.SendAnswersCommand.CanExecute(null));
+	}
+
+	[Fact]
+	public async Task SendAnswersSendsOnlyTheTickedQuestionnaires_AndTheNonEmptyOtherCards()
+	{
+		SeedTwoQuestionnairesAndTwoPlainCards();
+		using var focus = await ShowFocusAsync();
+		var cards = focus.Items.ToDictionary(c => c.Id);
+		cards["A1"].IsReadyToSend = true;
+		cards["A2"].ReplyText = "typed but not confirmed";
+		cards["A3"].ReplyText = "go";
+
+		Assert.Equal(2, focus.AnswerCount);
+		Assert.Equal("Send answers (2)", focus.SendAnswersText);
+		await focus.SendAnswersCommand.ExecuteAsync(null);
+
+		Assert.Equal(["A1", "A3"], _client.ReplyAnswers.Select(a => a.ItemId).Order());
+	}
+
+	[Fact]
+	public async Task APlainCardNeedsNoCheckbox()
+	{
+		SeedTwoQuestionnairesAndTwoPlainCards();
+		using var focus = await ShowFocusAsync();
+		var plain = focus.Items.Single(c => c.Id == "A3");
+
+		Assert.False(plain.IsAwaitingReady);
+		Assert.Null(plain.ReplyToolTip);
+		plain.ReplyText = "go";
+		Assert.True(plain.ReplyCommand.CanExecute(null));
+		Assert.Equal(1, focus.AnswerCount);
+	}
+
+	[Fact]
+	public async Task ARepostWithNewQuestionsUnticksTheCard_AnUnchangedOneKeepsTheTick()
+	{
+		Seed();
+		var (focus, card) = await ShowAsync();
+		using var _ = focus;
+		card.IsReadyToSend = true;
+
+		await focus.RefreshAsync();
+		Assert.True(card.IsReadyToSend);
+
+		Seed(new AttentionQuestionDto { Number = 1, Type = AttentionQuestionType.YesNo, Text = "Something else?", Recommended = "no" });
+		await focus.RefreshAsync();
+
+		Assert.False(card.IsReadyToSend);
+		Assert.False(card.ReplyCommand.CanExecute(null));
+		Assert.Equal(0, focus.AnswerCount);
 	}
 
 	[Fact]

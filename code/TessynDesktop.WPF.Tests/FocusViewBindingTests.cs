@@ -190,6 +190,51 @@ public sealed class FocusViewBindingTests
 		Assert.Contains(calls, c => c.StartsWith("attention.reply:a:A1=Postgres", StringComparison.Ordinal));
 	}
 
+	/// <summary>FR.23.45: only a questionnaire card shows the checkbox, and Ctrl+Enter in any of its boxes does nothing while it is unticked.</summary>
+	[Fact]
+	public void TheReadyCheckbox_IsOnQuestionnaireCardsOnly_AndCtrlEnterIsBlockedWhileUnticked()
+	{
+		var visibleBoxes = 0;
+		var sentWhileUnticked = -1;
+		var handled = new List<bool>();
+		var calls = new List<string>();
+		StaTestRunner.Run(() =>
+		{
+			var client = new FakeTessynClient();
+			client.Attention["a"] =
+			[
+				new AttentionItemDto { Id = "A1", Number = 1, Kind = AttentionKind.Ask, Status = AttentionStatus.Open, Title = "Plan", CreatedUtc = DateTimeOffset.UnixEpoch, Questions = FocusQuestionnaireTests.Questions() },
+				new AttentionItemDto { Id = "A2", Number = 2, Kind = AttentionKind.Ask, Status = AttentionStatus.Open, Title = "Plain", CreatedUtc = DateTimeOffset.UnixEpoch.AddMinutes(1) },
+			];
+			var focus = new FocusViewModel(client, new ImmediateUiDispatcher(), NullLogger<FocusViewModel>.Instance);
+			focus.SetSessionAsync("a").GetAwaiter().GetResult();
+			focus.WhenIdleAsync().GetAwaiter().GetResult();
+			var panel = new FocusPanel { DataContext = focus };
+			Layout(panel);
+			focus.Items.Single(i => i.Id == "A2").ReplyText = "go";
+
+			var boxes = Descendants<CheckBox>(panel).Where(c => System.Windows.Automation.AutomationProperties.GetName(c) == "I'm ready to send answers").ToList();
+			visibleBoxes = boxes.Count(c => c.Visibility == Visibility.Visible);
+
+			var cardBoxes = Descendants<TextBox>(panel)
+				.Where(t => System.Windows.Automation.AutomationProperties.GetName(t) is var name && (name == "Your answer" || name == "Q4 answer") && t.DataContext is not FocusItemViewModel { Id: "A2" })
+				.ToList();
+			Assert.Equal(2, cardBoxes.Count);
+			foreach (var box in cardBoxes)
+				handled.Add(panel.HandleReplyKey(box, System.Windows.Input.Key.Enter, System.Windows.Input.ModifierKeys.Control));
+			sentWhileUnticked = client.ReplyAnswers.Count;
+
+			boxes.Single(c => c.Visibility == Visibility.Visible).IsChecked = true;
+			panel.HandleReplyKey(cardBoxes[0], System.Windows.Input.Key.Enter, System.Windows.Input.ModifierKeys.Control);
+			calls.AddRange(client.ReplyAnswers.Select(a => a.ItemId));
+		});
+
+		Assert.Equal(1, visibleBoxes);
+		Assert.Equal([true, true], handled);
+		Assert.Equal(0, sentWhileUnticked);
+		Assert.Equal(["A1", "A2"], calls.Order());
+	}
+
 	[Theory]
 	[InlineData(System.Windows.Input.Key.Enter, System.Windows.Input.ModifierKeys.Control, true)]
 	[InlineData(System.Windows.Input.Key.Enter, System.Windows.Input.ModifierKeys.None, false)]

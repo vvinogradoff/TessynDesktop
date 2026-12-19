@@ -32,6 +32,11 @@ public sealed partial class FocusItemViewModel : ObservableObject
 	[NotifyCanExecuteChangedFor(nameof(ReplyCommand))]
 	private string _replyText = string.Empty;
 
+	/// <summary>"I'm ready to send answers" (FR.23.45): ticked only by the user, never stored; a questionnaire card is not sent while it is unticked.</summary>
+	[ObservableProperty]
+	[NotifyCanExecuteChangedFor(nameof(ReplyCommand))]
+	private bool _isReadyToSend;
+
 	public FocusItemViewModel(AttentionItemDto item, FocusViewModel owner, string nodeId = "")
 	{
 		_owner = owner;
@@ -253,9 +258,27 @@ public sealed partial class FocusItemViewModel : ObservableObject
 	/// <summary>True when the card has something to send: text in the reply box, or a questionnaire (its answers are the reply, FR.23.35).</summary>
 	public bool HasReply => HasQuestions || !string.IsNullOrWhiteSpace(ReplyText);
 
+	/// <summary>True when Reply and "Send answers" may send the card: something to send, and for a questionnaire (which needs no input) the ticked checkbox (FR.23.45).</summary>
+	public bool CanBeSent => HasReply && !IsAwaitingReady;
+
+	/// <summary>True for a questionnaire card whose checkbox is not ticked (FR.23.45).</summary>
+	public bool IsAwaitingReady => HasQuestions && !IsReadyToSend;
+
+	/// <summary>The tooltip of Reply: why it is disabled on an unticked questionnaire card, otherwise none (FR.23.45).</summary>
+	public string? ReplyToolTip => IsAwaitingReady ? Constants.Questionnaire.TickReadyToolTip : null;
+
+	partial void OnIsReadyToSendChanged(bool value)
+	{
+		OnPropertyChanged(nameof(IsAwaitingReady));
+		OnPropertyChanged(nameof(CanBeSent));
+		OnPropertyChanged(nameof(ReplyToolTip));
+		_owner.OnReadyChanged();
+	}
+
 	partial void OnReplyTextChanged(string value)
 	{
 		OnPropertyChanged(nameof(HasReply));
+		OnPropertyChanged(nameof(CanBeSent));
 		_owner.OnReplyTextChanged(this);
 	}
 
@@ -274,7 +297,7 @@ public sealed partial class FocusItemViewModel : ObservableObject
 			PickAnswer(Constants.Texts.AcceptedRecommendation + Recommendation);
 	}
 
-	[RelayCommand(CanExecute = nameof(HasReply))]
+	[RelayCommand(CanExecute = nameof(CanBeSent))]
 	private Task ReplyAsync() => _owner.ReplyAsync(this);
 
 	[RelayCommand]
@@ -291,9 +314,13 @@ public sealed partial class FocusItemViewModel : ObservableObject
 		Questions.Clear();
 		foreach (var dto in dtos.OrderBy(q => q.Number))
 			Questions.Add(new FocusQuestionViewModel(dto, _ => _owner.OnQuestionChanged(this)));
+		IsReadyToSend = false;   // new questions need a fresh confirmation (FR.23.45)
 		OnPropertyChanged(nameof(HasQuestions));
 		OnPropertyChanged(nameof(NoteLabel));
 		OnPropertyChanged(nameof(HasReply));
+		OnPropertyChanged(nameof(IsAwaitingReady));
+		OnPropertyChanged(nameof(CanBeSent));
+		OnPropertyChanged(nameof(ReplyToolTip));
 		ReplyCommand.NotifyCanExecuteChanged();
 	}
 
