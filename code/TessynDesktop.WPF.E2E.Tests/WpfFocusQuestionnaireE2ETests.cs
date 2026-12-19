@@ -16,6 +16,8 @@ namespace TessynDesktop.WPF.E2E.Tests;
 [Collection("wpf-app-e2e")]
 public sealed class WpfFocusQuestionnaireE2ETests : IDisposable
 {
+	private const string ReadyBox = "I'm ready to send answers";
+
 	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
 	private static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(30);
 
@@ -122,6 +124,8 @@ public sealed class WpfFocusQuestionnaireE2ETests : IDisposable
 			// Reset Q1 back to the recommendation, and send with no note typed: the answers are the reply.
 			Assert.True(await _clicker.ClickAsync(process, "Q1 Reset", StepTimeout));
 			Assert.True(await WaitForAsync(() => !_clicker.Exists(process, "Q1 Reset")), "Reset did not restore Q1.");
+			Assert.False(_clicker.IsCheckBoxChecked(process, ReadyBox), "The card must start unticked, whatever was changed on it.");
+			Assert.True(await _clicker.ToggleCheckBoxAsync(process, ReadyBox, StepTimeout), "The ready checkbox was not found. Log:\n" + _app.ReadLog());
 			Assert.True(await _clicker.ClickAsync(process, "Send answers", StepTimeout), "Send answers was not available for a questionnaire with an empty note. Log:\n" + _app.ReadLog());
 
 			Assert.True(await WaitForAsync(() => _env.Attention.GetItems(_main).Single().Status == AttentionStatus.Answered), "The item was not answered. Log:\n" + _app.ReadLog());
@@ -131,6 +135,40 @@ public sealed class WpfFocusQuestionnaireE2ETests : IDisposable
 			Assert.Contains("Q3 Which clients?: A WPF, C Phone (as recommended)", answer);
 			Assert.Contains("Q4 Name it: mine (changed)", answer);
 			Assert.True(await _app.WaitForLogAsync(process, StepTimeout, $"Focus: 0 open item(s) for {_main}"), "The card did not leave the Focus view. Log:\n" + _app.ReadLog());
+			Assert.DoesNotContain("[ERR]", _app.ReadLog());
+		}
+		finally
+		{
+			_app.Stop(process);
+		}
+	}
+
+	[Fact]
+	public async Task TC_FQ_WPF_02_Send_answers_sends_only_the_ticked_one_of_two_questionnaire_cards()
+	{
+		var second = Questionnaire();
+		second["title"] = "More questions";
+		var posted = await _env.PostAsync(Questionnaire());
+		Assert.DoesNotContain("error", posted.ToJsonString(), StringComparison.OrdinalIgnoreCase);
+		posted = await _env.PostAsync(second);
+		Assert.DoesNotContain("error", posted.ToJsonString(), StringComparison.OrdinalIgnoreCase);
+
+		using var process = _app.Start();
+		try
+		{
+			Assert.True(await _app.WaitForLogAsync(process, StartTimeout, "Connected to daemon run", $"Session {_main} opened", $"Focus: 2 open item(s) for {_main}"),
+				"The app did not open the main session with its two Focus items. Log:\n" + _app.ReadLog());
+			Assert.True(await _clicker.ClickAsync(process, "Focus", StepTimeout), "The Focus view switch was not found. Log:\n" + _app.ReadLog());
+
+			// The first checkbox in the tree is the newest card's (cards are newest first).
+			Assert.True(await _clicker.ToggleCheckBoxAsync(process, ReadyBox, StepTimeout), "The ready checkbox was not found. Log:\n" + _app.ReadLog());
+			Assert.True(await _clicker.ClickAsync(process, "Send answers", StepTimeout), "Send answers was not available with one ticked card. Log:\n" + _app.ReadLog());
+
+			Assert.True(await WaitForAsync(() => _env.Attention.GetItems(_main).Count(i => i.Status == AttentionStatus.Answered) == 1), "The ticked card was not answered. Log:\n" + _app.ReadLog());
+			var items = _env.Attention.GetItems(_main);
+			Assert.Equal("More questions", items.Single(i => i.Status == AttentionStatus.Answered).Title);
+			Assert.Equal("Plan questions", items.Single(i => i.Status == AttentionStatus.Open).Title);
+			Assert.True(await _app.WaitForLogAsync(process, StepTimeout, $"Focus: 1 open item(s) for {_main}"), "The sent card did not leave the Focus view. Log:\n" + _app.ReadLog());
 			Assert.DoesNotContain("[ERR]", _app.ReadLog());
 		}
 		finally

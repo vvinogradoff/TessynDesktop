@@ -219,9 +219,13 @@
                                     </Thumb>
                                 </Grid>
                             </Border>
+                            <!-- FR.23.45: a questionnaire can be sent untouched, so only a tick by the user lets it go -->
+                            <CheckBox Content="I'm ready to send answers" IsChecked="{Binding IsReadyToSend, Mode=TwoWay}" Margin="0,8,0,0"
+                                      AutomationProperties.Name="I'm ready to send answers" Visibility="{Binding HasQuestions, Converter={StaticResource BoolToVis}}" />
                             <DockPanel Margin="0,8,0,0">
                                 <Button DockPanel.Dock="Right" Command="{Binding DismissCommand}" Content="{Binding CloseText}" ToolTip="Closes the item without sending anything" />
-                                <Button HorizontalAlignment="Left" Command="{Binding ReplyCommand}" Content="Reply" Style="{DynamicResource AccentButtonStyle}" />
+                                <Button HorizontalAlignment="Left" Command="{Binding ReplyCommand}" Content="Reply" Style="{DynamicResource AccentButtonStyle}"
+                                        ToolTip="{Binding ReplyToolTip}" ToolTipService.ShowOnDisabled="True" />
                             </DockPanel>
                         </StackPanel>
                     </Border>

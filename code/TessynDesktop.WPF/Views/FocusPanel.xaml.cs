@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using TessynDesktop.WPF.ViewModels;
 
 namespace TessynDesktop.WPF.Views;
@@ -135,7 +136,7 @@ public partial class FocusPanel : UserControl, IPanelSelectionAware
 			focus.OnFocusSelected();
 	}
 
-	/// <summary>Ctrl+Enter in a reply box = "Send answers" (FR.23.15), through the same command as the button and under its enabling rule. Plain Enter still inserts a newline.</summary>
+	/// <summary>Ctrl+Enter in a reply box = "Send answers" (FR.23.15, blocked on an unticked questionnaire card, FR.23.45), through the same command as the button and under its enabling rule. Plain Enter still inserts a newline.</summary>
 	private void OnPreviewKeyDown(object sender, KeyEventArgs e)
 	{
 		if (HandleReplyKey(e.OriginalSource, e.Key, Keyboard.Modifiers))
@@ -147,8 +148,20 @@ public partial class FocusPanel : UserControl, IPanelSelectionAware
 	{
 		if (source is not TextBox || !FocusSendShortcut.Matches(key, modifiers))
 			return false;
+		if (CardOf((DependencyObject)source) is { IsAwaitingReady: true })
+			return true;   // FR.23.45: nothing is sent from the boxes of an unticked card
 		if (DataContext is FocusViewModel { SendAnswersCommand: var command } && command.CanExecute(null))
 			command.Execute(null);
 		return true;
+	}
+
+	/// <summary>The card a text box belongs to: the nearest item view model up the tree (a question's box has the question as its own data context).</summary>
+	private static FocusItemViewModel? CardOf(DependencyObject? element)
+	{
+		for (; element != null; element = VisualTreeHelper.GetParent(element) ?? LogicalTreeHelper.GetParent(element))
+			if (element is FrameworkElement { DataContext: FocusItemViewModel item })
+				return item;
+
+		return null;
 	}
 }
