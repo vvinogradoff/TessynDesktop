@@ -397,6 +397,8 @@ mark.ref-mark { background: rgba(250, 204, 21, 0.55); color: inherit; border-rad
 .qn-text-wrap .qn-reco { color: var(--muted); opacity: 1; }
 .qn-reset { justify-self: start; font-size: 13px; min-height: 28px; }
 .qn-note-label { font-size: 13px; color: var(--muted); }
+.qn-ready { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.qn-ready input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .bl-hosts { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
 .bl-hosts li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .bl-hosts li span { min-width: 0; overflow-wrap: anywhere; }

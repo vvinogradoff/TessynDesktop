@@ -40,9 +40,10 @@ test.describe('focus running group', () => {
 		expect(top!.y).toBeLessThan(firstOpen!.y);
 		await expect(page.getByTestId('focus-card').filter({ hasText: 'Run the WPF E2E suite' })).toHaveCount(0);
 
-		// not counted: Send answers counts only the questionnaire (1), and the tab badge counts the two open asks, not the run
+		// not counted: Send answers counts only the ticked questionnaire (1), and the tab badge counts the three open asks, not the run
+		await page.getByTestId('focus-card').filter({ hasText: 'Approve the schema migration plan' }).getByRole('checkbox', { name: "I'm ready to send answers" }).check();
 		await expect(page.getByRole('button', { name: /^Send answers \(1\)$/ })).toBeVisible();
-		await expect(page.getByRole('tab', { name: /^Focus/ })).not.toContainText('3');
+		await expect(page.getByRole('tab', { name: /^Focus/ })).not.toContainText('4');
 		await expectNoHorizontalOverflow(page, `${info.project.name} / running group`);
 	});
 });

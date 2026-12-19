@@ -37,6 +37,7 @@ async function openFocusCard(page: Page) {
 	await page.getByRole('tab', { name: /^Focus/ }).click();
 	const card = page.getByTestId('focus-card').filter({ hasText: 'Approve the schema migration plan' });
 	await expect(card).toBeVisible();
+	await card.getByRole('checkbox', { name: "I'm ready to send answers" }).check();   // FR.23.45
 	return card;
 }
 

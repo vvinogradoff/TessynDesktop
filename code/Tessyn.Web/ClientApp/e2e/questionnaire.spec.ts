@@ -61,12 +61,39 @@ test.describe('focus questionnaire', () => {
 		const again = await openQuestionnaire(page);
 		await expect(again.getByTestId('question-4').getByRole('textbox')).toHaveValue('Something else');
 
-		// Reply is enabled with an empty note; the item closes with the answers as its outcome
+		// Reply waits for the tick (FR.23.45), then is enabled with an empty note; the item closes with the answers as its outcome
 		const reply = again.getByRole('button', { name: 'Reply', exact: true });
+		await expect(reply).toBeDisabled();
+		await again.getByTestId('question-4').getByRole('textbox').press('Control+Enter');
+		await expect(again).toBeVisible();
+		await again.getByRole('checkbox', { name: "I'm ready to send answers" }).check();
 		await expect(reply).toBeEnabled();
 		await again.getByTestId('question-4').getByRole('textbox').press('Control+Enter');
 		await expect(page.getByTestId('focus-card').filter({ hasText: 'Approve the schema migration plan' })).toHaveCount(0);
 		await page.getByRole('button', { name: /^›? ?Closed/ }).click();
 		await expect(page.getByTestId('closed-card').filter({ hasText: 'Approve the schema migration plan' })).toContainText('Q4 Anything to add to the rollback plan?: Something else');
+	});
+
+	test('Send answers sends only the questionnaire cards ticked as ready', async ({ page }, info) => {
+		const card = await openQuestionnaire(page);
+		const other = page.getByTestId('focus-card').filter({ hasText: 'Archive the old import logs?' });
+		const ready = (c: typeof card) => c.getByRole('checkbox', { name: "I'm ready to send answers" });
+		const sendAll = page.getByRole('button', { name: /^Send answers/ });
+
+		await expect(ready(card)).not.toBeChecked();
+		await expect(ready(other)).not.toBeChecked();
+		await expect(other.getByRole('button', { name: 'Reply', exact: true })).toBeDisabled();
+		await expect(other.getByRole('button', { name: 'Reply', exact: true })).toHaveAttribute('title', `Tick "I'm ready to send answers" first`);
+		await expect(sendAll).toHaveCount(0);
+
+		await ready(other).check();
+		await expect(sendAll).toHaveText('Send answers (1)');
+		await expectNoHorizontalOverflow(page, `${info.project.name} / questionnaire ready`);
+		await page.screenshot({ path: `${SHOTS}/questionnaire-ready-${info.project.name}.png` });
+		await sendAll.click();
+
+		await expect(other).toHaveCount(0);
+		await expect(card).toBeVisible();
+		await expect(ready(card)).not.toBeChecked();
 	});
 });

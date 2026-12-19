@@ -123,3 +123,40 @@ export function restoreValues(questions: AttentionQuestionDto[], draft: Question
 	}
 	return values;
 }
+
+// "I'm ready to send answers" (FR.23.45): a questionnaire card could be sent untouched, so the User confirms each one.
+
+export const READY_LABEL = "I'm ready to send answers";
+export const NOT_READY_TOOLTIP = `Tick "${READY_LABEL}" first`;
+
+/** The ticked cards: item id to the signature of the questions that were on screen when the User ticked. */
+export type ReadyTicks = Record<string, string>;
+
+type Card = { id: string; questions?: AttentionQuestionDto[] };
+
+export const needsReadyTick = (item: Card) => (item.questions?.length ?? 0) > 0;
+
+const signature = (item: Card) => JSON.stringify(item.questions ?? []);
+
+export const isTicked = (ticks: ReadyTicks, item: Card) => ticks[item.id] === signature(item);
+
+export function setTick(ticks: ReadyTicks, item: Card, on: boolean): ReadyTicks {
+	const { [item.id]: _old, ...rest } = ticks;
+	return on ? { ...rest, [item.id]: signature(item) } : rest;
+}
+
+/** Drops the ticks of items re-posted with other questions or gone, so that a later re-post cannot revive one. */
+export function pruneTicks(ticks: ReadyTicks, items: Card[]): ReadyTicks {
+	const kept = Object.entries(ticks).filter(([id, sig]) => items.some((i) => i.id === id && signature(i) === sig));
+	return kept.length === Object.keys(ticks).length ? ticks : Object.fromEntries(kept);
+}
+
+/** Reply and Ctrl+Enter: a questionnaire card needs the tick, any other card needs text. */
+export function canReplyCard(ticks: ReadyTicks, item: Card, text: string): boolean {
+	return needsReadyTick(item) ? isTicked(ticks, item) : !!text.trim();
+}
+
+/** The cards "Send answers (n)" counts and sends (FR.23.21). */
+export function sendableCards<T extends Card>(ticks: ReadyTicks, items: T[], textOf: (id: string) => string): T[] {
+	return items.filter((i) => canReplyCard(ticks, i, textOf(i.id)));
+}
