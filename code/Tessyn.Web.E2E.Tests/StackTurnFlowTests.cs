@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Text.Json.Nodes;
 using Tessyn.Web.E2E.Tests.Harness;
 using TessynDesktop.Models;
@@ -298,6 +299,39 @@ public sealed class StackTurnFlowTests
 		// Dismissing again is a no-op.
 		var again = await stack.RpcAsync(browser, "attention.dismiss", P($$"""{"nodeId":"{{seed.SupervisorId}}","itemId":"{{seed.TodoItemId}}"}"""));
 		Assert.False(again["dismissed"]!.GetValue<bool>());
+	}
+
+	[Fact]
+	public async Task AnswerWrittenOnTheDesktop_ReopenedByRemove_IsReadByTheWeb_AsTheReplyDraft()
+	{
+		await using var stack = await WebStack.StartAsync();
+		var browser = await stack.LoginAsync();
+		var seed = stack.Seed;
+		var node = P($$"""{"nodeId":"{{seed.SupervisorId}}"}""");
+		var draftOfAsk = P($$"""{"nodeId":"{{seed.SupervisorId}}","itemId":"{{seed.AskItemId}}"}""");
+		stack.Daemon.Process.Delay = TimeSpan.FromSeconds(60);
+
+		await stack.RpcAsync(browser, "session.send", P($$"""{"nodeId":"{{seed.SupervisorId}}","text":"the running one"}"""));
+		await WebStack.PollAsync(() => Task.FromResult(stack.Daemon.Process.Snapshot().Count > 0 ? "started" : null));
+
+		// The desktop (loopback) answers while the turn runs, then the queued answer is removed there.
+		async Task<JsonNode> LoopbackAsync(string method, string @params) => (await stack.Daemon.Dispatcher.HandleTextAsync(
+			$$"""{"jsonrpc":"2.0","id":1,"method":"{{method}}","params":{{@params}}}""", TdcpTransport.Loopback, CancellationToken.None))["result"]!;
+		await LoopbackAsync("attention.reply", $$"""{"nodeId":"{{seed.SupervisorId}}","answers":[{"itemId":"{{seed.AskItemId}}","text":"Postgres, typed on the desktop"}]}""");
+		var row = Assert.Single((await LoopbackAsync("session.queue.get", $$"""{"nodeId":"{{seed.SupervisorId}}"}"""))["items"]!.AsArray())!;
+		await LoopbackAsync("session.queue.remove", $$"""{"nodeId":"{{seed.SupervisorId}}","itemId":"{{row["id"]!.GetValue<string>()}}"}""");
+
+		var draft = await stack.RpcAsync(browser, "draft.get", draftOfAsk.DeepClone());
+		Assert.Equal("Postgres, typed on the desktop", draft["text"]!.GetValue<string>());
+
+		// Only the reply draft of an open item: the composer draft and every write stay loopback only.
+		Assert.Equal(-32601, WebStack.ErrorCode(await stack.RpcRawAsync(browser, "draft.get", node.DeepClone())));
+		Assert.Equal(-32601, WebStack.ErrorCode(await stack.RpcRawAsync(browser, "draft.set",
+			P($$"""{"nodeId":"{{seed.SupervisorId}}","itemId":"{{seed.AskItemId}}","text":"from the web"}"""))));
+		Assert.Equal(-32601, WebStack.ErrorCode(await stack.RpcRawAsync(browser, "draft.delete", draftOfAsk.DeepClone())));
+
+		await stack.RpcAsync(browser, "attention.dismiss", draftOfAsk.DeepClone());
+		Assert.Equal(-32602, WebStack.ErrorCode(await stack.RpcRawAsync(browser, "draft.get", draftOfAsk.DeepClone())));
 	}
 
 	[Fact]

@@ -171,6 +171,8 @@ describe('Focus answers behind a running turn', () => {
 		await click(button(card(), /^Reply$/)!);
 		await until(() => card().querySelector('[data-testid="card-queued"]')?.textContent === 'Queued (1 ahead)', 'queued state');
 		expect(button(card(), /^Reply$/)!.disabled).toBe(true);
+		// The queued state shows before the send has read its own list; a Remove in between would look like an answer not queued.
+		await pause(500);
 
 		const itemId = card().dataset.itemId!;
 		const queued = (daemon.handle('session.queue.get', { nodeId }) as { items: { id: string; focusItemIds?: string[] }[] }).items.find((i) => i.focusItemIds?.includes(itemId))!;
@@ -179,5 +181,13 @@ describe('Focus answers behind a running turn', () => {
 		await until(() => card() && !card().querySelector('[data-testid="card-queued"]'), 'open again');
 		expect(card().querySelector('textarea')!.value).toBe('Drop it');
 		expect(readText(`reply.${nodeId}.${itemId}`)).toBe('Drop it');
+
+		// Another browser has no local draft: the card is filled from the daemon's (FR.23.19).
+		await act(async () => root.unmount());
+		localStorage.clear();
+		await mount('Importer: schema drift');
+		await click(button(host, /^Focus/)!);
+		await until(() => card()?.querySelector('textarea')?.value === 'Drop it', 'the draft of the daemon');
+		expect(readText(`reply.${nodeId}.${itemId}`)).toBe('');
 	});
 });

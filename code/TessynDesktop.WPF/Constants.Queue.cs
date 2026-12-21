@@ -14,8 +14,8 @@ public static partial class Constants
 		public const string Stopped = "Stopped.";
 		public const string NotSentOne = "1 message not sent";
 		public const string NotSentMany = "{0} messages not sent";
-		public const string HeldOne = "1 worker result held";
-		public const string HeldMany = "{0} worker results held";
+		public const string HeldOne = "1 held until your next message";
+		public const string HeldMany = "{0} held until your next message";
 		public const string WorkersOne = "1 worker stopped";
 		public const string WorkersMany = "{0} workers stopped";
 		public const string QueuedAhead = "Queued ({0} ahead)";

@@ -126,7 +126,7 @@ public sealed class StopQueueViewModelTests
 
 		await pane.StopCommand.ExecuteAsync(null);
 
-		Assert.Equal("Stopped. 2 messages not sent, 3 worker results held, 4 workers stopped.", pane.StopNotice);
+		Assert.Equal("Stopped. 2 messages not sent, 3 held until your next message, 4 workers stopped.", pane.StopNotice);
 		Assert.Equal(entries, _client.Sessions[Node].Entries.Count);
 		Assert.DoesNotContain(_client.Calls, c => c.StartsWith("session.send", StringComparison.Ordinal) || c.StartsWith("turn.send", StringComparison.Ordinal));
 

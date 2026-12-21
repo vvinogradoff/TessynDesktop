@@ -44,7 +44,7 @@ test.describe('queue strip', () => {
 		await expectNoHorizontalOverflow(page, `${info.project.name} / held rows`);
 
 		await page.getByRole('button', { name: 'Stop', exact: true }).click();
-		await expect(page.getByTestId('stop-notice')).toHaveText('Stopped. 2 messages not sent, 1 worker result held.');
+		await expect(page.getByTestId('stop-notice')).toHaveText('Stopped. 2 messages not sent, 1 held until your next message.');
 		await expect(page.locator('[data-testid="queue-row"][data-state="queued"]')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
 		await expectNoHorizontalOverflow(page, `${info.project.name} / after Stop`);

@@ -12,7 +12,7 @@ const app = vi.hoisted(() => ({ items: [] as unknown[], reply: undefined as unkn
 vi.mock('../state/AppContext', () => ({
 	useApp: () => ({
 		state: { serverOffsetMs: 0, session: { id: 'node-1', attention: { items: app.items } } },
-		actions: { replyAttention: app.reply, dismissAttention: async () => true },
+		actions: { replyAttention: app.reply, dismissAttention: async () => true, replyDraft: async () => null },
 	}),
 }));
 vi.mock('../components/RefList', () => ({ RefList: () => null }));

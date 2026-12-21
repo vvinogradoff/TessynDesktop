@@ -4,7 +4,7 @@ import { EventStream } from '../api/events';
 import { BusyError, deliver, setDeliveryWarning } from '../api/delivery';
 import { getTransport, RpcError, rpc, setUnauthorizedHandler } from '../api/rpc';
 import type {
-	AttentionAnswer, AttentionChangedParams, AttentionListResult, AttentionReplyResult, CatalogResult, CreateSessionResult,
+	AttentionAnswer, AttentionChangedParams, AttentionListResult, AttentionReplyResult, ReplyDraftResult, CatalogResult, CreateSessionResult,
 	EventFrame, HelloResult, LinkStatusParams, SessionAppendedParams, SessionChangedParams, SessionDetailDto,
 	AttentionEntryRefDto, AttentionFileRefDto, FilePreviewResult,
 	SessionEntriesResult, SessionEntryDto, SessionSendResult, SessionStopResult, SwitchProfileResult,
@@ -76,6 +76,8 @@ export interface Actions {
 	/** Null when the call failed; else the item ids whose drafts can go (not the queued ones, a Stop or Remove reopens those). */
 	replyAttention(answers: AttentionAnswer[]): Promise<string[] | null>;
 	dismissAttention(itemId: string): Promise<void>;
+	/** The daemon's reply draft of an open Focus item (FR.23.19), or null when it cannot be read. */
+	replyDraft(itemId: string): Promise<ReplyDraftResult | null>;
 	setFavorite(value: boolean): Promise<void>;
 	setStreaming(enabled: boolean, force?: boolean): Promise<boolean>;
 	/** ISSUE.013: moves the open session (and, when asked, its workers) to another profile; the error text is shown by the caller. */
@@ -649,6 +651,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 				for (const itemId of done) removeKey(`reply.${id}.${itemId}`);
 				return done;
 			} catch (e) { fail(e); return null; }
+		},
+		async replyDraft(itemId) {
+			const id = openId();
+			if (!id) return null;
+			// Best effort: an older daemon refuses the method, and the card then starts from its recommendations.
+			try { return await rpc<ReplyDraftResult>('draft.get', { nodeId: id, itemId }); } catch { return null; }
 		},
 		async dismissAttention(itemId) {
 			const id = openId();

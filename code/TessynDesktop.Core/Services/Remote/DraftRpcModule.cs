@@ -9,7 +9,7 @@ namespace TessynDesktop.Services;
 
 /// <summary>
 /// The unsent draft of a session for a local client (package J2): <c>draft.get</c>, <c>draft.set</c> (optimistic, with <c>baseRevision</c>) and
-/// <c>draft.delete</c>. Loopback only. With the optional <c>itemId</c> the same three methods address the reply draft of one Focus item (FR.23.19). The change notification (<c>draft.changed</c>) is published by <see cref="RemoteNotificationPublisher"/>
+/// <c>draft.delete</c>. Loopback only, except that a remote caller may <c>draft.get</c> the reply draft of one open Focus item. With the optional <c>itemId</c> the same three methods address the reply draft of one Focus item (FR.23.19). The change notification (<c>draft.changed</c>) is published by <see cref="RemoteNotificationPublisher"/>
 /// from the <see cref="IDraftService"/> events, so a write of the Avalonia composer reaches the clients like a write of a client does.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
@@ -31,13 +31,19 @@ public sealed class DraftRpcModule : IRemoteRpcModule
 	/// <inheritdoc />
 	public void Register(TdcpMethodRegistry registry)
 	{
-		registry.AddSync(RemoteProtocol.Composer.DraftGetMethod, Get, remoteCallable: false);
+		// Remote callable only for a Focus item's reply draft: Get refuses a remote call without 'itemId'.
+		registry.AddSync(RemoteProtocol.Composer.DraftGetMethod, Get, remoteCallable: true);
 		registry.AddSync(RemoteProtocol.Composer.DraftSetMethod, Set, remoteCallable: false);
 		registry.AddSync(RemoteProtocol.Composer.DraftDeleteMethod, Delete, remoteCallable: false);
 	}
 
 	private object? Get(JsonNode? @params)
 	{
+		// A web client may read the reply draft of an open item (the answer a Stop or Remove handed back), never the composer draft.
+		// Checked before the session lookup, so the refusal says nothing about which sessions exist.
+		if (TdcpCallContext.Transport != TdcpTransport.Loopback && (_attention == null || TdcpParams.OptionalString(@params, "itemId") == null))
+			throw new TdcpMethodNotFoundException(RemoteProtocol.Composer.DraftGetMethod);
+
 		var node   = RemoteSessionLookup.Require(_registry, TdcpParams.RequireString(@params, "nodeId"));
 		var itemId = OptionalItemId(@params, node);
 		if (itemId != null)

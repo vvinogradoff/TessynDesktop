@@ -30,6 +30,8 @@ public sealed class RemoteMethodAllowlist
 		Constants.Remote.Methods.AttentionList,
 		Constants.Remote.Methods.AttentionReply,
 		Constants.Remote.Methods.AttentionDismiss,
+		// Only the reply draft of an open Focus item: the daemon refuses a call without itemId (FR.23.19).
+		Constants.Remote.Methods.DraftGet,
 		Constants.Remote.Methods.CatalogGet,
 		Constants.Remote.Methods.UsageGet,
 		Constants.Remote.Methods.FileRead,

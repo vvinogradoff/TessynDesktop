@@ -187,6 +187,8 @@ export interface AttentionActionDto { type: 'elevatedRun' | string; run?: Elevat
 export interface AttentionListResult { nodeId: string; summary: AttentionSummaryDto; items: AttentionItemDto[] }
 export interface AttentionQuestionAnswer { number: number; value?: string; choices?: string[] }
 export interface AttentionAnswer { itemId: string; text: string; questions?: AttentionQuestionAnswer[] }
+/** `draft.get` with `itemId`: the daemon's reply draft of an open Focus item (FR.23.19). A null field may arrive as null. */
+export interface ReplyDraftResult { text: string; revision: string; questions?: AttentionQuestionAnswer[] | null }
 export interface AttentionReplyResult { answeredIds: string[]; skippedIds: string[]; turnStarted: boolean }
 
 /** `openAI` for GPT models (the daemon's camelCase enum). */

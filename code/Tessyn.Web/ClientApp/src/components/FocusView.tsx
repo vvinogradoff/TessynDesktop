@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AttentionAnswer, AttentionItemDto, AttentionKind } from '../api/types';
+import type { AttentionAnswer, AttentionItemDto, AttentionKind, ReplyDraftResult } from '../api/types';
 import { actionKeys } from '../lib/delivery';
 import { APPROVE_ON_PC, elevatedRunOf, isInProgress, outcomeLine, runningItems } from '../lib/elevated';
 import { formatSmartTime } from '../lib/format';
-import { canReplyCard, isTicked, needsReadyTick, NOT_READY_TOOLTIP, pruneTicks, READY_LABEL, recommendedValues, restoreValues, sendableCards, setTick, toAnswers } from '../lib/questionnaire';
+import { canReplyCard, fromDaemonDraft, isTicked, needsReadyTick, NOT_READY_TOOLTIP, pruneTicks, READY_LABEL, recommendedValues, restoreValues, sendableCards, setTick, toAnswers } from '../lib/questionnaire';
 import type { QuestionnaireDraft, QuestionValue, QuestionValues, ReadyTicks } from '../lib/questionnaire';
 import { readJson, readText, removeKey, writeJson, writeText } from '../lib/storage';
 import { nowMs } from '../state/appState';
@@ -176,16 +176,22 @@ export function FocusView() {
 	const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 	const now = nowMs(state);
 
-	const textOf = (id: string) => texts[id] ?? readText(`reply.${nodeId}.${id}`);
+	// The daemon's reply drafts, for cards without a local one (another browser, or an answer a Stop or Remove handed back). Never stored here: a local draft wins.
+	const [remote, setRemote] = useState<Record<string, ReplyDraftResult>>({});
+	const remoteOf = (id: string): ReplyDraftResult | undefined => remote[`${nodeId}.${id}`];
+	const textOf = (id: string) => texts[id] ?? (readText(`reply.${nodeId}.${id}`) || remoteOf(id)?.text || '');
 	const setText = (id: string, v: string) => {
 		setTexts((t) => ({ ...t, [id]: v }));
 		writeText(`reply.${nodeId}.${id}`, v);
 	};
 
-	/** Current values of a questionnaire: the in-memory edit, else the stored draft if it still fits (FR.23.37), else the recommendations. */
+	const storedValues = (i: AttentionItemDto): QuestionValues | null =>
+		restoreValues(i.questions ?? [], readJson<QuestionnaireDraft | null>(draftKey(nodeId, i.id), null));
+
+	/** Current values of a questionnaire: the in-memory edit, else the stored draft, else the daemon's (each only if it still fits, FR.23.37), else the recommendations. */
 	const valuesOf = (i: AttentionItemDto): QuestionValues | undefined => {
 		if (!i.questions || i.questions.length === 0) return undefined;
-		return qvals[i.id] ?? restoreValues(i.questions, readJson<QuestionnaireDraft | null>(draftKey(nodeId, i.id), null)) ?? recommendedValues(i.questions);
+		return qvals[i.id] ?? storedValues(i) ?? restoreValues(i.questions, fromDaemonDraft(i.questions, remoteOf(i.id)?.questions)) ?? recommendedValues(i.questions);
 	};
 	const setQuestion = (i: AttentionItemDto, number: number, value: QuestionValue) => {
 		const next = { ...valuesOf(i), [number]: value };
@@ -205,7 +211,9 @@ export function FocusView() {
 	};
 	const send = async (list: AttentionItemDto[]) => {
 		const done = await actions.replyAttention(list.map(answerOf));
-		if (done) list.filter((i) => done.includes(i.id)).forEach(dropDraft);
+		if (!done) return;
+		list.filter((i) => done.includes(i.id)).forEach(dropDraft);
+		setRemote((r) => Object.fromEntries(Object.entries(r).filter(([key]) => !done.some((id) => key === `${nodeId}.${id}`))));
 	};
 
 	const running = runningItems(items);
@@ -224,6 +232,26 @@ export function FocusView() {
 			removeKey(`reply.${nodeId}.${id}`);
 		}
 	}, [closedKey, nodeId]);
+
+	// Read on every new list: an item that reopens has a new draft. A queued card is read once its answer is dropped.
+	useEffect(() => {
+		let stale = false;
+		for (const i of items) {
+			if (i.status !== 'open' || i.queuedAhead !== undefined || elevatedRunOf(i)) continue;
+			const hasText = texts[i.id] !== undefined || readText(`reply.${nodeId}.${i.id}`) !== '';
+			const hasValues = !i.questions?.length || qvals[i.id] !== undefined || storedValues(i) !== null;
+			if (hasText && hasValues) continue;
+			void actions.replyDraft(i.id).then((draft) => {
+				if (stale || !draft) return;
+				const key = `${nodeId}.${i.id}`;
+				setRemote((r) => ({ ...r, [key]: draft }));
+				// Answers that change under a ticked card must be confirmed again (FR.23.45).
+				const before = remoteOf(i.id);
+				if (!hasValues && before?.revision !== draft.revision && (draft.questions || before?.questions)) setTicks((t) => setTick(t, i, false));
+			});
+		}
+		return () => { stale = true; };
+	}, [nodeId, open.attention]);
 
 	useEffect(() => setTicks({}), [nodeId]);
 	useEffect(() => setTicks((t) => pruneTicks(t, openItems)));

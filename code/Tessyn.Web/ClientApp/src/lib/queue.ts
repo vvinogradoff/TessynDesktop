@@ -9,7 +9,7 @@ const counted = (n: number | undefined, one: string, many: string, done: string)
 export function stopNoticeText(r: SessionStopResult): string {
 	const parts = [
 		counted(r.notSent, 'message', 'messages', 'not sent'),
-		counted(r.held, 'worker result', 'worker results', 'held'),
+		r.held ? `${r.held} held until your next message` : null,
 		counted(r.workersStopped, 'worker', 'workers', 'stopped'),
 	].filter((p): p is string => p !== null);
 	return parts.length > 0 ? `Stopped. ${parts.join(', ')}.` : 'Stopped.';

@@ -91,6 +91,7 @@ export class MockDaemon {
 	/** refId / preview handle -> file. */
 	private fileRefs = new Map<string, MockFile>();
 	private nextSwitchError: string | null = null;
+	private replyDrafts = new Map<string, { text: string; questions?: AttentionQuestionAnswer[] }>();
 	private demoEntry: { session: MockSession; index: number; quote: string } | null = null;
 
 	constructor() {
@@ -730,6 +731,14 @@ ${'const veryLongLine = 1; '.repeat(12)}
 			case 'file.read': return this.fileRead(params);
 			case 'file.preview': return this.filePreview(params);
 			case 'attention.reply': return this.attentionReply(params);
+			case 'draft.get': {
+				// The daemon lets a web client read only the reply draft of an open item.
+				if (typeof params.itemId !== 'string') throw new RpcError(-32601, `Method not found: ${method}`);
+				const s = this.get(params.nodeId);
+				if (!s.attention.some((a) => a.id === params.itemId && a.status === 'open')) throw new RpcError(-32602, "'itemId' is not an open item of the session");
+				const draft = this.replyDrafts.get(params.itemId);
+				return { text: draft?.text ?? '', revision: draft ? JSON.stringify(draft) : '', ...(draft?.questions ? { questions: draft.questions } : {}) };
+			}
 			case 'attention.dismiss': {
 				const s = this.get(params.nodeId);
 				const item = s.attention.find((a) => a.id === params.itemId);
@@ -806,6 +815,11 @@ ${'const veryLongLine = 1; '.repeat(12)}
 		s.engine = modelId.startsWith('gpt-') ? 'codex' : undefined;
 	}
 
+	/** Test hook: a reply draft written by another client. */
+	setReplyDraft(itemId: string, text: string, questions?: AttentionQuestionAnswer[]): void {
+		this.replyDrafts.set(itemId, { text, questions });
+	}
+
 	private orderedAttention(s: MockSession): AttentionItemDto[] {
 		const rank: Record<AttentionKind, number> = { critical: 0, ask: 1, todo: 2, alert: 3, decided: 4 };
 		const open = s.attention.filter((a) => a.status === 'open').sort((a, b) => rank[a.kind] - rank[b.kind] || a.number - b.number);
@@ -840,7 +854,8 @@ ${'const veryLongLine = 1; '.repeat(12)}
 				item.answer = text;
 				item.closedUtc = new Date().toISOString();
 			};
-			if (defer) marks.push(mark); else mark();
+			// A queued answer is the item's reply draft until its turn starts: a Stop or Remove reopens the item with it.
+			if (defer) { marks.push(mark); this.setReplyDraft(item.id, a.text, a.questions); } else mark();
 			answeredIds.push(item.id);
 			lines.push(`A${item.number} (${item.title}): ${text}`);
 		}

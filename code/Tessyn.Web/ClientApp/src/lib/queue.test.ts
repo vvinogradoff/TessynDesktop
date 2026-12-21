@@ -9,7 +9,8 @@ const queue = (...states: Array<'queued' | 'held'>): SessionQueueResult =>
 
 describe('stop notice (FR.12.38)', () => {
 	it('leaves zero parts out', () => {
-		expect(stopNoticeText({ stopped: true, notSent: 2, held: 3, workersStopped: 4 })).toBe('Stopped. 2 messages not sent, 3 worker results held, 4 workers stopped.');
+		expect(stopNoticeText({ stopped: true, notSent: 2, held: 3, workersStopped: 4 })).toBe('Stopped. 2 messages not sent, 3 held until your next message, 4 workers stopped.');
+		expect(stopNoticeText({ stopped: true, held: 1 })).toBe('Stopped. 1 held until your next message.');
 		expect(stopNoticeText({ stopped: true, notSent: 1, held: 0, workersStopped: 1 })).toBe('Stopped. 1 message not sent, 1 worker stopped.');
 		expect(stopNoticeText({ stopped: false, notSent: 0, held: 0, workersStopped: 0 })).toBe('Stopped.');
 		expect(stopNoticeText({ stopped: true })).toBe('Stopped.');

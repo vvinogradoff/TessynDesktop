@@ -194,6 +194,8 @@ public sealed class DaemonHarness : IDisposable
 		s.AddTransient<IAttentionReplyService, AttentionReplyService>();
 		s.AddTransient<IRemoteRpcModule, SessionRpcModule>();
 		s.AddTransient<IRemoteRpcModule, AttentionRpcModule>();
+		// FR.23.19, as in DaemonHost: the web reads the reply draft of an open item.
+		s.AddTransient<IRemoteRpcModule, DraftRpcModule>();
 		// FR.15.16 / FR.23.31: the elevated-run requests the Focus card shows. The channels are recorded, never sent; nothing here ever starts an elevated process.
 		s.AddSingleton<IUserMessageChannels, FakeUserMessageChannels>();
 		s.AddSingleton<IElevatedRunService>(sp => new ElevatedRunService(
