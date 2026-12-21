@@ -36,6 +36,11 @@ public sealed class AttentionItemModel
 	/// </summary>
 	[System.Text.Json.Serialization.JsonIgnore]
 	public bool IsRunInProgress { get; set; }
+
+	/// <summary>FR.12.40: how many queued turns are ahead of the one that carries this item's answers; null when none does. Derived, never stored.</summary>
+	[System.Text.Json.Serialization.JsonIgnore]
+	public int? QueuedAhead { get; set; }
+
 	/// <summary>The questionnaire of an ask or critical item (FR.23.33); empty for any other. Ledger files without the field read as none.</summary>
 	public List<AttentionQuestionModel> Questions { get; set; } = [];
 }

@@ -178,7 +178,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <StackPanel Grid.Row="0">
+        <StackPanel Grid.Row="0" x:Name="InputAccessories" SizeChanged="OnAccessoriesSizeChanged">
         <!-- Slot: accessories (autocomplete hints, draft and auth notices) right above the prompt box. The instruction toolbar lives in the title bar. -->
         <v:SlotHost SlotId="session.composerAccessory" />
         <!-- Progress of a file-mode drop: one copy per file, cancellable -->
@@ -193,6 +193,22 @@
                 </StackPanel>
             </DockPanel>
         </Border>
+        <!-- After a Stop (FR.12.38): what it did; not part of the transcript, gone on the next send or after about 10 s -->
+        <Border Margin="0,0,0,6" Padding="10,6" CornerRadius="4" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding StopNotice}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <TextBlock Text="{Binding StopNotice}" TextWrapping="Wrap" AutomationProperties.Name="{Binding StopNotice, TargetNullValue=''}" />
+        </Border>
+        <!-- The queue strip (FR.12.40): above the text box in both input-area states -->
+        <v:QueueStrip x:Name="QueueStripView" Margin="0,0,0,6" Visibility="{Binding HasQueue, Converter={StaticResource BoolToVis}}" />
         </StackPanel>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -246,7 +262,7 @@
                     <TextBlock Style="{StaticResource IconText}" FontSize="14" Text="{StaticResource GlyphSend}" />
                 </Button>
                 <Button x:Name="StopButton" Grid.Row="2" Command="{Binding StopCommand}" Margin="0,0,0,4" Padding="8,6" HorizontalAlignment="Stretch"
-                        ToolTip="Stop the running turn" AutomationProperties.Name="Stop"
+                        ToolTip="Stop the running turn, its queued messages and its workers" AutomationProperties.Name="Stop"
                         Visibility="{Binding ShowStopButton, Converter={StaticResource BoolToVis}}">
                     <TextBlock Style="{StaticResource IconText}" FontSize="14" Text="{StaticResource GlyphStop}" />
                 </Button>

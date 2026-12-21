@@ -664,11 +664,11 @@ public sealed class TelegramBridgeService : ITelegramBridgeService
 
 		if (update.MessageThreadId is int threadId && _nodeIdByThreadId.TryGetValue(threadId, out var nodeId))
 		{
-			// FR.21.11 — /stop cancels the mapped session's in-flight turn rather than being routed
-			// to it as a prompt.
+			// FR.21.11 — /stop stops the mapped session (FR.12.38: the same Stop as the desktop's) rather
+			// than being routed to it as a prompt.
 			if (isPlainText && text.Equals("/stop", StringComparison.OrdinalIgnoreCase))
 			{
-				var cancelled = _daemon.CancelTurn(nodeId);
+				var cancelled = await _daemon.StopSessionAsync(nodeId);
 				await _client.SendMessageAsync(update.ChatId,
 					cancelled ? "Turn cancelled." : "No turn is currently running.", threadId, disableNotification: true);
 				return;

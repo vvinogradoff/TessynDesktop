@@ -16,6 +16,8 @@ namespace TessynDesktop.Services;
 /// <remarks>Created by Claude</remarks>
 public static class ClaudeStreamEventParser
 {
+	private const string ReplayMarker = "\"isReplay\"";
+
 	/// <summary>
 	/// All events of one stream-json line: the one <see cref="TryParseEvent"/> yields (unchanged), followed by the activity events
 	/// (thinking, tool_use, tool_result) of <see cref="ClaudeActivityEventParser"/>. The process managers deliver every one of them.
@@ -32,6 +34,30 @@ public static class ClaudeStreamEventParser
 			events.Add(primary);
 		events.AddRange(activity);
 		return events;
+	}
+
+	/// <summary>
+	/// The <c>uuid</c> of a stdin message the CLI echoes back (<c>--replay-user-messages</c>: a <c>user</c> line with <c>isReplay</c>), which
+	/// tells that an injected message was taken up (FR.12.40). Null for any other line. The echo itself yields no event.
+	/// </summary>
+	public static string? TryParseReplayedUuid(string line)
+	{
+		if (!line.Contains(ReplayMarker, StringComparison.Ordinal))
+			return null;
+
+		try
+		{
+			using var doc = JsonDocument.Parse(line);
+			var root = doc.RootElement;
+			return root.TryGetProperty("isReplay", out var replay) && replay.ValueKind == JsonValueKind.True
+				&& root.TryGetProperty("uuid", out var uuid) && uuid.ValueKind == JsonValueKind.String
+					? uuid.GetString()
+					: null;
+		}
+		catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+		{
+			return null;
+		}
 	}
 
 	public static ClaudeStreamEvent? TryParseEvent(string line)

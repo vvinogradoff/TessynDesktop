@@ -37,6 +37,35 @@ public sealed partial class FocusItemViewModel : ObservableObject
 	[NotifyCanExecuteChangedFor(nameof(ReplyCommand))]
 	private bool _isReadyToSend;
 
+	/// <summary>How many queued turns are ahead of the one that carries this item's answers (FR.12.40); null when they are not queued.</summary>
+	public int? QueuedAhead
+	{
+		get => _queuedAhead;
+		private set
+		{
+			if (_queuedAhead == value)
+				return;
+
+			_queuedAhead = value;
+			OnPropertyChanged(nameof(QueuedAhead));
+			OnPropertyChanged(nameof(IsQueued));
+			OnPropertyChanged(nameof(QueuedText));
+			OnPropertyChanged(nameof(CanAnswer));
+			OnPropertyChanged(nameof(CanBeSent));
+			ReplyCommand.NotifyCanExecuteChanged();
+		}
+	}
+
+	private int? _queuedAhead;
+
+	/// <summary>The answers wait in the session's queue: the item stays open and cannot be answered again.</summary>
+	public bool IsQueued => QueuedAhead != null;
+
+	public string? QueuedText => QueuedAhead is { } ahead ? string.Format(Constants.QueueTexts.QueuedAhead, ahead) : null;
+
+	/// <summary>The card's send controls are enabled (not while its answers are queued).</summary>
+	public bool CanAnswer => !IsQueued;
+
 	public FocusItemViewModel(AttentionItemDto item, FocusViewModel owner, string nodeId = "")
 	{
 		_owner = owner;
@@ -192,6 +221,7 @@ public sealed partial class FocusItemViewModel : ObservableObject
 		Body = item.Body;
 		Kind = item.Kind;
 		Recommendation = item.Recommendation;
+		QueuedAhead = item.Status == AttentionStatus.Open ? item.QueuedAhead : null;
 
 		var recommendation = string.IsNullOrWhiteSpace(item.Recommendation) ? null : item.Recommendation;
 		if (!_optionTexts.SequenceEqual(item.Options) || _optionsRecommendation != recommendation)
@@ -259,7 +289,7 @@ public sealed partial class FocusItemViewModel : ObservableObject
 	public bool HasReply => HasQuestions || !string.IsNullOrWhiteSpace(ReplyText);
 
 	/// <summary>True when Reply and "Send answers" may send the card: something to send, and for a questionnaire (which needs no input) the ticked checkbox (FR.23.45).</summary>
-	public bool CanBeSent => HasReply && !IsAwaitingReady;
+	public bool CanBeSent => HasReply && !IsAwaitingReady && !IsQueued;
 
 	/// <summary>True for a questionnaire card whose checkbox is not ticked (FR.23.45).</summary>
 	public bool IsAwaitingReady => HasQuestions && !IsReadyToSend;

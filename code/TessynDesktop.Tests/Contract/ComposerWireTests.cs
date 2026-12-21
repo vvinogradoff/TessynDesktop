@@ -63,7 +63,7 @@ public sealed class ComposerWireTests : IDisposable
 	}
 
 	[Theory]
-	[InlineData("draft.get")]
+	[InlineData("draft.get")]   // without itemId: the composer draft stays loopback only
 	[InlineData("draft.set")]
 	[InlineData("draft.delete")]
 	[InlineData("autocomplete.suggest")]
@@ -78,6 +78,60 @@ public sealed class ComposerWireTests : IDisposable
 		var response = await _env.Dispatcher.HandleTextAsync(body, TdcpTransport.Relay, CancellationToken.None);
 
 		Assert.Equal(-32601, ErrorCode(response!));
+	}
+
+	[Fact]
+	public async Task DraftGet_OverTheRelay_ReadsTheReplyDraftOfAnOpenItem()
+	{
+		var item = PostItem("open one");
+		await CallAsync("draft.set", P(("itemId", item), ("text", "typed on the desktop")));
+
+		var response = await RelayAsync("draft.get", P(("itemId", item)));
+
+		Assert.Equal("typed on the desktop", response["result"]!["text"]!.GetValue<string>());
+		Assert.NotNull(response["result"]!["revision"]);
+	}
+
+	[Fact]
+	public async Task DraftGet_OverTheRelay_WithoutAnItem_IsRefused_AndSaysNothingAboutTheComposerDraft()
+	{
+		await CallAsync("draft.set", P(("text", "private composer text")));
+
+		var response = await RelayAsync("draft.get", P());
+
+		Assert.Equal(-32601, ErrorCode(response));
+		Assert.DoesNotContain("private", response.ToJsonString());
+	}
+
+	[Fact]
+	public async Task DraftGet_OverTheRelay_ForAClosedOrForeignItem_IsInvalidParams()
+	{
+		var closed = PostItem("closed one");
+		_env.Attention.Service.CloseByUser(_env.Session, closed);
+
+		Assert.Equal(-32602, ErrorCode(await RelayAsync("draft.get", P(("itemId", closed)))));
+		Assert.Equal(-32602, ErrorCode(await RelayAsync("draft.get", P(("itemId", "A99")))));
+		Assert.Equal(-32602, ErrorCode(await RelayAsync("draft.get", P(("itemId", "a/b")))));
+	}
+
+	[Theory]
+	[InlineData("draft.set")]
+	[InlineData("draft.delete")]
+	public async Task DraftWrites_OverTheRelay_StayRefused_EvenWithAnItem(string method)
+	{
+		var item = PostItem("open one");
+		await CallAsync("draft.set", P(("itemId", item), ("text", "kept")));
+
+		var response = await RelayAsync(method, P(("itemId", item), ("text", "from the web")));
+
+		Assert.Equal(-32601, ErrorCode(response));
+		Assert.Equal("kept", _env.Drafts.LoadItemDraft(_env.Session.FileName, item));
+	}
+
+	private async Task<JsonNode> RelayAsync(string method, JsonObject parameters)
+	{
+		var body = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = parameters }.ToJsonString();
+		return (await _env.Dispatcher.HandleTextAsync(body, TdcpTransport.Relay, CancellationToken.None))!;
 	}
 
 	// -- turn.send flags ----------------------------------------------------------------------------------------------------------

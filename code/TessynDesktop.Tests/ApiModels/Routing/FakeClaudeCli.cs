@@ -89,6 +89,64 @@ internal sealed class FakeClaudeCli : IDisposable
 			Write-Output '{"type":"assistant","message":{"content":[{"type":"text","text":"ok"}]}}'
 			Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":11,"output_tokens":22},"total_cost_usd":0.11}')
 		}
+		$turnFile = Join-Path $PSScriptRoot 'turn-mode'
+		if (Test-Path $turnFile) {
+			# Injection modes (FakeClaudeCli.TurnMode), as the 2026-12-19 spike recorded the CLI with --replay-user-messages: every stdin line is echoed
+			# as an isReplay user event. The first turn waits for injected lines; every later line is answered at once.
+			$mode = (Get-Content $turnFile -Raw).Trim().Split(':')
+			$sid = [guid]::NewGuid().ToString()
+			$stdinLog = Join-Path $PSScriptRoot 'stdin.log'
+			$first = $true
+			while ($null -ne ($line = [Console]::In.ReadLine())) {
+				Add-Content -Encoding UTF8 $stdinLog $line
+				$text = [string]($line | ConvertFrom-Json).message.content[0].text
+				Write-Output ('{"isReplay":true,' + $line.Substring(1))
+				if (-not $first) {
+					Write-Output ('{"type":"assistant","message":{"content":[{"type":"text","text":"next answer"}]}}')
+					Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":1,"output_tokens":2},"total_cost_usd":0.2}')
+					continue
+				}
+				$first = $false
+				if ($mode[0] -eq 'absorb') {
+					Write-Output '{"type":"assistant","message":{"content":[{"type":"text","text":"working"},{"type":"tool_use","id":"tu_1","name":"Bash","input":{"command":"ping"}}]}}'
+					$lines = @(); $seen = @()
+					for ($i = 0; $i -lt [int]$mode[1]; $i++) {
+						$more = [Console]::In.ReadLine()
+						Add-Content -Encoding UTF8 $stdinLog $more
+						$lines += $more
+						$injected = [string]($more | ConvertFrom-Json).message.content[0].text
+						$seen += $injected.Substring(0, [Math]::Min(20, $injected.Length))
+					}
+					Write-Output '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu_1","content":"pong"}]}}'
+					foreach ($more in $lines) { Write-Output ('{"isReplay":true,' + $more.Substring(1)) }
+					Write-Output ('{"type":"assistant","message":{"content":[{"type":"text","text":"saw: ' + ($seen -join ',') + '"}]}}')
+					Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":11,"output_tokens":22},"total_cost_usd":0.11}')
+				} else {
+					Write-Output '{"type":"assistant","message":{"content":[{"type":"text","text":"first answer"}]}}'
+					$more = [Console]::In.ReadLine()
+					Add-Content -Encoding UTF8 $stdinLog $more
+					if ($mode[0] -eq 'swallow') {
+						# The injected line is read and never echoed: the first result, then silence until the next line.
+						Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":11,"output_tokens":22},"total_cost_usd":0.11}')
+						continue
+					}
+					if ($mode[0] -eq 'followon-error') {
+						Write-Output ('{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"' + $sid + '","errors":["first part failed"]}')
+					} else {
+						Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":11,"output_tokens":22},"total_cost_usd":0.11}')
+					}
+					Write-Output ('{"type":"system","subtype":"init","session_id":"' + $sid + '"}')
+					Write-Output ('{"isReplay":true,' + $more.Substring(1))
+					Write-Output '{"type":"assistant","message":{"content":[{"type":"text","text":"following on"}]}}'
+					while (-not (Test-Path (Join-Path $PSScriptRoot 'release'))) { Start-Sleep -Milliseconds 50 }
+					$injected = [string]($more | ConvertFrom-Json).message.content[0].text
+					Write-Output ('{"type":"assistant","message":{"content":[{"type":"text","text":"saw: ' + $injected + '"}]}}')
+					# total_cost_usd is cumulative for the process.
+					Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":5,"output_tokens":7},"total_cost_usd":0.15}')
+				}
+			}
+			return
+		}
 		if ($env:FAKE_CLAUDE_PERSISTENT -or ($args -contains 'stream-json' -and $args -contains '--input-format')) {
 			while ($null -ne ($line = [Console]::In.ReadLine())) { Answer }
 		} else {
@@ -116,6 +174,28 @@ internal sealed class FakeClaudeCli : IDisposable
 	public string GatewayMode
 	{
 		set => File.WriteAllText(Path.Combine(Dir, "gateway-mode"), value);
+	}
+
+	/// <summary>
+	/// Makes the persistent fake behave like the CLI with an injected message (FR.12.40): <c>"absorb:N"</c> waits in a tool call for N lines and
+	/// ends with one result; <c>"followon"</c> answers, reads one line, emits the first result and runs the line as a follow-on turn that ends when
+	/// <see cref="Release"/> is called; <c>"followon-error"</c> is the same with a failed first result. <c>"swallow"</c> answers, reads one line, emits the result and never echoes the line. Not set: the behaviour above.
+	/// </summary>
+	public string TurnMode
+	{
+		set => File.WriteAllText(Path.Combine(Dir, "turn-mode"), value);
+	}
+
+	/// <summary>Lets the follow-on turn of <see cref="TurnMode"/> finish.</summary>
+	public void Release() => File.WriteAllText(Path.Combine(Dir, "release"), "x");
+
+	/// <summary>The stdin lines an injection mode read so far, in order.</summary>
+	public IReadOnlyList<string> StdinLines()
+	{
+		var file = Path.Combine(Dir, "stdin.log");
+		return File.Exists(file)
+			? ReadShared(file).Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r').TrimStart('\uFEFF')).ToArray()
+			: [];
 	}
 
 	/// <summary>The default (no <c>CLAUDE_CONFIG_DIR</c>) conversation folder.</summary>

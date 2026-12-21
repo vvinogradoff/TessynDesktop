@@ -267,8 +267,11 @@ public sealed partial class FocusViewModel : ObservableObject, IDisposable
 		{
 			if (_byId.TryGetValue(dto.Id, out var existing))
 			{
+				var wasQueued = existing.IsQueued;
 				existing.Update(dto);
 				wanted.Add(existing);
+				if (wasQueued && !existing.IsQueued && !existing.IsElevatedRun)
+					_ = ReconcileReopenedReplyAsync(existing);   // a Stop or Remove dropped the queued answers: the daemon kept them as the draft
 				continue;
 			}
 
@@ -479,6 +482,37 @@ public sealed partial class FocusViewModel : ObservableObject, IDisposable
 		_ui.Post(() => ApplyRemoteReply(item, load));
 	}
 
+	/// <summary>
+	/// A queued item is open again: its box was emptied when the answers were sent, so the daemon's draft is taken as it is (a merge would read the empty box as a
+	/// deletion of what was sent). Text typed since is kept.
+	/// </summary>
+	private async Task ReconcileReopenedReplyAsync(FocusItemViewModel item)
+	{
+		var key = KeyOf(item.NodeId, item.Id);
+		DraftLoad load;
+		try
+		{
+			ReplySync.Forget(key);
+			load = await ReplySync.LoadAsync(key).ConfigureAwait(false);
+		}
+		catch (Exception ex)
+		{
+			_logger.LogWarning(ex, "Reading the reply draft of the reopened item {ItemId} failed", item.Id);
+			return;
+		}
+
+		_ui.Post(() =>
+		{
+			if (item.NodeId != NodeId || !_byId.TryGetValue(item.Id, out var current) || !ReferenceEquals(current, item))
+				return;
+
+			if (load.Questions is { Count: > 0 } kept)
+				item.TryRestoreQuestions(kept);
+			if (item.ReplyText.Length == 0 && load.Text.Length > 0)
+				SetReplyQuietly(item, load.Text);
+		});
+	}
+
 	private void ApplyRemoteReply(FocusItemViewModel item, DraftLoad load)
 	{
 		if (item.NodeId != NodeId || !_byId.TryGetValue(item.Id, out var current) || !ReferenceEquals(current, item))
@@ -656,6 +690,16 @@ public sealed partial class FocusViewModel : ObservableObject, IDisposable
 		if (notification.TryGetElevatedChanged(out var elevated))
 		{
 			OnElevatedChanged(elevated);
+			return;
+		}
+
+		if (notification.TryGetSessionQueueChanged(out var queueChanged))
+		{
+			_ui.Post(() =>
+			{
+				if (queueChanged.NodeId == NodeId)
+					_ = RequestRefresh();   // the queue position of answered items moves with the queue (FR.12.40)
+			});
 			return;
 		}
 

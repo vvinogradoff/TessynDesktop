@@ -16,7 +16,7 @@ namespace TessynDesktop.Services;
 /// Missed-fire handling (default: FireOnce) runs once on <see cref="Start"/>.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
-public sealed class SchedulerService : ISchedulerService
+public sealed class SchedulerService : ISchedulerService, IHeldDeliveries
 {
 	private static readonly ILogger _log = Log.ForContext<SchedulerService>();
 	private const int PollIntervalMs = 30_000;
@@ -25,6 +25,10 @@ public sealed class SchedulerService : ISchedulerService
 	private readonly ISessionTurnService    _turnService;
 	private readonly ISessionRegistry       _registry;
 	private readonly ITurnOptionsResolver?  _options;
+	private readonly ISessionTurnQueue?     _queue;
+
+	// FR.12.39: held items already queued as a turn but not started; they stay in the settings until it starts. Guarded by _lock.
+	private readonly HashSet<string> _claimed = new(StringComparer.Ordinal);
 
 	private Timer? _timer;
 	// No private lock: Settings.Schedules is part of the settings graph that Save() serializes under
@@ -41,8 +45,12 @@ public sealed class SchedulerService : ISchedulerService
 		IAppSettingsService appSettings,
 		ISessionTurnService turnService,
 		ISessionRegistry registry,
-		ITurnOptionsResolver? options = null)
+		ITurnOptionsResolver? options = null,
+		ISessionTurnQueue? queue = null)
 	{
+		_queue         = queue ?? (turnService as SessionTurnService)?.Queue;
+		if (_queue != null)
+			_queue.HoldReleaseRequested += OnHoldReleaseRequested;
 		_appSettings   = appSettings;
 		_turnService   = turnService;
 		_registry      = registry;
@@ -133,7 +141,7 @@ public sealed class SchedulerService : ISchedulerService
 		lock (_lock)
 		{
 			var pending = _appSettings.Settings.Schedules.FirstOrDefault(
-				s => s.IsMailboxDelivery && s.TargetNodeId == supervisorNodeId);
+				s => s.IsMailboxDelivery && s.TargetNodeId == supervisorNodeId && !_claimed.Contains(s.ScheduleId));
 			PruneStaleBlocks();
 			if (pending != null)
 			{
@@ -253,6 +261,10 @@ public sealed class SchedulerService : ISchedulerService
 		{
 			try
 			{
+				// FR.12.39: what a session on hold is due for stays, whatever its missed-fire policy.
+				if (s.Kind != ScheduleKind.Cron && IsHeld(s.TargetNodeId))
+					continue;
+
 				switch (s.MissedFirePolicy)
 				{
 					case MissedFirePolicy.Skip:
@@ -352,10 +364,177 @@ public sealed class SchedulerService : ISchedulerService
 				// FR.14.9, FR.15.12: a Mailbox Delivery stays pending while its target has a turn in progress,
 				// so results that keep arriving merge into it instead of each queueing on the turn lock.
 				.Where(s => !(s.IsMailboxDelivery && _turnService.GetTurnLock(s.TargetNodeId).CurrentCount == 0))
+				.Where(s => !_claimed.Contains(s.ScheduleId) && (s.Kind == ScheduleKind.Cron || !IsHeld(s.TargetNodeId)))
 				.ToList();
 
 		foreach (var s in due)
 			_ = FireScheduleAsync(s);
+	}
+
+	/// <summary>The prompt of a fired schedule: prefixed with the note if there is one.</summary>
+	private static string ComposePrompt(ScheduleModel schedule) =>
+		string.IsNullOrEmpty(schedule.Note)
+			? schedule.Prompt
+			: $"{Constants.Agent.ScheduledTurnSystemPrefix} {schedule.Note}\n{schedule.Prompt}";
+
+	// ── Hold after Stop (FR.12.39) ────────────────────────────────────────────
+
+	private bool IsHeld(string nodeId) => _registry.FindModelByNodeId(nodeId)?.HeldSinceUtc != null;
+
+	/// <summary>Advances a cron schedule past a fire that fell due during a hold. Caller holds <see cref="_lock"/>.</summary>
+	private void SkipHeldCronFire(ScheduleModel schedule)
+	{
+		var (invalid, next) = TryGetNextCronOccurrence(schedule, DateTimeOffset.UtcNow);
+		if (invalid)
+			_appSettings.Settings.Schedules.Remove(schedule);
+		else
+			schedule.FireAtUtc = next;
+		_appSettings.Save();
+		_log.Information("Cron schedule {Id}: fire skipped, session {Node} is on hold; re-armed for {At}", schedule.ScheduleId, schedule.TargetNodeId, schedule.FireAtUtc);
+	}
+
+	public IReadOnlyList<ScheduleModel> GetHeld(string nodeId)
+	{
+		if (!IsHeld(nodeId))
+			return [];
+
+		lock (_lock)
+			return DueOneShotsLocked(nodeId);
+	}
+
+	private List<ScheduleModel> DueOneShotsLocked(string nodeId)
+	{
+		var now = DateTimeOffset.UtcNow;
+		return _appSettings.Settings.Schedules
+			.Where(s => s.TargetNodeId == nodeId && s.Kind != ScheduleKind.Cron && s.FireAtUtc is { } at && at <= now && !_claimed.Contains(s.ScheduleId))
+			.OrderBy(s => s.FireAtUtc)
+			.ToList();
+	}
+
+	public bool Discard(string nodeId, string scheduleId)
+	{
+		if (GetHeld(nodeId).All(s => s.ScheduleId != scheduleId) || !RemoveSchedule(scheduleId))
+			return false;
+
+		_queue?.NotifyChanged(nodeId);
+		return true;
+	}
+
+	private void OnHoldReleaseRequested(string nodeId)
+	{
+		if (IsHeld(nodeId))
+			DeliverHeld(nodeId);
+	}
+
+	public bool DeliverHeld(string nodeId)
+	{
+		var node = _registry.FindModelByNodeId(nodeId);
+		if (node == null)
+			return false;
+
+		List<ScheduleModel> held;
+		TurnTicket? ticket = null;
+		string prompt = string.Empty;
+		lock (_lock)
+		{
+			node.HeldSinceUtc = null;
+			held = DueOneShotsLocked(nodeId);
+			if (held.Count > 0)
+			{
+				foreach (var schedule in held)
+					_claimed.Add(schedule.ScheduleId);
+
+				// Merged as FR.15.12 merges deliveries, within the same budget (FR.15.22).
+				var blocks = held.Select(s => new MailboxBlock($"held-{s.ScheduleId}", ComposePrompt(s), Filed: false)).ToList();
+				prompt = JoinWithinBudget(blocks, node.WorkingDirectory);
+
+				var mailbox = held.Any(s => s.IsMailboxDelivery);
+				var ids     = held.Select(s => s.ScheduleId).ToList();
+				ticket = _queue?.Enqueue(new TurnQueueRequest(nodeId,
+					mailbox ? TurnQueueKind.WorkerResults : TurnQueueKind.Schedule,
+					mailbox ? Constants.Stop.LabelWorkerResults : Constants.Stop.LabelSchedule,
+					prompt,
+					OnStarted: () => CompleteHeld(ids),
+					OnCancelled: reason =>
+					{
+						if (reason == TurnStopReason.Removed)
+							CompleteHeld(ids);
+						else
+							Unclaim(ids);
+					},
+					IsHeldDelivery: true), atFront: true);
+			}
+		}
+
+		_appSettings.Save();
+		_queue?.NotifyChanged(nodeId);
+		ScheduleChanged?.Invoke(this, EventArgs.Empty);
+
+		if (held.Count > 0)
+			_ = Task.Run(() => RunHeldAsync(node, held, prompt, ticket));
+		return true;
+	}
+
+	private async Task RunHeldAsync(SessionNodeModel node, List<ScheduleModel> held, string prompt, TurnTicket? ticket)
+	{
+		var mailbox = held.FirstOrDefault(s => s.IsMailboxDelivery);
+		var first   = mailbox ?? held[0];
+		var origin = new TurnOriginModel
+		{
+			Kind           = mailbox == null ? TurnJournalKind.Schedule
+				: mailbox.Note.StartsWith(Constants.Agent.ElevatedRunNotePrefix, StringComparison.Ordinal) && held.Count == 1 ? TurnJournalKind.ElevatedOutcome
+				: TurnJournalKind.MailboxDelivery,
+			ComposedPrompt = prompt,
+			Note           = first.Note,
+		};
+
+		using var cts = new CancellationTokenSource(Constants.Agent.ScheduledTurnTimeoutMs);
+		using var scope = TurnQueueScope.Enter(new TurnQueueHints(ticket));
+		try
+		{
+			var options = held.Count == 1 ? await ResolvePicksAsync(first, node) : null;
+			await _turnService.RunTurnAsync(node, prompt, TurnSource.Scheduled, options, cts.Token, origin);
+		}
+		catch (Exception ex)
+		{
+			_log.Warning(ex, "SchedulerService: delivering the held items of node {NodeId} failed", node.NodeId);
+		}
+		finally
+		{
+			if (ticket != null)
+				_queue!.Finish(ticket);
+			// Not started (cancelled or failed before it began): the items stay held, nothing is lost.
+			if (ticket is { HasStarted: false })
+				Unclaim(held.Select(s => s.ScheduleId));
+			else if (ticket == null)
+				CompleteHeld(held.Select(s => s.ScheduleId).ToList());
+		}
+	}
+
+	/// <summary>The merged turn started (or the user removed it): its items are delivered and leave the settings.</summary>
+	private void CompleteHeld(IReadOnlyList<string> scheduleIds)
+	{
+		lock (_lock)
+		{
+			foreach (var id in scheduleIds)
+			{
+				_appSettings.Settings.Schedules.RemoveAll(s => s.ScheduleId == id);
+				_pendingBlocks.Remove(id);
+				_claimed.Remove(id);
+			}
+		}
+
+		_appSettings.Save();
+		ScheduleChanged?.Invoke(this, EventArgs.Empty);
+	}
+
+	private void Unclaim(IEnumerable<string> scheduleIds)
+	{
+		lock (_lock)
+		{
+			foreach (var id in scheduleIds)
+				_claimed.Remove(id);
+		}
 	}
 
 	/// <summary>
@@ -408,8 +587,17 @@ public sealed class SchedulerService : ISchedulerService
 
 		// Advance / remove the schedule before firing to prevent double-fire if the turn is slow.
 		bool shouldRemove;
+		TurnTicket? ticket = null;
 		lock (_lock)
 		{
+			// FR.12.39: nothing of a session on hold fires; a cron fire is skipped and the schedule re-arms.
+			if (targetNode.HeldSinceUtc != null)
+			{
+				if (schedule.Kind == ScheduleKind.Cron)
+					SkipHeldCronFire(schedule);
+				return;
+			}
+
 			schedule.FireCount++;
 			if (schedule.Kind == ScheduleKind.Cron)
 			{
@@ -433,6 +621,12 @@ public sealed class SchedulerService : ISchedulerService
 					return;
 				_pendingBlocks.Remove(schedule.ScheduleId);
 			}
+
+			// The fired turn takes its queue place with the hold check, so a Stop from here on finds it (FR.12.38 step 4).
+			ticket = _queue?.Enqueue(new TurnQueueRequest(targetNode.NodeId,
+				schedule.IsMailboxDelivery ? TurnQueueKind.WorkerResults : TurnQueueKind.Schedule,
+				schedule.IsMailboxDelivery ? Constants.Stop.LabelWorkerResults : Constants.Stop.LabelSchedule,
+				ComposePrompt(schedule)));
 		}
 		try
 		{
@@ -446,10 +640,7 @@ public sealed class SchedulerService : ISchedulerService
 			_log.Warning(ex, "SchedulerService: persisting/announcing schedule {Id} failed", schedule.ScheduleId);
 		}
 
-		// Build the prompt — prefix with note if available.
-		var prompt = string.IsNullOrEmpty(schedule.Note)
-			? schedule.Prompt
-			: $"{Constants.Agent.ScheduledTurnSystemPrefix} {schedule.Note}\n{schedule.Prompt}";
+		var prompt = ComposePrompt(schedule);
 
 		// FR.36.2: the delivery row is gone before the turn runs, so the record keeps the composed prompt and the note.
 		var origin = new TurnOriginModel
@@ -462,6 +653,7 @@ public sealed class SchedulerService : ISchedulerService
 		};
 
 		using var cts = new CancellationTokenSource(Constants.Agent.ScheduledTurnTimeoutMs);
+		using var scope = TurnQueueScope.Enter(new TurnQueueHints(ticket));
 		try
 		{
 			// A14: a delayed send keeps the profile, model and effort the user picked when scheduling it, through the path an interactive send uses.
@@ -482,6 +674,11 @@ public sealed class SchedulerService : ISchedulerService
 		catch (Exception ex)
 		{
 			_log.Warning(ex, "SchedulerService: turn failed for schedule {Id}", schedule.ScheduleId);
+		}
+		finally
+		{
+			if (ticket != null)
+				_queue!.Finish(ticket);
 		}
 
 		if (!shouldRemove)

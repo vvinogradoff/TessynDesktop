@@ -31,6 +31,12 @@ public sealed class LoopbackOnlyMethodsAllowlistTests
 	}
 
 	[Theory]
+	[InlineData("draft.set")]
+	[InlineData("draft.delete")]
+	public void Writing_a_draft_is_not_on_the_browser_allowlist(string method) =>
+		Assert.False(new RemoteMethodAllowlist().IsAllowed(method));
+
+	[Theory]
 	[InlineData("client.hello")]
 	[InlineData("catalog.get")]
 	[InlineData("usage.get")]

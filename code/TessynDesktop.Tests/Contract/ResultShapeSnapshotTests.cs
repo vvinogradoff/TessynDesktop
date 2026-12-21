@@ -29,7 +29,8 @@ public sealed class ResultShapeSnapshotTests : IDisposable
 		"tree.snapshot", "tree.workers", "tree.search", "tree.createSession",
 		"recent.list", "recent.hide",
 		"tags.search",
-		"session.get", "session.entries", "session.entry", "session.send", "session.stop", "session.setFavorite", "session.setStreaming", "session.compact",
+		"session.get", "session.entries", "session.entry", "session.send", "session.stop",
+		"session.queue.get", "session.queue.remove", "session.queue.sendNow", "session.queue.deliver", "session.queue.discard", "session.setFavorite", "session.setStreaming", "session.compact",
 		"attention.list", "attention.reply", "attention.dismiss",
 		"file.read", "file.preview",   // Focus references step 1: additive, FR.25 amendment
 		"attachment.list", "attachment.fetch",   // Attachments: additive; fetch is called by the web server only (not on the browser allowlist)
@@ -76,7 +77,7 @@ public sealed class ResultShapeSnapshotTests : IDisposable
 	};
 
 	[Fact]
-	public void The_remote_method_names_are_the_25_of_the_web_contract_and_attachments()
+	public void The_remote_method_names_are_those_of_the_web_contract_attachments_and_the_queue()
 	{
 		var names = typeof(Constants.Remote.Methods)
 			.GetFields(BindingFlags.Public | BindingFlags.Static)
@@ -86,7 +87,7 @@ public sealed class ResultShapeSnapshotTests : IDisposable
 			.ToArray();
 
 		Assert.Equal(ExpectedRemoteMethods.OrderBy(n => n, StringComparer.Ordinal), names);
-		Assert.Equal(26, names.Length);
+		Assert.Equal(31, names.Length);
 	}
 
 	[Theory]

@@ -67,6 +67,12 @@ public interface IAttentionService
 	/// </summary>
 	void MarkAnsweredByUser(string nodeId, IReadOnlyList<AttentionAnswerModel> answers);
 
+	/// <summary>FR.12.38: reopens items the user answered when the turn carrying the answers was cancelled before it ran.</summary>
+	void ReopenByStop(string nodeId, IReadOnlyList<string> itemIds) { }
+
+	/// <summary>FR.12.40: how the ledger learns the queue position of an item's answers.</summary>
+	void SetQueuePositions(Func<string, string, int?> queuedAhead) { }
+
 	/// <summary>
 	/// Closes an open item from the Focus view (FR.23.15): a Todo becomes Resolved ("Marked done by the user"), any
 	/// other kind Dismissed; flags the closure for the next instruction block and writes a SYSTEM entry.

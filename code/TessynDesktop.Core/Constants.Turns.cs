@@ -29,6 +29,7 @@ public static partial class Constants
 		public static class EventSubtypes
 		{
 			public const string Init = "init";
+			public const string Error = "error";
 			public const string Compact = "compact";
 			public const string TaskProgress = "task_progress";
 			public const string TaskStarted = "task_started";
@@ -39,6 +40,12 @@ public static partial class Constants
 			/// <summary>A background task ended or was stopped (FR.36.6); its <c>status</c> and <c>summary</c> say how.</summary>
 			public const string TaskNotification = "task_notification";
 		}
+
+		/// <summary>
+		/// FR.12.40: how long a streaming process may stay silent after a result was withheld for an injected message it has not echoed, before the
+		/// turn ends with that result.
+		/// </summary>
+		public static readonly System.TimeSpan UnconfirmedInjectionTimeout = System.TimeSpan.FromSeconds(60);
 
 		/// <summary>Written to the transcript when the user stops a running turn.</summary>
 		public const string InterruptedByUserText = "[Interrupted by user]";

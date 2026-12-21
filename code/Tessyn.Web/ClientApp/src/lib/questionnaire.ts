@@ -89,6 +89,17 @@ export function toAnswers(questions: AttentionQuestionDto[], values: QuestionVal
 	});
 }
 
+/** The daemon's draft as a stored one: null fields dropped, and a multi question without choices has none selected. */
+export function fromDaemonDraft(questions: AttentionQuestionDto[], answers: AttentionQuestionAnswer[] | null | undefined): QuestionnaireDraft | null {
+	if (!answers) return null;
+	return {
+		questions: answers.map((a) => {
+			if (questions.find((q) => q.number === a.number)?.type === 'multi') return { number: a.number, choices: a.choices ?? [] };
+			return a.value === undefined || a.value === null ? { number: a.number } : { number: a.number, value: a.value };
+		}),
+	};
+}
+
 /**
  * Restores values from a stored draft, or returns null when the draft no longer fits the questionnaire
  * (item re-posted with other questions, FR.23.37) so the card starts again from the recommendations.

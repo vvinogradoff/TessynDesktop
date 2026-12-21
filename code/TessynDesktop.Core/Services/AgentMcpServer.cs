@@ -50,6 +50,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	private readonly TessynDesktop.Codex.ICodexProfileResolver? _codexProfiles;
 	private readonly IModelTierResolver?       _tiers;
 	private readonly IOrchestrationPolicy?     _policy;
+	private readonly Lazy<ISessionStopService> _stop;
 	private readonly TessynDesktop.Codex.CodexProfileNaming _codexNaming = new();
 	private readonly IElevatedRunService?      _elevatedRuns;
 	private readonly TessynDesktop.Services.ApiModels.IApiModelGateway? _apiGateway;
@@ -99,8 +100,11 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		IElevatedRunService? elevatedRuns = null,
 		TessynDesktop.Services.ApiModels.IApiModelRegistry? apiModels = null,
 		TessynDesktop.Services.ApiModels.IApiModelGateway? apiGateway = null,
-		IOrchestrationPolicy? orchestrationPolicy = null)
+		IOrchestrationPolicy? orchestrationPolicy = null,
+		Lazy<ISessionStopService>? stopService = null)
 	{
+		// The daemon passes its one stop service; a host without one gets the cancelling parts over the turn service.
+		_stop          = stopService ?? new Lazy<ISessionStopService>(() => new SessionStopService(registry, turnService.Value, settings: appSettings, files: fileService, attention: attention));
 		_policy        = orchestrationPolicy;
 		_apiModels     = apiModels;
 		_apiGateway    = apiGateway;
@@ -475,7 +479,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				Constants.Agent.ReadSessionDescription,
 				ReadSessionSchema()),
 			BuildToolDef("stop_session",
-				"Cancel the currently running turn for a session.",
+				Constants.Stop.StopSessionDescription,
 				StopSessionSchema()),
 			BuildToolDef("set_session_model",
 				"Change the model for an existing session. Tier-enforced (FR.16.2). Takes effect on next turn." + Constants.Codex.Texts.GptToolDescription + Constants.ApiCatalog.ToolDescription + GuidanceSuffix,
@@ -553,7 +557,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			Constants.MoveSession.ToolName => await MoveSessionAsync(arguments, callerNode),
 			"send_to_session"      => await SendToSessionAsync(arguments, callerNode),
 			"read_session"         => await ReadSessionAsync(arguments),
-			"stop_session"         => StopSession(arguments),
+			"stop_session"         => await StopSessionAsync(arguments, callerNode),
 			"set_session_model"    => await SetSessionModelAsync(arguments, callerNode),
 			"orchestrate_parallel" => await OrchestrateParallelAsync(arguments, callerNode),
 			"orchestrate_pipeline" => await OrchestratePipelineAsync(arguments, callerNode),
@@ -943,7 +947,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 
 		return BuildTextContent(result == null
 			? $"Session '{name}' created (nodeId={newModel.NodeId}). No prompt run."
-			: $"Session '{name}' created (nodeId={newModel.NodeId}). Result:\n{(result.IsError ? result.AssistantText : ShapeResult(callerNode, name, result.AssistantText, brief).Text)}");
+			: $"Session '{name}' created (nodeId={newModel.NodeId}). Result:\n{CancelledBy(result, name) ?? (result.IsError ? result.AssistantText : ShapeResult(callerNode, name, result.AssistantText, brief).Text)}");
 	}
 
 	private async Task<JsonNode> SendToSessionAsync(JsonNode? args, SessionNodeModel callerNode)
@@ -977,7 +981,11 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 						targetSnapshot, augmentedPrompt, TurnSource.Orchestrated, options: null,
 						origin: WorkerOrigin(TurnJournalKind.WorkerSendAsync, callerSnapshot, targetSnapshot.Name, brief));
 					// FR.15.21: the caller's detail applies before the merge, so the delivery carries the capped text and the marker.
-					var delivered = result.IsError ? result.AssistantText : ShapeResult(callerSnapshot, targetSnapshot.Name, result.AssistantText, brief).Text;
+					// FR.15.25: a caller that did the stopping already knows; it gets no echo delivery.
+					if (result.Stopped?.BySupervisorNodeId == callerSnapshot.NodeId)
+						return;
+					var delivered = CancelledBy(result, targetSnapshot.Name)
+					                ?? (result.IsError ? result.AssistantText : ShapeResult(callerSnapshot, targetSnapshot.Name, result.AssistantText, brief).Text);
 					_scheduler.Value.AddOrMergeMailboxDelivery(callerSnapshot.NodeId, targetSnapshot.Name, delivered);
 				}
 				catch (Exception ex)
@@ -992,9 +1000,9 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			var result = await _turnService.Value.RunTurnAsync(
 				targetModel, augmentedPrompt, TurnSource.Orchestrated, options: null,
 				origin: WorkerOrigin(TurnJournalKind.WorkerSendWait, callerNode, targetModel.Name, brief));
-			return BuildTextContent((result.IsError
+			return BuildTextContent((CancelledBy(result, targetModel.Name) ?? (result.IsError
 				? $"Error: {result.ErrorMessage}"
-				: ShapeResult(callerNode, targetModel.Name, result.AssistantText, brief).Text) + profileNote?.Footer);
+				: ShapeResult(callerNode, targetModel.Name, result.AssistantText, brief).Text)) + profileNote?.Footer);
 		}
 	}
 
@@ -1101,16 +1109,27 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		return Task.FromResult(BuildTextContent(sb.ToString().TrimEnd()));
 	}
 
-	private JsonNode StopSession(JsonNode? args)
+	private async Task<JsonNode> StopSessionAsync(JsonNode? args, SessionNodeModel callerNode)
 	{
 		var nodeId  = args?["nodeId"]?.GetValue<string>()
 		              ?? throw new McpToolException("'nodeId' is required");
 		// An id matching no session is passed on as is, so the running turn of a session that has left the tree can still be cancelled.
 		var resolution = ResolveNodeIdOrThrow(nodeId, out var id);
 		var targetId   = resolution.Status == NodeIdResolutionStatus.Resolved && resolution.NodeId != null ? resolution.NodeId : id;
-		var stopped    = _turnService.Value.CancelTurn(targetId);
-		return BuildTextContent(stopped ? $"Cancelled turn for {targetId}." : $"No active turn for {targetId}.");
+		if (string.Equals(targetId, callerNode.NodeId, StringComparison.Ordinal))
+			throw new McpToolException(Constants.Stop.SelfStopRefusal);
+
+		// FR.15.25: stop_session does what the user's Stop does.
+		var outcome = await _stop.Value.StopAsync(targetId, new StopOrigin(callerNode.NodeId));
+		return BuildTextContent(TurnQueueTexts.StopResultText(_registry.FindModelByNodeId(targetId)?.Name ?? targetId, targetId, outcome));
 	}
+
+	/// <summary>The queue of the turn service, when it has one; its stop count tells an orchestration that its supervisor was stopped.</summary>
+	private ISessionTurnQueue? Queue => (_turnService.Value as SessionTurnService)?.Queue;
+
+	/// <summary>FR.15.25: what a waiting caller gets for a turn that a Stop (or Remove) cancelled; null for any other result.</summary>
+	private static string? CancelledBy(TurnResultModel result, string name) =>
+		result.Stopped is { Reason: TurnStopReason.Stopped or TurnStopReason.Removed } ? TurnQueueTexts.CancelledText(name) : null;
 
 	// ── New orchestration tools (FR.15.6–FR.15.10, FR.16) ───────────────────
 
@@ -1173,10 +1192,12 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			tasks.Add((tName, tPrompt));
 		}
 
+		var stopsAtStart = Queue?.StopCount(callerNode.NodeId) ?? 0;
+
 		// Spawn and run all tasks concurrently, bounded by MaxConcurrentWorkers.
 		var taskRuns = tasks.Select((task, idx) => RunWorkerAsync(
 			task.name, task.prompt, idx, callerNode, modelArg, group, childDepth,
-			outputFormat, budgetTokens > 0 ? $"{callerNode.NodeId}/{orchestrationId}" : null, childEngine, brief)).ToArray();
+			outputFormat, budgetTokens > 0 ? $"{callerNode.NodeId}/{orchestrationId}" : null, childEngine, brief, stopsAtStart)).ToArray();
 
 		var results = await Task.WhenAll(taskRuns);
 
@@ -1219,12 +1240,14 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		if (budgetTokens > 0)
 			_budgets[$"{callerNode.NodeId}/{orchestrationId}"] = new BudgetEntry(budgetTokens);
 
+		var stopsAtStart = Queue?.StopCount(callerNode.NodeId) ?? 0;
+
 		// Run each item through all stages in its own session, all items concurrent.
 		var itemRuns = itemsNode.Select((itemNode, idx) =>
 		{
 			var item = itemNode?.GetValue<string>() ?? $"item-{idx + 1}";
 			return RunPipelineItemAsync(item, idx, stages, callerNode, modelArg, group, childDepth,
-				outputFormat, budgetTokens > 0 ? $"{callerNode.NodeId}/{orchestrationId}" : null, childEngine, brief);
+				outputFormat, budgetTokens > 0 ? $"{callerNode.NodeId}/{orchestrationId}" : null, childEngine, brief, stopsAtStart);
 		}).ToArray();
 
 		var results = await Task.WhenAll(itemRuns);
@@ -1236,13 +1259,17 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	/// <summary>Runs a single parallel worker task: acquire slot → spawn session → run turn → release.</summary>
 	private async Task<WorkerResult> RunWorkerAsync(
 		string name, string prompt, int index, SessionNodeModel callerNode,
-		string? model, string group, int depth, string? outputFormat, string? budgetKey, ChildEngine childEngine, bool brief)
+		string? model, string group, int depth, string? outputFormat, string? budgetKey, ChildEngine childEngine, bool brief, int stopsAtStart)
 	{
 		await _workerSemaphore.WaitAsync();
 		try
 		{
 			if (budgetKey != null && _budgets.TryGetValue(budgetKey, out var budget) && budget.IsExhausted)
 				return new WorkerResult(name, "[budget-exhausted]", 0, 0);
+
+			// FR.12.38: workers not started yet when the supervisor was stopped are not started.
+			if ((Queue?.StopCount(callerNode.NodeId) ?? 0) != stopsAtStart)
+				return new WorkerResult(name, TurnQueueTexts.CancelledText(name), 0, 0);
 
 			var session = _registry.CreateSessionForAgent(
 				callerNode.WorkingDirectory, name, group, depth, callerNode.NodeId);
@@ -1260,7 +1287,8 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			if (budgetKey != null)
 				_budgets[budgetKey].Accrue(result.InputTokens + result.OutputTokens);
 
-			var shaped = result.IsError ? new ShapedResult(result.AssistantText, false) : ShapeResult(callerNode, name, result.AssistantText, brief);
+			var shaped = CancelledBy(result, name) is { } cancelled ? new ShapedResult(cancelled, false)
+				: result.IsError ? new ShapedResult(result.AssistantText, false) : ShapeResult(callerNode, name, result.AssistantText, brief);
 			return new WorkerResult(name, shaped.Text, result.InputTokens, result.OutputTokens, shaped.Filed);
 		}
 		finally
@@ -1272,13 +1300,16 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	/// <summary>Runs a single pipeline item through all stages sequentially in its own session.</summary>
 	private async Task<PipelineResult> RunPipelineItemAsync(
 		string item, int index, List<string> stages, SessionNodeModel callerNode,
-		string? model, string group, int depth, string? outputFormat, string? budgetKey, ChildEngine childEngine, bool brief)
+		string? model, string group, int depth, string? outputFormat, string? budgetKey, ChildEngine childEngine, bool brief, int stopsAtStart)
 	{
 		await _workerSemaphore.WaitAsync();
 		try
 		{
 			if (budgetKey != null && _budgets.TryGetValue(budgetKey, out var budget) && budget.IsExhausted)
 				return new PipelineResult(item, "[budget-exhausted]", 0, 0);
+
+			if ((Queue?.StopCount(callerNode.NodeId) ?? 0) != stopsAtStart)
+				return new PipelineResult(item, TurnQueueTexts.CancelledText(item), 0, 0);
 
 			var session = _registry.CreateSessionForAgent(
 				callerNode.WorkingDirectory, $"pipeline-{index + 1}", group, depth, callerNode.NodeId);
@@ -1313,7 +1344,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				if (lastResult.IsError) break;
 			}
 
-			var text   = lastResult?.AssistantText ?? string.Empty;
+			var text   = lastResult == null ? string.Empty : CancelledBy(lastResult, session.Name) ?? lastResult.AssistantText;
 			var shaped = lastResult is { IsError: false } ? ShapeResult(callerNode, item, text, brief) : new ShapedResult(text, false);
 			return new PipelineResult(item, shaped.Text, totalIn, totalOut, shaped.Filed);
 		}

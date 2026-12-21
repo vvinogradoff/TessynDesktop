@@ -36,6 +36,10 @@ public sealed class FakeTranscriptSurface : ITranscriptSurface
 
 	public event EventHandler? PageRestarted;
 
+	public event EventHandler? QueueClicked;
+
+	public void RaiseQueueClicked() => QueueClicked?.Invoke(this, EventArgs.Empty);
+
 	public void RaisePageRestarted() => PageRestarted?.Invoke(this, EventArgs.Empty);
 
 	public bool HasNewer { get; private set; }

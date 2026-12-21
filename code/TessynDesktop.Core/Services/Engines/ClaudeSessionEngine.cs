@@ -149,6 +149,7 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 			reportsCost: _streamingManager.GetRoute(node.NodeId)?.IsApi != true);
 
 		RecordLiveProcess(node.NodeId);
+		cancellationToken.ThrowIfCancellationRequested(); // FR.12.38: a turn stopped on its way here writes nothing to the process
 		await _streamingManager.SendTurnAsync(node.NodeId, prompt, cancellationToken, translator.Handle);
 
 		if (state.NeedsAuthRaceRetry)
@@ -168,6 +169,11 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 		if (TurnJournalScope.Current is { } entry && _streamingManager.GetProcessIdentity(nodeId) is { } identity)
 			entry.AddProcess(identity.Pid, identity.StartTimeUtc, ProcessKind.ClaudeCli);
 	}
+
+	/// <inheritdoc />
+	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default) =>
+		_streamingManager.InjectAsync(node.NodeId, text, cancellationToken, onUnconfirmed: () => _files.AppendMessage(node.FileName,
+			Constants.SessionFile.RoleSystem, string.Format(Constants.Stop.SentNowUnconfirmedFormat, TurnQueueTexts.FirstLine(text))));
 
 	/// <inheritdoc />
 	public void SendCorrection(SessionNodeModel node, TurnSettings settings, string prompt)
@@ -288,8 +294,10 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 	}
 
 	private Task LaunchOneShotAsync(ClaudeEventTranslator translator, SessionNodeModel node, TurnSettings settings, string? sessionId, string message,
-		ClaudeTurnPreparation preparation, bool chrome, CancellationToken ct) =>
-		_processManager.SendMessageAsync(
+		ClaudeTurnPreparation preparation, bool chrome, CancellationToken ct)
+	{
+		ct.ThrowIfCancellationRequested(); // FR.12.38: a stopped turn starts no process
+		return _processManager.SendMessageAsync(
 			workingDirectory: node.WorkingDirectory,
 			claudePath:       _appSettings.Settings.ClaudePath,
 			sessionId:        sessionId,
@@ -307,6 +315,7 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 			localToolSpec:    preparation.LocalToolSpec,
 			strictMcpConfig:  preparation.StrictMcpConfig,
 			cancellationToken: ct);
+	}
 
 	/// <summary>
 	/// Sends one turn via Streaming Session Mode (FR.19): ensures the session's persistent process is running (spawning it with the
@@ -339,6 +348,7 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 		var state = new ClaudeTurnState();
 		sink.EngineTurnState = state;
 
+		ct.ThrowIfCancellationRequested(); // FR.12.38: a stopped turn starts no process
 		var justStarted = _streamingManager.EnsureStarted(nodeId, spawnParams, PersistentHandlerFor(node, processSink, settings.Route));
 		if (justStarted)
 		{

@@ -34,7 +34,7 @@ public sealed class TdcpLoopbackRpcModule : IRemoteRpcModule
 		registry.AddSync("turn.isRunning",      TurnIsRunning,                    remoteCallable: false);
 		registry.AddSync("turn.setRunning",     TurnSetRunning,                   remoteCallable: false);
 		registry.Add    ("turn.run",            (p, _) => TurnRunAsync(p),        remoteCallable: false);
-		registry.AddSync("turn.cancel",         TurnCancel,                       remoteCallable: false);
+		registry.Add    ("turn.cancel",         (p, _) => TurnCancelAsync(p),     remoteCallable: false);
 		registry.AddSync("turn.resolveProfile", TurnResolveProfile,               remoteCallable: false);
 		registry.AddSync("schedule.list",       ScheduleList,                     remoteCallable: false);
 		registry.AddSync("schedule.add",        ScheduleAdd,                      remoteCallable: false);
@@ -96,8 +96,9 @@ public sealed class TdcpLoopbackRpcModule : IRemoteRpcModule
 		return await _client.RunTurnAsync(node, prompt, source);
 	}
 
-	private object? TurnCancel(JsonNode? @params) =>
-		new CancelledResult(_client.CancelTurn(TdcpParams.RequireString(@params, "nodeId")));
+	/// <summary>The loopback name of Stop (FR.12.38); the result's <c>cancelled</c> says whether anything was stopped.</summary>
+	private async Task<object?> TurnCancelAsync(JsonNode? @params) =>
+		new CancelledResult(await _client.StopSessionAsync(TdcpParams.RequireString(@params, "nodeId")));
 
 	private object? TurnResolveProfile(JsonNode? @params) =>
 		new ProfileNameResult(_client.ResolveProfileName(RequireSession(@params)));

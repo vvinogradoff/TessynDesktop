@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { AttentionAnswer, AttentionItemDto, AttentionKind } from '../api/types';
+import type { AttentionAnswer, AttentionItemDto, AttentionKind, ReplyDraftResult } from '../api/types';
 import { actionKeys } from '../lib/delivery';
 import { APPROVE_ON_PC, elevatedRunOf, isInProgress, outcomeLine, runningItems } from '../lib/elevated';
 import { formatSmartTime } from '../lib/format';
-import { canReplyCard, isTicked, needsReadyTick, NOT_READY_TOOLTIP, pruneTicks, READY_LABEL, recommendedValues, restoreValues, sendableCards, setTick, toAnswers } from '../lib/questionnaire';
+import { canReplyCard, fromDaemonDraft, isTicked, needsReadyTick, NOT_READY_TOOLTIP, pruneTicks, READY_LABEL, recommendedValues, restoreValues, sendableCards, setTick, toAnswers } from '../lib/questionnaire';
 import type { QuestionnaireDraft, QuestionValue, QuestionValues, ReadyTicks } from '../lib/questionnaire';
 import { readJson, readText, removeKey, writeJson, writeText } from '../lib/storage';
 import { nowMs } from '../state/appState';
@@ -100,7 +100,9 @@ function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply
 	const questions = item.questions ?? [];
 	// A questionnaire can be answered with an empty note (FR.23.35), but only once the User has ticked the card (FR.23.45).
 	const gated = needsReadyTick(item);
-	const canReply = canReplyCard(ticks, item, text);
+	// FR.12.40: answers that wait in the queue cannot be given a second time.
+	const queued = item.queuedAhead !== undefined;
+	const canReply = !queued && canReplyCard(ticks, item, text);
 	const replyIfAllowed = () => { if (canReply) onReply(); };
 	return (
 		<article className={`card kind-border-${item.kind}`} data-testid="focus-card" data-item-id={item.id}>
@@ -110,6 +112,7 @@ function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply
 				<strong className="card-title">{item.title}</strong>
 				<time>{formatSmartTime(item.createdUtc, now)}</time>
 			</header>
+			{queued && <div className="card-queued" data-testid="card-queued">Queued ({item.queuedAhead} ahead)</div>}
 			{item.body && <Markdown text={item.body} className="card-body" />}
 			{item.refs && item.refs.length > 0 && <RefList refs={item.refs} />}
 			{item.options.length > 0 && (
@@ -128,12 +131,12 @@ function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply
 				onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); replyIfAllowed(); } }} />
 			{gated && (
 				<label className="qn-ready">
-					<input type="checkbox" checked={isTicked(ticks, item)} onChange={(e) => onReady(e.target.checked)} />
+					<input type="checkbox" checked={isTicked(ticks, item)} disabled={queued} onChange={(e) => onReady(e.target.checked)} />
 					{READY_LABEL}
 				</label>
 			)}
 			<div className="card-actions">
-				<ActionButton actionKey={actionKeys.reply(nodeId)} label="Reply" className="btn primary" disabled={!canReply} title={gated && !canReply ? NOT_READY_TOOLTIP : undefined} onClick={onReply} />
+				<ActionButton actionKey={actionKeys.reply(nodeId)} label="Reply" className="btn primary" disabled={!canReply} title={gated && !canReply && !queued ? NOT_READY_TOOLTIP : undefined} onClick={onReply} />
 				<span className="spacer" />
 				<ActionButton actionKey={actionKeys.dismiss(nodeId, item.id)} label={DISMISS_LABEL[item.kind]} className="btn" onClick={onDismiss} />
 			</div>
@@ -173,16 +176,22 @@ export function FocusView() {
 	const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 	const now = nowMs(state);
 
-	const textOf = (id: string) => texts[id] ?? readText(`reply.${nodeId}.${id}`);
+	// The daemon's reply drafts, for cards without a local one (another browser, or an answer a Stop or Remove handed back). Never stored here: a local draft wins.
+	const [remote, setRemote] = useState<Record<string, ReplyDraftResult>>({});
+	const remoteOf = (id: string): ReplyDraftResult | undefined => remote[`${nodeId}.${id}`];
+	const textOf = (id: string) => texts[id] ?? (readText(`reply.${nodeId}.${id}`) || remoteOf(id)?.text || '');
 	const setText = (id: string, v: string) => {
 		setTexts((t) => ({ ...t, [id]: v }));
 		writeText(`reply.${nodeId}.${id}`, v);
 	};
 
-	/** Current values of a questionnaire: the in-memory edit, else the stored draft if it still fits (FR.23.37), else the recommendations. */
+	const storedValues = (i: AttentionItemDto): QuestionValues | null =>
+		restoreValues(i.questions ?? [], readJson<QuestionnaireDraft | null>(draftKey(nodeId, i.id), null));
+
+	/** Current values of a questionnaire: the in-memory edit, else the stored draft, else the daemon's (each only if it still fits, FR.23.37), else the recommendations. */
 	const valuesOf = (i: AttentionItemDto): QuestionValues | undefined => {
 		if (!i.questions || i.questions.length === 0) return undefined;
-		return qvals[i.id] ?? restoreValues(i.questions, readJson<QuestionnaireDraft | null>(draftKey(nodeId, i.id), null)) ?? recommendedValues(i.questions);
+		return qvals[i.id] ?? storedValues(i) ?? restoreValues(i.questions, fromDaemonDraft(i.questions, remoteOf(i.id)?.questions)) ?? recommendedValues(i.questions);
 	};
 	const setQuestion = (i: AttentionItemDto, number: number, value: QuestionValue) => {
 		const next = { ...valuesOf(i), [number]: value };
@@ -201,7 +210,10 @@ export function FocusView() {
 		return answer;
 	};
 	const send = async (list: AttentionItemDto[]) => {
-		if (await actions.replyAttention(list.map(answerOf))) list.forEach(dropDraft);
+		const done = await actions.replyAttention(list.map(answerOf));
+		if (!done) return;
+		list.filter((i) => done.includes(i.id)).forEach(dropDraft);
+		setRemote((r) => Object.fromEntries(Object.entries(r).filter(([key]) => !done.some((id) => key === `${nodeId}.${id}`))));
 	};
 
 	const running = runningItems(items);
@@ -209,13 +221,37 @@ export function FocusView() {
 	const actionable = openItems.filter((i) => i.kind !== 'decided');
 	const decisions = openItems.filter((i) => i.kind === 'decided');
 	const closed = items.filter((i) => i.status !== 'open');
-	const sendable = sendableCards(ticks, openItems, textOf);
-	const closedKey = items.filter((i) => i.status !== 'open' && needsReadyTick(i)).map((i) => i.id).join('|');
+	const sendable = sendableCards(ticks, openItems, textOf).filter((i) => i.queuedAhead === undefined);
+	const closedKey = items.filter((i) => i.status !== 'open').map((i) => i.id).join('|');
 
-	// The draft is deleted when the item closes (FR.23.37). Pending debounced saves still fire after unmount, so a last edit is kept.
+	// The drafts are deleted when the item closes (FR.23.37); a queued answer keeps them until then, because a Stop or Remove reopens it.
+	// Pending debounced saves still fire after unmount, so a last edit is kept.
 	useEffect(() => {
-		for (const id of closedKey.split('|').filter(Boolean)) removeKey(draftKey(nodeId, id));
+		for (const id of closedKey.split('|').filter(Boolean)) {
+			removeKey(draftKey(nodeId, id));
+			removeKey(`reply.${nodeId}.${id}`);
+		}
 	}, [closedKey, nodeId]);
+
+	// Read on every new list: an item that reopens has a new draft. A queued card is read once its answer is dropped.
+	useEffect(() => {
+		let stale = false;
+		for (const i of items) {
+			if (i.status !== 'open' || i.queuedAhead !== undefined || elevatedRunOf(i)) continue;
+			const hasText = texts[i.id] !== undefined || readText(`reply.${nodeId}.${i.id}`) !== '';
+			const hasValues = !i.questions?.length || qvals[i.id] !== undefined || storedValues(i) !== null;
+			if (hasText && hasValues) continue;
+			void actions.replyDraft(i.id).then((draft) => {
+				if (stale || !draft) return;
+				const key = `${nodeId}.${i.id}`;
+				setRemote((r) => ({ ...r, [key]: draft }));
+				// Answers that change under a ticked card must be confirmed again (FR.23.45).
+				const before = remoteOf(i.id);
+				if (!hasValues && before?.revision !== draft.revision && (draft.questions || before?.questions)) setTicks((t) => setTick(t, i, false));
+			});
+		}
+		return () => { stale = true; };
+	}, [nodeId, open.attention]);
 
 	useEffect(() => setTicks({}), [nodeId]);
 	useEffect(() => setTicks((t) => pruneTicks(t, openItems)));

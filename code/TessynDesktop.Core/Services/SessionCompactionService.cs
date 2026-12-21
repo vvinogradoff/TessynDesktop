@@ -21,6 +21,7 @@ public sealed class SessionCompactionService : ISessionCompactionService
 	private readonly ISessionTurnService   _turnService;
 	private readonly ISessionEngineRouter? _engines;
 	private readonly IModelRouteResolver   _routes;
+	private readonly ISessionTurnQueue?    _queue;
 
 	public SessionCompactionService(
 		IClaudeProcessManager processManager,
@@ -29,8 +30,10 @@ public sealed class SessionCompactionService : ISessionCompactionService
 		ISessionRegistry registry,
 		ISessionTurnService turnService,
 		ISessionEngineRouter? engines = null,
-		IModelRouteResolver? routes = null)
+		IModelRouteResolver? routes = null,
+		ISessionTurnQueue? queue = null)
 	{
+		_queue          = queue ?? (turnService as SessionTurnService)?.Queue;
 		_routes         = routes ?? new ModelRouteResolver(appSettings);
 		_engines        = engines;
 		_processManager = processManager;
@@ -44,14 +47,34 @@ public sealed class SessionCompactionService : ISessionCompactionService
 	public async Task<SessionCompactionResultModel> CompactAsync(SessionNodeModel node, SessionCompactionOptionsModel options, CancellationToken cancellationToken = default)
 	{
 		var turnLock = _turnService.GetTurnLock(node.NodeId);
-		await turnLock.WaitAsync(cancellationToken);
+		if (_queue == null)
+		{
+			await turnLock.WaitAsync(cancellationToken);
+			try
+			{
+				return await RunWithRunningFlagAsync(node, options, cancellationToken);
+			}
+			finally
+			{
+				turnLock.Release();
+			}
+		}
+
+		// FR.12.38: a compaction is in flight too, so Stop cancels it whether it waits or runs.
+		var ticket = _queue.Enqueue(new TurnQueueRequest(node.NodeId, TurnQueueKind.Compaction, "compaction", string.Empty));
+		using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ticket.Token);
+		var acquired = false;
 		try
 		{
-			return await RunWithRunningFlagAsync(node, options, cancellationToken);
+			await _queue.AcquireAsync(ticket, turnLock, linked.Token);
+			acquired = true;
+			return await RunWithRunningFlagAsync(node, options, linked.Token);
 		}
 		finally
 		{
-			turnLock.Release();
+			if (acquired)
+				turnLock.Release();
+			_queue.Finish(ticket);
 		}
 	}
 
@@ -62,6 +85,7 @@ public sealed class SessionCompactionService : ISessionCompactionService
 	private async Task<SessionCompactionResultModel> RunWithRunningFlagAsync(SessionNodeModel node, SessionCompactionOptionsModel options, CancellationToken cancellationToken)
 	{
 		// Reference-counted by the registry, so it nests with the running flag a surrounding turn already holds.
+		using var mark = _queue?.Compacting(node.NodeId);
 		_registry.SetSessionRunning(node.NodeId, true);
 		try
 		{

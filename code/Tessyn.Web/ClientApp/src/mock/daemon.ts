@@ -4,6 +4,7 @@ import type { EventSourceHandle, EventSourceHandlers, LoginResult, Transport, Up
 import type {
 	AttachmentResult, AttentionItemDto, AttentionKind, AttentionQuestionAnswer, AttentionQuestionDto, AttentionSummaryDto, EventFrame, SessionEntryDto, SessionStateDto, SessionTagDto, TagKind, TagRefDto,
 	TreeDirectoryDto, TreeGroupDto, TreeSessionDto, UsageResult, EffortId, ProfileOptionDto, SwitchProfileResult,
+	SendNowMode, SessionQueueResult, SessionStopResult,
 } from '../api/types';
 import { MockDelivery } from './delivery';
 import { buildMockFiles, readChunk, sizeOf } from './files';
@@ -49,7 +50,24 @@ interface MockSession {
 	pinned?: { id: string; name: string };
 	/** A switch queued while the session runs; applied when its turn ends. */
 	switchingTo?: { id: string; name: string };
+	queue?: MockQueued[];
+	held?: MockHeld[];
+	onHold?: boolean;
+	/** The timers of the turn in progress (a Stop clears them). */
+	timers?: number[];
 }
+
+/** One message waiting behind the running turn (FR.12.40). */
+interface MockQueued {
+	id: string;
+	source: string;
+	text: string;
+	queuedAtUtc: string;
+	focusItemIds?: string[];
+	/** Runs when the turn starts: queued Focus answers count as answered then. */
+	onStart?: () => void;
+}
+interface MockHeld { id: string; source: string; text: string; queuedAtUtc: string }
 
 interface MockGroup { id: string; name: string; groups: MockGroup[]; expanded: boolean; sessionIds: string[] }
 interface MockDir { id: string; label: string; expanded: boolean; groups: MockGroup[]; sessionIds: string[] }
@@ -73,6 +91,7 @@ export class MockDaemon {
 	/** refId / preview handle -> file. */
 	private fileRefs = new Map<string, MockFile>();
 	private nextSwitchError: string | null = null;
+	private replyDrafts = new Map<string, { text: string; questions?: AttentionQuestionAnswer[] }>();
 	private demoEntry: { session: MockSession; index: number; quote: string } | null = null;
 
 	constructor() {
@@ -496,27 +515,159 @@ ${'const veryLongLine = 1; '.repeat(12)}
 		});
 	}
 
-	private runTurn(s: MockSession, text: string): boolean {
-		const queued = s.running;
-		const delay = queued ? 3000 : 500;
-		window.setTimeout(() => {
+	private turnBusy(s: MockSession): boolean { return s.running || (s.timers?.length ?? 0) > 0; }
+
+	/** Starts the turn, or queues it behind the one in progress; true when queued. */
+	private runTurn(s: MockSession, text: string, source = 'web', focus?: { ids: string[]; onStart: () => void }): boolean {
+		if (!this.turnBusy(s)) {
+			s.onHold = false;
+			this.startTurn(s, text);
+			return false;
+		}
+		(s.queue ??= []).push({ id: newId(), source, text, queuedAtUtc: new Date().toISOString(), focusItemIds: focus?.ids, onStart: focus?.onStart });
+		this.queueChanged(s);
+		return true;
+	}
+
+	private startTurn(s: MockSession, text: string): void {
+		const timers = (s.timers ??= []);
+		timers.push(window.setTimeout(() => {
 			this.appendEntry(s, { timestamp: new Date().toISOString(), role: 'user', content: text, profileName: s.lastUsed.profileName === 'Default' ? SYS_PROFILE : s.lastUsed.profileName });
 			s.running = true;
 			this.touch(s);
-			window.setTimeout(() => {
-				this.appendEntry(s, {
-					timestamp: new Date().toISOString(), role: 'assistant', modelId: s.lastUsed.modelId === 'default' ? undefined : s.lastUsed.modelId,
-					effort: s.lastUsed.effort === 'default' ? undefined : s.lastUsed.effort,
-					content: `Got it - working on: _${text.slice(0, 60)}_.\n\n\`\`\`bash\nnpm test -- --run\n\`\`\`\n\nAll **green**.`,
-				});
-				if (s.id !== this.liveId) s.running = false;
-				const queuedSwitch = s.switchingTo && !s.running ? PROFILES.find((p) => p.id === s.switchingTo!.id) : undefined;
-				if (queuedSwitch) this.applySwitch(s, queuedSwitch);
-				this.touch(s);
-				this.emit('turn.completed', { nodeId: s.id, cancelled: false });
-			}, 3500);
-		}, delay);
-		return queued;
+			timers.push(window.setTimeout(() => this.finishTurn(s, text), 3500));
+		}, 500));
+	}
+
+	private finishTurn(s: MockSession, text: string): void {
+		this.clearTimers(s);
+		this.appendEntry(s, {
+			timestamp: new Date().toISOString(), role: 'assistant', modelId: s.lastUsed.modelId === 'default' ? undefined : s.lastUsed.modelId,
+			effort: s.lastUsed.effort === 'default' ? undefined : s.lastUsed.effort,
+			content: `Got it - working on: _${text.slice(0, 60)}_.\n\n\`\`\`bash\nnpm test -- --run\n\`\`\`\n\nAll **green**.`,
+		});
+		if (s.id !== this.liveId) s.running = false;
+		const queuedSwitch = s.switchingTo && !s.running ? PROFILES.find((p) => p.id === s.switchingTo!.id) : undefined;
+		if (queuedSwitch) this.applySwitch(s, queuedSwitch);
+		this.touch(s);
+		this.emit('turn.completed', { nodeId: s.id, cancelled: false });
+		if (!s.running) this.startNext(s);
+	}
+
+	private startNext(s: MockSession): void {
+		const next = s.queue?.shift();
+		if (!next) return;
+		next.onStart?.();
+		this.startTurn(s, next.text);
+		this.queueChanged(s);
+	}
+
+	private clearTimers(s: MockSession): void {
+		for (const t of s.timers ?? []) window.clearTimeout(t);
+		s.timers = [];
+	}
+
+	// ------------------------------------------------------------------ Stop and the queue (FR.12.38-FR.12.40)
+	private queueChanged(s: MockSession): void {
+		this.emit('session.queue.changed', { nodeId: s.id });
+		if (s.attention.some((a) => a.status === 'open')) this.attentionChanged(s);
+	}
+
+	private sendNowMode(s: MockSession): SendNowMode { return s.streaming && s.running ? 'inject' : 'interrupt'; }
+
+	private queueGet(s: MockSession): SessionQueueResult {
+		const firstLine = (t: string) => (t.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 80);
+		return {
+			nodeId: s.id, onHold: !!s.onHold, sendNow: this.sendNowMode(s),
+			items: [
+				...(s.queue ?? []).map((q) => ({ id: q.id, state: 'queued' as const, source: q.source, firstLine: firstLine(q.text), queuedAtUtc: q.queuedAtUtc, ...(q.focusItemIds ? { focusItemIds: q.focusItemIds } : {}) })),
+				...(s.held ?? []).map((h) => ({ id: h.id, state: 'held' as const, source: h.source, firstLine: firstLine(h.text), queuedAtUtc: h.queuedAtUtc })),
+			],
+		};
+	}
+
+	private systemLine(s: MockSession, content: string): void {
+		this.appendEntry(s, { timestamp: new Date().toISOString(), role: 'system', content });
+	}
+
+	private notSentLine(items: MockQueued[]): string {
+		return `[Stopped] Not sent (${items.length}): ${items.map((q) => `${q.source} "${q.text.split('\n')[0].slice(0, 80)}"`).join('; ')}`;
+	}
+
+	private stopSession(s: MockSession): SessionStopResult {
+		const wasRunning = this.turnBusy(s);
+		const dropped = s.queue ?? [];
+		s.queue = [];
+		s.onHold = true;
+		this.clearTimers(s);
+		const workers = this.descendantsOf(s.id).filter((w) => w.running);
+		for (const w of workers) {
+			this.clearTimers(w);
+			w.queue = [];
+			w.running = false;
+			this.touch(w);
+		}
+		s.running = false;
+		if (wasRunning) this.systemLine(s, '[Interrupted by user]');
+		if (dropped.length > 0) this.systemLine(s, this.notSentLine(dropped));
+		this.touch(s);
+		this.queueChanged(s);
+		return { stopped: wasRunning || dropped.length > 0 || workers.length > 0, notSent: dropped.length, held: s.held?.length ?? 0, workersStopped: workers.length };
+	}
+
+	private queueRemove(s: MockSession, itemId: unknown): { removed: boolean } {
+		const item = s.queue?.find((q) => q.id === itemId);
+		if (!item) return { removed: false };
+		s.queue = s.queue!.filter((q) => q !== item);
+		this.systemLine(s, this.notSentLine([item]));
+		this.queueChanged(s);
+		return { removed: true };
+	}
+
+	private queueSendNow(s: MockSession, itemId: unknown): { outcome: string } {
+		const item = s.queue?.find((q) => q.id === itemId);
+		if (!item) return { outcome: 'notFound' };
+		const rest = s.queue!.filter((q) => q !== item);
+		if (this.sendNowMode(s) === 'inject') {
+			s.queue = rest;
+			item.onStart?.();
+			if (item.source === 'you') this.systemLine(s, `[Sent now] into the running turn: "${item.text.split('\n')[0]}"`);
+			else this.appendEntry(s, { timestamp: new Date().toISOString(), role: 'user', content: `${item.text} (sent during the turn)` });
+			this.queueChanged(s);
+			return { outcome: 'injected' };
+		}
+		s.queue = [item, ...rest];
+		this.clearTimers(s);
+		s.running = false;
+		this.systemLine(s, '[Interrupted by user]');
+		this.startNext(s);
+		return { outcome: 'interrupted' };
+	}
+
+	private queueDeliver(s: MockSession, itemId: unknown): { released: boolean } {
+		if (!s.held?.some((h) => h.id === itemId)) return { released: false };
+		const merged = s.held.map((h) => h.text).join('\n\n');
+		s.held = [];
+		s.onHold = false;
+		this.runTurn(s, merged, 'worker results');
+		this.queueChanged(s);
+		return { released: true };
+	}
+
+	private queueDiscard(s: MockSession, itemId: unknown): { discarded: boolean } {
+		const before = s.held?.length ?? 0;
+		s.held = (s.held ?? []).filter((h) => h.id !== itemId);
+		if (s.held.length === before) return { discarded: false };
+		this.queueChanged(s);
+		return { discarded: true };
+	}
+
+	/** Test hook: a delivery that a Stop holds (FR.12.39). */
+	addHeld(nodeId: string, text: string, source = 'worker results'): void {
+		const s = this.get(nodeId);
+		s.onHold = true;
+		(s.held ??= []).push({ id: newId(), source, text, queuedAtUtc: new Date().toISOString() });
+		this.queueChanged(s);
 	}
 
 	// ------------------------------------------------------------------ RPC
@@ -543,13 +694,12 @@ ${'const veryLongLine = 1; '.repeat(12)}
 				this.applyPick(s, params);
 				return { accepted: true, queued: this.runTurn(s, String(params.text ?? '')) };
 			}
-			case 'session.stop': {
-				const s = this.get(params.nodeId);
-				const was = s.running;
-				s.running = false;
-				this.touch(s);
-				return { stopped: was };
-			}
+			case 'session.stop': return this.stopSession(this.get(params.nodeId));
+			case 'session.queue.get': return this.queueGet(this.get(params.nodeId));
+			case 'session.queue.remove': return this.queueRemove(this.get(params.nodeId), params.itemId);
+			case 'session.queue.sendNow': return this.queueSendNow(this.get(params.nodeId), params.itemId);
+			case 'session.queue.deliver': return this.queueDeliver(this.get(params.nodeId), params.itemId);
+			case 'session.queue.discard': return this.queueDiscard(this.get(params.nodeId), params.itemId);
 			case 'session.compact': {
 				const s = this.get(params.nodeId);
 				const queued = s.running;
@@ -581,6 +731,14 @@ ${'const veryLongLine = 1; '.repeat(12)}
 			case 'file.read': return this.fileRead(params);
 			case 'file.preview': return this.filePreview(params);
 			case 'attention.reply': return this.attentionReply(params);
+			case 'draft.get': {
+				// The daemon lets a web client read only the reply draft of an open item.
+				if (typeof params.itemId !== 'string') throw new RpcError(-32601, `Method not found: ${method}`);
+				const s = this.get(params.nodeId);
+				if (!s.attention.some((a) => a.id === params.itemId && a.status === 'open')) throw new RpcError(-32602, "'itemId' is not an open item of the session");
+				const draft = this.replyDrafts.get(params.itemId);
+				return { text: draft?.text ?? '', revision: draft ? JSON.stringify(draft) : '', ...(draft?.questions ? { questions: draft.questions } : {}) };
+			}
 			case 'attention.dismiss': {
 				const s = this.get(params.nodeId);
 				const item = s.attention.find((a) => a.id === params.itemId);
@@ -657,11 +815,19 @@ ${'const veryLongLine = 1; '.repeat(12)}
 		s.engine = modelId.startsWith('gpt-') ? 'codex' : undefined;
 	}
 
+	/** Test hook: a reply draft written by another client. */
+	setReplyDraft(itemId: string, text: string, questions?: AttentionQuestionAnswer[]): void {
+		this.replyDrafts.set(itemId, { text, questions });
+	}
+
 	private orderedAttention(s: MockSession): AttentionItemDto[] {
 		const rank: Record<AttentionKind, number> = { critical: 0, ask: 1, todo: 2, alert: 3, decided: 4 };
 		const open = s.attention.filter((a) => a.status === 'open').sort((a, b) => rank[a.kind] - rank[b.kind] || a.number - b.number);
 		const closed = s.attention.filter((a) => a.status !== 'open').sort((a, b) => (b.closedUtc ?? '').localeCompare(a.closedUtc ?? ''));
-		return [...open, ...closed];
+		return [...open, ...closed].map((a) => {
+			const ahead = a.status === 'open' ? (s.queue ?? []).findIndex((q) => q.focusItemIds?.includes(a.id)) : -1;
+			return ahead >= 0 ? { ...a, queuedAhead: ahead } : a;
+		});
 	}
 
 	private attentionChanged(s: MockSession): void {
@@ -675,21 +841,28 @@ ${'const veryLongLine = 1; '.repeat(12)}
 		const answeredIds: string[] = [];
 		const skippedIds: string[] = [];
 		const lines: string[] = [];
+		const defer = this.turnBusy(s);
+		const marks: Array<() => void> = [];
 		for (const a of answers) {
 			const item = s.attention.find((x) => x.id === a.itemId);
-			if (!item || item.status !== 'open') { skippedIds.push(a.itemId); continue; }
+			if (!item || item.status !== 'open' || s.queue?.some((q) => q.focusItemIds?.includes(item.id))) { skippedIds.push(a.itemId); continue; }
 			// The real daemon formats questionnaire answers with the shared Core formatter; the mock only needs a readable text.
 			const qa = this.formatQuestions(item.questions, a.questions);
 			const text = [a.text, ...qa].filter(Boolean).join('\n');
-			item.status = 'answered';
-			item.answer = text;
-			item.closedUtc = new Date().toISOString();
+			const mark = () => {
+				item.status = 'answered';
+				item.answer = text;
+				item.closedUtc = new Date().toISOString();
+			};
+			// A queued answer is the item's reply draft until its turn starts: a Stop or Remove reopens the item with it.
+			if (defer) { marks.push(mark); this.setReplyDraft(item.id, a.text, a.questions); } else mark();
 			answeredIds.push(item.id);
 			lines.push(`A${item.number} (${item.title}): ${text}`);
 		}
 		if (answeredIds.length > 0) {
+			const numbers = answeredIds.map((id) => `A${s.attention.find((x) => x.id === id)!.number}`);
+			this.runTurn(s, lines.join('\n'), `Focus answers ${numbers.join(', ')}`, defer ? { ids: answeredIds, onStart: () => { marks.forEach((f) => f()); this.attentionChanged(s); } } : undefined);
 			this.attentionChanged(s);
-			this.runTurn(s, lines.join('\n'));
 		}
 		return { answeredIds, skippedIds, turnStarted: answeredIds.length > 0 };
 	}

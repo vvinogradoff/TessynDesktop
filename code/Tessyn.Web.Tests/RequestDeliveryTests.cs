@@ -264,13 +264,14 @@ public sealed class RequestDeliveryTests
 	}
 
 	[Fact]
-	public void The_mutating_methods_are_the_ten_state_changing_calls_of_the_allowlist()
+	public void The_mutating_methods_are_the_state_changing_calls_of_the_allowlist()
 	{
 		var allowlist = new RemoteMethodAllowlist();
 		var expected = new[]
 		{
 			"tree.createSession", "recent.hide", "session.send", "session.stop", "session.compact", "session.setFavorite",
 			"session.setStreaming", "session.switchProfile", "attention.reply", "attention.dismiss",
+			"session.queue.remove", "session.queue.sendNow", "session.queue.deliver", "session.queue.discard",
 		};
 
 		Assert.Equal(expected.OrderBy(x => x), allowlist.MutatingMethodNames.OrderBy(x => x));

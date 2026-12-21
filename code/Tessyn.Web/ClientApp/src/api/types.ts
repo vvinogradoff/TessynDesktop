@@ -115,6 +115,29 @@ export interface SessionEntryDto {
 export interface SessionEntriesResult { nodeId: string; epoch: number; total: number; entries: SessionEntryDto[]; fileId?: string; seq?: number }
 export interface SessionSendResult { accepted: true; queued: boolean }
 
+// ---- Stop and the queue strip (FR.12.38-FR.12.40) ----
+/** `session.stop`; an older daemon answers `stopped` only. */
+export interface SessionStopResult { stopped: boolean; notSent?: number; held?: number; workersStopped?: number }
+export type QueueItemState = 'queued' | 'held';
+export interface SessionQueueItemDto {
+	/** The id the queue methods take (for a held row the schedule id). */
+	id: string;
+	state: QueueItemState;
+	/** `you`, `web`, `Focus answers A3, A4`, `Telegram`, `'<supervisor>'`, `schedule` or `worker results`. */
+	source: string;
+	firstLine: string;
+	queuedAtUtc: string;
+	focusItemIds?: string[];
+}
+/** What Send now of a queued row does: write into the running turn, or stop the running turn and run next. */
+export type SendNowMode = 'inject' | 'interrupt';
+export interface SessionQueueResult { nodeId: string; onHold: boolean; sendNow: SendNowMode; items: SessionQueueItemDto[] }
+export interface SessionQueueRemoveResult { removed: boolean }
+export interface SessionQueueSendNowResult { outcome: 'injected' | 'interrupted' | 'notFound' }
+export interface SessionQueueDeliverResult { released: boolean }
+export interface SessionQueueDiscardResult { discarded: boolean }
+export interface SessionQueueChangedParams { nodeId: string }
+
 export type AttentionQuestionType = 'yesNo' | 'single' | 'multi' | 'text';
 export interface AttentionQuestionDto { number: number; type: AttentionQuestionType; text: string; choices: string[]; recommended?: string; recommendedChoices: string[] }
 
@@ -136,6 +159,8 @@ export interface AttentionItemDto {
 	/** The action of the item (tdcp-spec 10.A13): the elevated-run request behind an Ask. Absent on every other item; a client that does not know it shows a plain Ask. */
 	action?: AttentionActionDto;
 	questions?: AttentionQuestionDto[];
+	/** FR.12.40: the item's answers are queued with this many queued turns ahead; omitted when they are not. */
+	queuedAhead?: number;
 }
 export type ElevatedRunStatus = 'pending' | 'launching' | 'running' | 'completed' | 'declined' | 'declinedAtPrompt' | 'failedToStart' | 'timedOut' | 'cancelled' | 'expired';
 /** An elevated run as the relay shows it: the command whole, the working directory as a folder name only (no path leaves the PC). */
@@ -162,6 +187,8 @@ export interface AttentionActionDto { type: 'elevatedRun' | string; run?: Elevat
 export interface AttentionListResult { nodeId: string; summary: AttentionSummaryDto; items: AttentionItemDto[] }
 export interface AttentionQuestionAnswer { number: number; value?: string; choices?: string[] }
 export interface AttentionAnswer { itemId: string; text: string; questions?: AttentionQuestionAnswer[] }
+/** `draft.get` with `itemId`: the daemon's reply draft of an open Focus item (FR.23.19). A null field may arrive as null. */
+export interface ReplyDraftResult { text: string; revision: string; questions?: AttentionQuestionAnswer[] | null }
 export interface AttentionReplyResult { answeredIds: string[]; skippedIds: string[]; turnStarted: boolean }
 
 /** `openAI` for GPT models (the daemon's camelCase enum). */

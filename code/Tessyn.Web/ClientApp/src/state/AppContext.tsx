@@ -4,12 +4,14 @@ import { EventStream } from '../api/events';
 import { BusyError, deliver, setDeliveryWarning } from '../api/delivery';
 import { getTransport, RpcError, rpc, setUnauthorizedHandler } from '../api/rpc';
 import type {
-	AttentionAnswer, AttentionChangedParams, AttentionListResult, AttentionReplyResult, CatalogResult, CreateSessionResult,
+	AttentionAnswer, AttentionChangedParams, AttentionListResult, AttentionReplyResult, ReplyDraftResult, CatalogResult, CreateSessionResult,
 	EventFrame, HelloResult, LinkStatusParams, SessionAppendedParams, SessionChangedParams, SessionDetailDto,
 	AttentionEntryRefDto, AttentionFileRefDto, FilePreviewResult,
-	SessionEntriesResult, SessionEntryDto, SessionSendResult, SwitchProfileResult, TreeSnapshotResult, TreeWorkersResult, TurnCompletedParams, TurnOptions,
+	SessionEntriesResult, SessionEntryDto, SessionSendResult, SessionStopResult, SwitchProfileResult,
+	SessionQueueChangedParams, SessionQueueDeliverResult, SessionQueueDiscardResult, SessionQueueRemoveResult, SessionQueueResult, SessionQueueSendNowResult, TreeSnapshotResult, TreeWorkersResult, TurnCompletedParams, TurnOptions,
 } from '../api/types';
 import { actionKeys } from '../lib/delivery';
+import { STOP_NOTICE_MS, stopNoticeText } from '../lib/queue';
 import { effectiveChoice } from '../lib/engines';
 import { anchorEntryId, emptyTranscript, indexOfEntryId, planAppended, staleAnchor } from '../lib/transcript';
 import { keepNavTarget, takeNavTarget, topFrame } from '../lib/navStack';
@@ -47,6 +49,11 @@ export interface Actions {
 	resync(): Promise<void>;
 	send(text: string): Promise<boolean>;
 	stop(): Promise<void>;
+	/** FR.12.40: the actions of the queue strip rows. */
+	removeQueued(itemId: string): Promise<void>;
+	sendQueuedNow(itemId: string): Promise<void>;
+	deliverHeld(itemId: string): Promise<void>;
+	discardHeld(itemId: string): Promise<void>;
 	/** True when the desktop took the compaction (the error is a toast). */
 	compact(): Promise<boolean>;
 	loadEarlier(): Promise<void>;
@@ -66,8 +73,11 @@ export interface Actions {
 	closePreview(): void;
 	setSessionTab(tab: SessionTab): void;
 	refreshAttention(): Promise<void>;
-	replyAttention(answers: AttentionAnswer[]): Promise<boolean>;
+	/** Null when the call failed; else the item ids whose drafts can go (not the queued ones, a Stop or Remove reopens those). */
+	replyAttention(answers: AttentionAnswer[]): Promise<string[] | null>;
 	dismissAttention(itemId: string): Promise<void>;
+	/** The daemon's reply draft of an open Focus item (FR.23.19), or null when it cannot be read. */
+	replyDraft(itemId: string): Promise<ReplyDraftResult | null>;
 	setFavorite(value: boolean): Promise<void>;
 	setStreaming(enabled: boolean, force?: boolean): Promise<boolean>;
 	/** ISSUE.013: moves the open session (and, when asked, its workers) to another profile; the error text is shown by the caller. */
@@ -98,6 +108,7 @@ function hashSessionId(): string | null {
 
 let toastSeq = 1;
 let pendingSeq = 1;
+let noticeSeq = 1;
 
 export function AppProvider({ children }: { children: ReactNode }) {
 	const [state, dispatch] = useReducer(reduce, undefined, () => initialState(readJson<PanelTab>('panelTab', 'tree')));
@@ -111,6 +122,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 	const fetchingAfter = useRef<{ running: boolean; dirty: boolean }>({ running: false, dirty: false });
 	const navTarget = useRef<NavTarget | null>(null);
 	const focusSeq = useRef(1);
+	const queueSeq = useRef(0);
 
 	const toast = useCallback((text: string, kind: 'error' | 'info' | 'warning' = 'error') => {
 		const id = toastSeq++;
@@ -157,8 +169,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		try {
 			const r = await rpc<AttentionListResult>('attention.list', { nodeId });
 			dispatch({ type: 'attention', result: r });
-		} catch (e) { fail(e); }
+			return r;
+		} catch (e) { fail(e); return null; }
 	}, [fail]);
+
+	/** FR.12.40: reads the queue of the open session; only the answer of the latest read counts. */
+	const fetchQueue = useCallback(async (nodeId: string) => {
+		const seq = ++queueSeq.current;
+		try {
+			const r = await rpc<SessionQueueResult>('session.queue.get', { nodeId });
+			if (seq === queueSeq.current) dispatch({ type: 'queue', result: r });
+		} catch {
+			// Offline, or a daemon without the queue: no strip, and the next event or resync reads again.
+		}
+	}, []);
 
 	const reloadEntries = useCallback(async (nodeId: string) => {
 		const r = await rpc<SessionEntriesResult>('session.entries', { nodeId, limit: PAGE });
@@ -229,6 +253,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		dispatch({ type: 'openStart', id });
 		const nav = takeNavTarget(navTarget.current, id, Date.now());
 		navTarget.current = null;
+		void fetchQueue(id);
 		try {
 			const [detail, around] = await Promise.all([
 				rpc<SessionDetailDto>('session.get', { nodeId: id }),
@@ -249,7 +274,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 			if (openId() === id) dispatch({ type: 'openError', id, message: e instanceof Error ? e.message : String(e) });
 			fail(e);
 		}
-	}, [entriesAround, fail, fetchAttention, toast]);
+	}, [entriesAround, fail, fetchAttention, fetchQueue, toast]);
 
 	const resync = useCallback(async () => {
 		try {
@@ -272,12 +297,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 					else if (!t || !t.loaded || t.epoch !== detail.epoch) await reloadEntries(id);
 					else await fetchAfter(id);
 					await fetchAttention(id);
+					await fetchQueue(id);
 				}
 			} catch (e) { fail(e); }
 		}
 		dispatch({ type: 'bumpLists' });
 		publishEvent({ method: 'resync' });
-	}, [fail, fetchAfter, fetchAttention, reanchor, refreshTree, reloadEntries]);
+	}, [fail, fetchAfter, fetchAttention, fetchQueue, reanchor, refreshTree, reloadEntries]);
 
 	// ---- events ----------------------------------------------------------------------------------------------
 	const onEvent = useCallback((frame: EventFrame) => {
@@ -319,6 +345,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 				}
 				break;
 			}
+			case 'session.queue.changed': {
+				const { nodeId } = p as unknown as SessionQueueChangedParams;
+				if (openId() === nodeId) void fetchQueue(nodeId);
+				break;
+			}
 			case 'attention.changed': {
 				const { nodeId, summary } = p as unknown as AttentionChangedParams;
 				dispatch({ type: 'attentionSummary', nodeId, summary });
@@ -338,7 +369,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 			}
 		}
 		publishEvent(frame);
-	}, [fail, fetchAfter, fetchAttention, reanchor, refreshTree, reloadEntries, resync, toast]);
+	}, [fail, fetchAfter, fetchAttention, fetchQueue, reanchor, refreshTree, reloadEntries, resync, toast]);
 
 	// ---- lifecycle -------------------------------------------------------------------------------------------
 	const syncFromHash = useCallback(() => {
@@ -443,6 +474,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		return () => navigator.serviceWorker.removeEventListener('message', onMessage);
 	}, [goTo]);
 
+	/** One queue strip action: delivered like every mutation, then the queue is read again (its event does the same). */
+	const queueAction = useCallback(async <T,>(method: string, itemId: string, refused: (r: T) => string | null) => {
+		const id = openId();
+		if (!id) return;
+		try {
+			const r = await deliver<T>(actionKeys.queue(method, id, itemId), method, { nodeId: id, itemId });
+			const why = refused(r);
+			if (why) toast(why, 'info');
+		} catch (e) { fail(e); }
+		await fetchQueue(id);
+	}, [fail, fetchQueue, toast]);
+
 	const actions = useMemo<Actions>(() => ({
 		dispatch,
 		toast,
@@ -491,6 +534,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 			}
 			const last = entries.length > 0 ? entries[entries.length - 1].index : -1;
 			const id = `p${pendingSeq++}`;
+			dispatch({ type: 'stopNoticeClear', nodeId: s.id });
 			dispatch({ type: 'pendingAdd', nodeId: s.id, msg: { id, text, queued: false, baseIndex: last, createdAt: Date.now() } });
 			try {
 				const r = await deliver<SessionSendResult>(actionKeys.send(s.id), 'session.send', { nodeId: s.id, text, ...turnOpts() });
@@ -505,8 +549,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		async stop() {
 			const id = openId();
 			if (!id) return;
-			try { await deliver(actionKeys.stop(id), 'session.stop', { nodeId: id }); } catch (e) { fail(e); }
+			const before = Date.now();
+			try {
+				const r = await deliver<SessionStopResult>(actionKeys.stop(id), 'session.stop', { nodeId: id });
+				const token = noticeSeq++;
+				dispatch({ type: 'stopNotice', nodeId: id, notice: { token, text: stopNoticeText(r) } });
+				window.setTimeout(() => dispatch({ type: 'stopNoticeClear', nodeId: id, token }), STOP_NOTICE_MS);
+				// What the Stop ended must not stay as a "sending" bubble; what did reach the transcript is fetched first.
+				await fetchAfter(id);
+				dispatch({ type: 'pendingDropBefore', nodeId: id, before });
+				await fetchQueue(id);
+			} catch (e) { fail(e); }
 		},
+		removeQueued: (itemId) => queueAction<SessionQueueRemoveResult>('session.queue.remove', itemId, (r) => (r.removed ? null : 'That message is no longer queued')),
+		sendQueuedNow: (itemId) => queueAction<SessionQueueSendNowResult>('session.queue.sendNow', itemId, (r) => (r.outcome === 'notFound' ? 'That message is no longer queued' : null)),
+		deliverHeld: (itemId) => queueAction<SessionQueueDeliverResult>('session.queue.deliver', itemId, (r) => (r.released ? null : 'That item is no longer held')),
+		discardHeld: (itemId) => queueAction<SessionQueueDiscardResult>('session.queue.discard', itemId, (r) => (r.discarded ? null : 'That item is no longer held')),
 		async compact() {
 			const id = openId();
 			if (!id) return false;
@@ -582,14 +640,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		async refreshAttention() { const id = openId(); if (id) await fetchAttention(id); },
 		async replyAttention(answers) {
 			const id = openId();
-			if (!id || answers.length === 0) return false;
+			if (!id || answers.length === 0) return null;
 			try {
 				const r = await deliver<AttentionReplyResult>(actionKeys.reply(id), 'attention.reply', { nodeId: id, answers, ...turnOpts() });
-				for (const itemId of r.answeredIds) removeKey(`reply.${id}.${itemId}`);
-				if (r.skippedIds.length > 0) toast(`${r.skippedIds.length} card(s) were already closed`, 'info');
-				await fetchAttention(id);
-				return true;
-			} catch (e) { fail(e); return false; }
+				if (r.skippedIds.length > 0) toast(`${r.skippedIds.length} card(s) were already closed or queued`, 'info');
+				const list = await fetchAttention(id);
+				// Without the list a queued item cannot be told apart: keep the drafts, they are removed when the item closes.
+				const queued = new Set((list?.items ?? []).filter((i) => i.queuedAhead !== undefined).map((i) => i.id));
+				const done = list ? r.answeredIds.filter((x) => !queued.has(x)) : [];
+				for (const itemId of done) removeKey(`reply.${id}.${itemId}`);
+				return done;
+			} catch (e) { fail(e); return null; }
+		},
+		async replyDraft(itemId) {
+			const id = openId();
+			if (!id) return null;
+			// Best effort: an older daemon refuses the method, and the card then starts from its recommendations.
+			try { return await rpc<ReplyDraftResult>('draft.get', { nodeId: id, itemId }); } catch { return null; }
 		},
 		async dismissAttention(itemId) {
 			const id = openId();
@@ -656,7 +723,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 				dispatch({ type: 'bumpLists' });
 			} catch (e) { fail(e); }
 		},
-	}), [captureFrame, fail, fetchAfter, fetchAttention, goTo, holdWorkers, loadSession, loadWorkers, refreshTree, reloadEntries, resync, startSession, stopSession, toast]);
+	}), [captureFrame, fail, fetchAfter, fetchAttention, fetchQueue, queueAction, goTo, holdWorkers, loadSession, loadWorkers, refreshTree, reloadEntries, resync, startSession, stopSession, toast]);
 
 	return <AppCtx.Provider value={{ state, actions }}>{children}</AppCtx.Provider>;
 }

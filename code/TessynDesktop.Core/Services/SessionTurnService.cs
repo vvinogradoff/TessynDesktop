@@ -37,6 +37,9 @@ public sealed class SessionTurnService : ISessionTurnService
 	private readonly IModelRouteResolver _routes;
 	private readonly ITurnJournal? _journal;
 
+	/// <summary>The queue of this service's turns (FR.12.38); the interactive engine shares it.</summary>
+	public ISessionTurnQueue Queue { get; }
+
 	// Per-node SemaphoreSlim(1,1): prevents concurrent --resume on the same ClaudeSessionId.
 	private readonly ConcurrentDictionary<string, SemaphoreSlim> _turnLocks = new();
 
@@ -61,8 +64,10 @@ public sealed class SessionTurnService : ISessionTurnService
 		TessynDesktop.Codex.ICodexProfileResolver? codexProfiles = null,
 		ISessionEntryReader? entries = null,
 		IModelRouteResolver? routes = null,
-		ITurnJournal? journal = null)
+		ITurnJournal? journal = null,
+		ISessionTurnQueue? queue = null)
 	{
+		Queue             = queue ?? new SessionTurnQueue();
 		_journal          = journal;
 		_routes           = routes ?? new ModelRouteResolver(appSettings, modelService);
 		_codexProfiles    = codexProfiles;
@@ -135,6 +140,7 @@ public sealed class SessionTurnService : ISessionTurnService
 	{
 		// FR.33.1, FR.33.4: the turn's model and effort (FR.16.5, FR.12.35: the per-turn choice, else the session's own setting, else (model only) the
 		// directory's and the app's setting), then the engine of that model, resolved (and stored) before anything is written to the transcript.
+		var hints     = TurnQueueScope.Take();
 		var turnModel = _modelSettings.ResolveTurn(node, turnOptions);
 		// Looked at only: the engine is stored and an engine change applied under the turn lock below, never while another turn runs.
 		var engine    = _engines.Peek(node, turnModel.ModelId);
@@ -146,9 +152,12 @@ public sealed class SessionTurnService : ISessionTurnService
 
 		var turnLock = GetTurnLock(node.NodeId);
 
+		// FR.12.38: the turn takes its place in the queue before it waits, so a Stop from here on keeps it from ever starting.
+		var ticket = hints?.Ticket ?? Queue.Enqueue(Request(node, prompt, source, origin, hints));
+
 		// FR.36.1: a send queued behind a running turn is journaled as queued; the same record moves to running when its turn starts.
 		ITurnJournalEntry? journalEntry = null;
-		if (turnLock.CurrentCount == 0)
+		if (turnLock.CurrentCount == 0 || (Queue.Waiting(node.NodeId).FirstOrDefault() is { } first && first != ticket))
 		{
 			progress.Status(TurnState.Queued);
 			journalEntry = _journal?.Begin(TurnJournalRecords.Create(_fileService, node, prompt, source, origin, TurnJournalPath.Headless,
@@ -157,7 +166,7 @@ public sealed class SessionTurnService : ISessionTurnService
 
 		try
 		{
-			await turnLock.WaitAsync(cancellationToken);
+			await Queue.AcquireAsync(ticket, turnLock, cancellationToken);
 		}
 		catch (Exception ex)
 		{
@@ -165,13 +174,18 @@ public sealed class SessionTurnService : ISessionTurnService
 			journalEntry?.Dispose();
 			// Stopped while queued: the turn never ran, so the progress sink reports its end.
 			progress.Finished(ex is OperationCanceledException, ex is OperationCanceledException ? null : ex.Message, ran: false);
+			Queue.Finish(ticket);
+
+			// A turn the queue cancelled (Stop, Remove, Send now) is an outcome, not an error of the caller's own token.
+			if (ex is OperationCanceledException && ticket.Stop is { } stop && !cancellationToken.IsCancellationRequested)
+				return StoppedResult(engine.GetConversationId(node), stop);
 			throw;
 		}
 
 		progress.Status(TurnState.Running);
 
 		// Register a per-node CTS so CancelTurn can interrupt this turn.
-		var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+		var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ticket.Token);
 		_activeCts[node.NodeId] = linkedCts;
 		var ct = linkedCts.Token;
 
@@ -286,7 +300,7 @@ public sealed class SessionTurnService : ISessionTurnService
 				journalEntry?.Redirect(_modelSettings.ResolveSession(node).ModelId, TurnJournalPath.StreamingRedirect);
 				var streamed  = await RunTurnViaStreamingAsync(engine, node, prompt, source, progress, ct);
 				turnErrorText = streamed.IsError ? streamed.ErrorMessage : null;
-				return streamed;
+				return streamed with { Stopped = ticket.Stop };
 			}
 
 			if (restartLive)
@@ -379,7 +393,7 @@ public sealed class SessionTurnService : ISessionTurnService
 			// recorded as an error), so a successful retry reports no error text.
 			turnErrorText = sink.IsError ? sink.ErrorMessage : null;
 			return new TurnResultModel(sink.ResultText, engine.GetConversationId(node), sink.IsError, sink.ErrorMessage,
-			                           sink.InputTokens, sink.OutputTokens, sink.CostUsd, Note: profile?.Note);
+			                           sink.InputTokens, sink.OutputTokens, sink.CostUsd, Note: profile?.Note, Stopped: ticket.Stop);
 		}
 		catch (OperationCanceledException)
 		{
@@ -387,7 +401,7 @@ public sealed class SessionTurnService : ISessionTurnService
 			_fileService.AppendMessage(node.FileName, Constants.SessionFile.RoleSystem, "[Turn cancelled]");
 			turnCancelled = true;
 			turnErrorText = null;
-			return new TurnResultModel(string.Empty, engine.GetConversationId(node), IsError: true, ErrorMessage: "Cancelled");
+			return new TurnResultModel(string.Empty, engine.GetConversationId(node), IsError: true, ErrorMessage: "Cancelled", Stopped: ticket.Stop);
 		}
 		catch (Exception ex)
 		{
@@ -419,11 +433,26 @@ public sealed class SessionTurnService : ISessionTurnService
 
 			_activeCts.TryRemove(node.NodeId, out _);
 			linkedCts.Dispose();
+			// FR.12.39: a releasing turn queues the held items next, before the lock goes to anything else.
+			Queue.CompleteTurn(ticket);
 			turnLock.Release();
+			Queue.Finish(ticket);
 
 			_registry.SetSessionRunning(node.NodeId, false);
 		}
 	}
+
+	private TurnQueueRequest Request(SessionNodeModel node, string prompt, TurnSource source, TurnOriginModel? origin, TurnQueueHints? hints)
+	{
+		var (kind, label, releases) = TurnQueueTexts.Classify(source, origin, id => _registry.FindModelByNodeId(id)?.Name);
+		return new TurnQueueRequest(node.NodeId, kind, label, prompt, releases, OnStarted: hints?.OnStarted);
+	}
+
+	/// <summary>The result of a turn that never ran because the queue cancelled it; a message sent into the running turn is not a failure.</summary>
+	private static TurnResultModel StoppedResult(string? conversationId, TurnStopModel stop) =>
+		stop.Reason == TurnStopReason.Injected
+			? new TurnResultModel("Sent into the running turn.", conversationId, Stopped: stop)
+			: new TurnResultModel(string.Empty, conversationId, IsError: true, ErrorMessage: "Cancelled", Stopped: stop);
 
 	/// <summary>
 	/// FR.36.3: a resumed turn continues the conversation of the interrupted one. On a first-turn death the node holds no id yet (the Claude id is

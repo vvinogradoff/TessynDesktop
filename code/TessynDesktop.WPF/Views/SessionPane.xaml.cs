@@ -80,6 +80,7 @@ public partial class SessionPane : UserControl
 			_subscribed.FindFocusRequested -= OnFindFocusRequested;
 			_subscribed.InputCaretRequested -= OnInputCaretRequested;
 			_subscribed.InputFocusRequested -= OnInputFocusRequested;
+			_subscribed.QueueFocusRequested -= OnQueueFocusRequested;
 			_subscribed.PropertyChanged -= OnViewModelPropertyChanged;
 		}
 
@@ -89,6 +90,7 @@ public partial class SessionPane : UserControl
 			_subscribed.FindFocusRequested += OnFindFocusRequested;
 			_subscribed.InputCaretRequested += OnInputCaretRequested;
 			_subscribed.InputFocusRequested += OnInputFocusRequested;
+			_subscribed.QueueFocusRequested += OnQueueFocusRequested;
 			_subscribed.PropertyChanged += OnViewModelPropertyChanged;
 		}
 
@@ -137,8 +139,18 @@ public partial class SessionPane : UserControl
 	{
 		InputBody.MaxHeight = userSized ? double.PositiveInfinity : NaturalInputMaxHeight;
 		// The side buttons keep their places: a row the user sizes cannot get smaller than they need (the splitter honours it), so the text box shrinks, never the buttons.
-		InputRow.MinHeight = userSized ? MinUserInputHeight : 0;
+		InputRow.MinHeight = userSized ? MinUserInputHeight + InputAccessories.ActualHeight : 0;
 	}
+
+	/// <summary>Notices and the queue strip came or went: the least height of a user-sized row grows with them, so the side buttons are never cut.</summary>
+	private void OnAccessoriesSizeChanged(object sender, SizeChangedEventArgs e)
+	{
+		if (e.HeightChanged && !InputRow.Height.IsAuto)
+			SetInputSizing(userSized: true);
+	}
+
+	/// <summary>The live row's queued count was clicked: the strip comes into sight and takes the keyboard focus.</summary>
+	private void OnQueueFocusRequested(object? sender, EventArgs e) => QueueStripView.Reveal();
 
 	/// <summary>The least height of a user-sized input row: File, Send (its minimum), Settings and the margins; the text box takes what is left.</summary>
 	private const double MinUserInputHeight = 130;

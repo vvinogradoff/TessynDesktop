@@ -91,6 +91,9 @@ public sealed class DaemonHost
 		// FR.12.13: the local Ollama models are looked up once on each startup, in the background (the Avalonia window used to start this).
 		_ = Services.GetRequiredService<IClaudeModelService>().EnsureModelsLoadedAsync();
 
+		// FR.12.39: the scheduler releases a hold, so it exists even when the agent tools are off.
+		_ = Services.GetRequiredService<ISchedulerService>();
+
 		// Start agent MCP server and scheduler (FR.14, FR.15).
 		if (appSettings.Settings.AgentToolsEnabled)
 		{
@@ -451,6 +454,13 @@ public sealed class DaemonHost
 
 		// Agent orchestration singletons (FR.14, FR.15).
 		// Lazy<T> registrations break the circular dependency between ISessionTurnService ↔ IAgentMcpServer.
+		// FR.12.38: one queue per session, shared by both turn paths, so a Stop finds everything in flight.
+		services.AddSingleton<ISessionTurnQueue, SessionTurnQueue>();
+		services.AddSingleton<FocusQueueTracker>();
+		services.AddSingleton<ISessionStopService, SessionStopService>();
+		services.AddSingleton(sp => new Lazy<ISessionStopService>(sp.GetRequiredService<ISessionStopService>));
+		services.AddSingleton<IHeldDeliveries>(sp => (SchedulerService)sp.GetRequiredService<ISchedulerService>());
+		services.AddSingleton(sp => new Lazy<IHeldDeliveries>(sp.GetRequiredService<IHeldDeliveries>));
 		services.AddSingleton<ISessionTurnService, SessionTurnService>();
 		services.AddSingleton<ISessionCompactionService, SessionCompactionService>();
 		services.AddSingleton<ITurnEngine, TurnEngine>();
@@ -579,6 +589,7 @@ public sealed class DaemonHost
 		services.AddTransient<ISessionModelSettings, SessionModelSettings>();
 		services.AddTransient<ITurnSettingsResolver, TurnSettingsResolver>();
 		services.AddTransient<IRemoteRpcModule, TurnRpcModule>();
+		services.AddTransient<IRemoteRpcModule, SessionQueueRpcModule>();
 		// Package J2: the per-session auth error (singleton: the engine writes it, the state builder and the publisher read it), drafts, autocomplete.
 		services.AddSingleton<ISessionAuthErrorTracker, SessionAuthErrorTracker>();
 		services.AddTransient<IRemoteRpcModule, DraftRpcModule>();

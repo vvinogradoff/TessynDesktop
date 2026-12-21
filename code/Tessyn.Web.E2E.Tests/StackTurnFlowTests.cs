@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Text.Json.Nodes;
 using Tessyn.Web.E2E.Tests.Harness;
 using TessynDesktop.Models;
@@ -164,6 +165,83 @@ public sealed class StackTurnFlowTests
 	}
 
 	[Fact]
+	public async Task TC_ST_01_14_TwoSendsBehindARunningTurn_StopSendsNeither_AndNoTurnStarts()
+	{
+		await using var stack = await WebStack.StartAsync();
+		var browser = await stack.LoginAsync();
+		var id = stack.Seed.BetaId;
+		var node = P($$"""{"nodeId":"{{id}}"}""");
+		await using var events = await SseClient.OpenAsync(browser, "/api/events");
+		await events.WaitForMethodAsync("link.status");
+		stack.Daemon.Process.Delay = TimeSpan.FromSeconds(60);
+
+		await stack.RpcAsync(browser, "session.send", P($$"""{"nodeId":"{{id}}","text":"the running one"}"""));
+		await WebStack.PollAsync(() => Task.FromResult(stack.Daemon.Process.Snapshot().Count > 0 ? "started" : null));
+		foreach (var text in new[] { "first queued", "second queued" })
+		{
+			var send = await stack.RpcAsync(browser, "session.send", P($$"""{"nodeId":"{{id}}","text":"{{text}}"}"""));
+			Assert.True(send["queued"]!.GetValue<bool>());
+		}
+
+		var changed = await events.WaitForMethodAsync("session.queue.changed");
+		Assert.Equal(id, changed.Params["nodeId"]!.GetValue<string>());
+		var queue = await stack.RpcAsync(browser, "session.queue.get", node.DeepClone());
+		Assert.Equal("interrupt", queue["sendNow"]!.GetValue<string>());
+		Assert.Equal(["first queued", "second queued"], queue["items"]!.AsArray().Select(i => i!["firstLine"]!.GetValue<string>()).ToArray());
+		Assert.All(queue["items"]!.AsArray(), i => Assert.Equal("web", i!["source"]!.GetValue<string>()));
+
+		var stop = await stack.RpcAsync(browser, "session.stop", node.DeepClone());
+		Assert.True(stop["stopped"]!.GetValue<bool>());
+		Assert.Equal(2, stop["notSent"]!.GetValue<int>());
+		Assert.Equal(0, stop["held"]!.GetValue<int>());
+		Assert.Equal(0, stop["workersStopped"]!.GetValue<int>());
+
+		// No turn starts afterwards: give a queued one the time to reach the fake process, which would record it.
+		await Task.Delay(TimeSpan.FromSeconds(2));
+		Assert.Single(stack.Daemon.Process.Snapshot());
+		Assert.False((await stack.RpcAsync(browser, "session.get", node.DeepClone()))["state"]!["running"]!.GetValue<bool>());
+		Assert.Empty((await stack.RpcAsync(browser, "session.queue.get", node.DeepClone()))["items"]!.AsArray());
+
+		var entries = await EntriesAsync(stack, browser, id);
+		var last = entries[^1]!;
+		Assert.Equal("system", Role(last));
+		Assert.Equal("[Stopped] Not sent (2): web \"first queued\"; web \"second queued\"", last["content"]!.GetValue<string>());
+		Assert.Single(entries, e => Role(e!) == "user" && e!["content"]!.GetValue<string>().Contains("the running one"));
+		Assert.DoesNotContain(entries, e => Role(e!) == "user" && e!["content"]!.GetValue<string>().Contains("queued"));
+	}
+
+	[Fact]
+	public async Task TC_ST_01_14_QueuedRowRemovedFromTheWeb_AndQueuedFocusAnswersShowTheirPosition()
+	{
+		await using var stack = await WebStack.StartAsync();
+		var browser = await stack.LoginAsync();
+		var seed = stack.Seed;
+		var node = P($$"""{"nodeId":"{{seed.SupervisorId}}"}""");
+		stack.Daemon.Process.Delay = TimeSpan.FromSeconds(60);
+
+		await stack.RpcAsync(browser, "session.send", P($$"""{"nodeId":"{{seed.SupervisorId}}","text":"the running one"}"""));
+		await WebStack.PollAsync(() => Task.FromResult(stack.Daemon.Process.Snapshot().Count > 0 ? "started" : null));
+		var reply = await stack.RpcAsync(browser, "attention.reply", P($$"""{"nodeId":"{{seed.SupervisorId}}","answers":[{"itemId":"{{seed.AskItemId}}","text":"Postgres"}]}"""));
+		Assert.Equal([seed.AskItemId], reply["answeredIds"]!.AsArray().Select(i => i!.GetValue<string>()).ToArray());
+
+		async Task<JsonNode> AskItemAsync() => (await stack.RpcAsync(browser, "attention.list", node.DeepClone()))["items"]!.AsArray()
+			.Single(i => i!["id"]!.GetValue<string>() == seed.AskItemId)!;
+
+		var item = await AskItemAsync();
+		Assert.Equal("open", item["status"]!.GetValue<string>());
+		Assert.Equal(0, item["queuedAhead"]!.GetValue<int>());
+
+		var row = Assert.Single((await stack.RpcAsync(browser, "session.queue.get", node.DeepClone()))["items"]!.AsArray())!;
+		var removed = await stack.RpcAsync(browser, "session.queue.remove", P($$"""{"nodeId":"{{seed.SupervisorId}}","itemId":"{{row["id"]!.GetValue<string>()}}"}"""));
+		Assert.True(removed["removed"]!.GetValue<bool>());
+
+		var reopened = await AskItemAsync();
+		Assert.Equal("open", reopened["status"]!.GetValue<string>());
+		Assert.Null(reopened["queuedAhead"]);
+		await stack.RpcAsync(browser, "session.stop", node.DeepClone());
+	}
+
+	[Fact]
 	public async Task F07_Focus_List_Reply_Dismiss()
 	{
 		await using var stack = await WebStack.StartAsync();
@@ -221,6 +299,39 @@ public sealed class StackTurnFlowTests
 		// Dismissing again is a no-op.
 		var again = await stack.RpcAsync(browser, "attention.dismiss", P($$"""{"nodeId":"{{seed.SupervisorId}}","itemId":"{{seed.TodoItemId}}"}"""));
 		Assert.False(again["dismissed"]!.GetValue<bool>());
+	}
+
+	[Fact]
+	public async Task AnswerWrittenOnTheDesktop_ReopenedByRemove_IsReadByTheWeb_AsTheReplyDraft()
+	{
+		await using var stack = await WebStack.StartAsync();
+		var browser = await stack.LoginAsync();
+		var seed = stack.Seed;
+		var node = P($$"""{"nodeId":"{{seed.SupervisorId}}"}""");
+		var draftOfAsk = P($$"""{"nodeId":"{{seed.SupervisorId}}","itemId":"{{seed.AskItemId}}"}""");
+		stack.Daemon.Process.Delay = TimeSpan.FromSeconds(60);
+
+		await stack.RpcAsync(browser, "session.send", P($$"""{"nodeId":"{{seed.SupervisorId}}","text":"the running one"}"""));
+		await WebStack.PollAsync(() => Task.FromResult(stack.Daemon.Process.Snapshot().Count > 0 ? "started" : null));
+
+		// The desktop (loopback) answers while the turn runs, then the queued answer is removed there.
+		async Task<JsonNode> LoopbackAsync(string method, string @params) => (await stack.Daemon.Dispatcher.HandleTextAsync(
+			$$"""{"jsonrpc":"2.0","id":1,"method":"{{method}}","params":{{@params}}}""", TdcpTransport.Loopback, CancellationToken.None))["result"]!;
+		await LoopbackAsync("attention.reply", $$"""{"nodeId":"{{seed.SupervisorId}}","answers":[{"itemId":"{{seed.AskItemId}}","text":"Postgres, typed on the desktop"}]}""");
+		var row = Assert.Single((await LoopbackAsync("session.queue.get", $$"""{"nodeId":"{{seed.SupervisorId}}"}"""))["items"]!.AsArray())!;
+		await LoopbackAsync("session.queue.remove", $$"""{"nodeId":"{{seed.SupervisorId}}","itemId":"{{row["id"]!.GetValue<string>()}}"}""");
+
+		var draft = await stack.RpcAsync(browser, "draft.get", draftOfAsk.DeepClone());
+		Assert.Equal("Postgres, typed on the desktop", draft["text"]!.GetValue<string>());
+
+		// Only the reply draft of an open item: the composer draft and every write stay loopback only.
+		Assert.Equal(-32601, WebStack.ErrorCode(await stack.RpcRawAsync(browser, "draft.get", node.DeepClone())));
+		Assert.Equal(-32601, WebStack.ErrorCode(await stack.RpcRawAsync(browser, "draft.set",
+			P($$"""{"nodeId":"{{seed.SupervisorId}}","itemId":"{{seed.AskItemId}}","text":"from the web"}"""))));
+		Assert.Equal(-32601, WebStack.ErrorCode(await stack.RpcRawAsync(browser, "draft.delete", draftOfAsk.DeepClone())));
+
+		await stack.RpcAsync(browser, "attention.dismiss", draftOfAsk.DeepClone());
+		Assert.Equal(-32602, WebStack.ErrorCode(await stack.RpcRawAsync(browser, "draft.get", draftOfAsk.DeepClone())));
 	}
 
 	[Fact]

@@ -237,10 +237,10 @@ public sealed class WireDaemonClient : IDaemonClient, IDisposable
 		return result ?? new TurnResultModel(AssistantText: string.Empty, SessionId: null, IsError: true, ErrorMessage: "Empty response from server");
 	}
 
-	public bool CancelTurn(string nodeId)
+	public async Task<bool> StopSessionAsync(string nodeId)
 	{
 		var p      = new JsonObject { ["nodeId"] = nodeId };
-		var result = CallAsync<CancelledResult>("turn.cancel", p).GetAwaiter().GetResult();
+		var result = await CallAsync<CancelledResult>("turn.cancel", p);
 		return result?.Cancelled ?? false;
 	}
 
