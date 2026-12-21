@@ -149,6 +149,14 @@ public sealed class DaemonHarness : IDisposable
 		s.AddSingleton<IProfileResolver, ProfileResolver>();
 		s.AddSingleton<IClaudeSessionMigrator>(sp => new ClaudeSessionMigrator(sp.GetRequiredService<IClaudeProfileService>(), Path.Combine(root, "default-claude-home")));
 		s.AddSingleton<IProfileSwitchService, ProfileSwitchService>();
+		// FR.12.38-FR.12.40, as in DaemonHost: one queue per session, the Stop service, the held deliveries and the queue methods.
+		s.AddSingleton<ISessionTurnQueue, SessionTurnQueue>();
+		s.AddSingleton<FocusQueueTracker>();
+		s.AddSingleton<ISessionStopService, SessionStopService>();
+		s.AddSingleton(sp => new Lazy<ISessionStopService>(sp.GetRequiredService<ISessionStopService>));
+		s.AddSingleton<IHeldDeliveries>(sp => (SchedulerService)sp.GetRequiredService<ISchedulerService>());
+		s.AddSingleton(sp => new Lazy<IHeldDeliveries>(sp.GetRequiredService<IHeldDeliveries>));
+		s.AddTransient<IRemoteRpcModule, SessionQueueRpcModule>();
 		s.AddSingleton<ISessionTurnService, SessionTurnService>();
 		s.AddSingleton<ISessionCompactionService, SessionCompactionService>();
 		s.AddSingleton<IAgentMcpServer, FakeAgentMcpServer>();
