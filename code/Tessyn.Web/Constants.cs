@@ -286,6 +286,11 @@ public static class Constants
 			public const string SessionEntry = "session.entry";
 			public const string SessionSend = "session.send";
 			public const string SessionStop = "session.stop";
+			public const string SessionQueueGet = "session.queue.get";
+			public const string SessionQueueRemove = "session.queue.remove";
+			public const string SessionQueueSendNow = "session.queue.sendNow";
+			public const string SessionQueueDeliver = "session.queue.deliver";
+			public const string SessionQueueDiscard = "session.queue.discard";
 			public const string SessionCompact = "session.compact";
 			public const string SessionSetFavorite = "session.setFavorite";
 			public const string SessionSetStreaming = "session.setStreaming";

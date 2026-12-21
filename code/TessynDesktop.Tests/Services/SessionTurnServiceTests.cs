@@ -142,7 +142,7 @@ internal sealed class FakeRegistryForTurnService : ISessionRegistry
 	public string? SelectedNodeId { get; set; }
 
 	public void LoadFromSettings() => throw new NotImplementedException();
-	public SessionNodeModel? FindModelByNodeId(string nodeId) => throw new NotImplementedException();
+	public SessionNodeModel? FindModelByNodeId(string nodeId) => null; // a turn resolves its supervisor's name for the queue label
 	public SessionNodeModel? FindModelByAgentToken(string token) => throw new NotImplementedException();
 	public SessionNodeModel? FindModelByFileName(string fileName) => throw new NotImplementedException();
 

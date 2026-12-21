@@ -44,6 +44,10 @@ public sealed class ResumedTurnRouter : IResumedTurnRouter
 			return;
 		}
 
+		// FR.15.25: the supervisor that stopped this worker gets no echo of its own Stop.
+		if (result.Stopped?.BySupervisorNodeId == origin.SupervisorNodeId)
+			return;
+
 		var workerName = origin.WorkerName ?? string.Empty;
 		var brief      = string.Equals(origin.Detail, Constants.Agent.DetailBrief, StringComparison.OrdinalIgnoreCase);
 
@@ -51,7 +55,9 @@ public sealed class ResumedTurnRouter : IResumedTurnRouter
 			result = await RunRemainingStagesAsync(original, result, remaining, ct);
 
 		// An error with no text still says what went wrong, as send_to_session wait does.
-		var text = result.IsError
+		var text = result.Stopped is { Reason: TurnStopReason.Stopped or TurnStopReason.Removed }
+			? TurnQueueTexts.CancelledText(workerName)
+			: result.IsError
 			? (string.IsNullOrEmpty(result.AssistantText) ? $"Error: {result.ErrorMessage}" : result.AssistantText)
 			: AgentMcpServer.ShapeResult(supervisor, workerName, result.AssistantText, brief).Text;
 		_scheduler.Value.AddOrMergeResumedMailboxDelivery(supervisor.NodeId, workerName, text);

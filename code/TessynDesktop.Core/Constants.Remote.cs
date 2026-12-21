@@ -28,6 +28,11 @@ public static partial class Constants
 			public const string SessionEntry = RemoteProtocol.Methods.SessionEntry;
 			public const string SessionSend = RemoteProtocol.Methods.SessionSend;
 			public const string SessionStop = RemoteProtocol.Methods.SessionStop;
+			public const string SessionQueueGet = RemoteProtocol.Methods.SessionQueueGet;
+			public const string SessionQueueRemove = RemoteProtocol.Methods.SessionQueueRemove;
+			public const string SessionQueueSendNow = RemoteProtocol.Methods.SessionQueueSendNow;
+			public const string SessionQueueDeliver = RemoteProtocol.Methods.SessionQueueDeliver;
+			public const string SessionQueueDiscard = RemoteProtocol.Methods.SessionQueueDiscard;
 			public const string SessionCompact = RemoteProtocol.Methods.SessionCompact;
 			public const string SessionSetFavorite = RemoteProtocol.Methods.SessionSetFavorite;
 			public const string SessionSetStreaming = RemoteProtocol.Methods.SessionSetStreaming;
@@ -65,6 +70,10 @@ public static partial class Constants
 				Remote.Methods.RecentHide,
 				Remote.Methods.SessionSend,
 				Remote.Methods.SessionStop,
+				Remote.Methods.SessionQueueRemove,
+				Remote.Methods.SessionQueueSendNow,
+				Remote.Methods.SessionQueueDeliver,
+				Remote.Methods.SessionQueueDiscard,
 				Remote.Methods.SessionCompact,
 				Remote.Methods.SessionSetFavorite,
 				Remote.Methods.SessionSetStreaming,
@@ -87,6 +96,7 @@ public static partial class Constants
 			public const string TagsChanged = RemoteProtocol.Events.TagsChanged;
 			public const string UsageChanged = RemoteProtocol.Events.UsageChanged;
 			public const string IndexChanged = RemoteProtocol.Events.IndexChanged;
+			public const string SessionQueueChanged = RemoteProtocol.Events.SessionQueueChanged;
 
 			/// <summary>P1.F: new entries with their ids, published beside <see cref="SessionAppended"/>.</summary>
 			public const string EntriesAppended = RemoteProtocol.Events.EntriesAppended;

@@ -32,6 +32,7 @@ public sealed class SessionRpcModule : IRemoteRpcModule
 	private readonly ITurnEngine? _engine;
 	private readonly ISessionModelSettings _modelSettings;
 	private readonly TessynDesktop.Codex.ICodexProfileService? _codexProfiles;
+	private readonly ISessionStopService _stop;
 
 	public SessionRpcModule(
 		ISessionRegistry registry,
@@ -49,9 +50,11 @@ public sealed class SessionRpcModule : IRemoteRpcModule
 		ISessionEngineRouter engines,
 		ITurnEngine? engine = null,
 		ISessionModelSettings? modelSettings = null,
-		TessynDesktop.Codex.ICodexProfileService? codexProfiles = null)
+		TessynDesktop.Codex.ICodexProfileService? codexProfiles = null,
+		ISessionStopService? stop = null)
 	{
 		_codexProfiles = codexProfiles;
+		_stop          = stop ?? new SessionStopService(registry, turns, engine: engine, engines: engines);
 		_registry     = registry;
 		_appSettings  = appSettings;
 		_stateBuilder = stateBuilder;
@@ -77,7 +80,7 @@ public sealed class SessionRpcModule : IRemoteRpcModule
 		registry.AddSync(Constants.Remote.Methods.SessionEntry, Entry, remoteCallable: true);
 		registry.Add(Constants.Remote.Methods.SessionSend, async (p, _) => await SendAsync(p), remoteCallable: true);
 		registry.Add(RemoteProtocol.LoopbackMethods.SessionHeaders, async (p, _) => await HeadersAsync(p), remoteCallable: false);
-		registry.AddSync(Constants.Remote.Methods.SessionStop, Stop, remoteCallable: true);
+		registry.Add(Constants.Remote.Methods.SessionStop, async (p, _) => await StopAsync(p), remoteCallable: true);
 		registry.AddSync(Constants.Remote.Methods.SessionSetFavorite, SetFavorite, remoteCallable: true);
 		registry.AddSync(Constants.Remote.Methods.SessionSetStreaming, SetStreaming, remoteCallable: true);
 	}
@@ -470,17 +473,12 @@ public sealed class SessionRpcModule : IRemoteRpcModule
 		return new SessionSendResult(Accepted: true, Queued: queued);
 	}
 
-	private object? Stop(JsonNode? @params)
+	/// <summary>FR.12.38: stops everything the session and its workers have in flight.</summary>
+	private async Task<object?> StopAsync(JsonNode? @params)
 	{
 		var node = RemoteSessionLookup.Require(_registry, TdcpParams.RequireString(@params, "nodeId"));
-
-		var processAlive = _engines.IsAlive(node.NodeId);
-		if (processAlive)
-			_engines.Stop(node.NodeId);
-
-		// A turn the engine runs (started with turn.send) is stopped here too.
-		var cancelled = _turns.CancelTurn(node.NodeId) | (_engine?.CancelRuns(node.NodeId) ?? false);
-		return new SessionStopResult(processAlive || cancelled);
+		var outcome = await _stop.StopAsync(node.NodeId, StopOrigin.User);
+		return new SessionStopResult(outcome.Stopped, outcome.NotSent, outcome.Held, outcome.WorkersStopped);
 	}
 
 	// ── session.setFavorite / session.setStreaming ───────────────────────────

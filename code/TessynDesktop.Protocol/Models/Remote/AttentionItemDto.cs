@@ -31,4 +31,7 @@ public sealed record AttentionItemDto
 	public AttentionActionDto? Action { get; init; }
 	/// <summary>The questionnaire (FR.23.33, additive); omitted when the item has none.</summary>
 	public IReadOnlyList<AttentionQuestionDto>? Questions { get; init; }
+
+	/// <summary>FR.12.40: the item's answers are queued, this many queued turns ahead; omitted when they are not. The item is not answered yet.</summary>
+	public int? QueuedAhead { get; init; }
 }

@@ -127,6 +127,12 @@ public sealed class SessionNodeModel
 	public string? PendingProfileId { get; set; }
 
 	/// <summary>
+	/// FR.12.39: set by a Stop (when it was stopped); while set, no Mailbox Delivery or schedule of the session fires. Cleared by the next message
+	/// from a person or a supervisor, or by Deliver now.
+	/// </summary>
+	public System.DateTimeOffset? HeldSinceUtc { get; set; }
+
+	/// <summary>
 	/// Returns the best available session identity key: ExternalId if available, otherwise FileName.
 	/// Used for cache keying and session restore during the migration period.
 	/// </summary>

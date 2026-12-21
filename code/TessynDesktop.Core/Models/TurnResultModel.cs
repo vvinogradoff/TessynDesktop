@@ -28,4 +28,7 @@ public sealed record TurnResultModel(
 	bool Refused = false,
 
 	/// <summary>Something the person reading the result should know, e.g. the session ran on Default because its recorded profile no longer exists (ISSUE.013).</summary>
-	string? Note = null);
+	string? Note = null,
+
+	/// <summary>Set when a Stop, Remove or Send now ended the turn (FR.12.38); null otherwise.</summary>
+	TurnStopModel? Stopped = null);

@@ -14,6 +14,7 @@ public static class RemoteDtoMapping
 		{
 			Id             = model.Id,
 			Number         = model.Number,
+			QueuedAhead    = model.QueuedAhead,
 			Kind           = model.Kind,
 			Title          = model.Title,
 			Body           = string.IsNullOrEmpty(model.Body) ? null : model.Body,

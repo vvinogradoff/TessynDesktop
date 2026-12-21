@@ -152,12 +152,46 @@ public static class InstructionBlockBuilder
 	/// Builds context preamble: wraps the current message with prior conversation history
 	/// so Claude can continue a detached session (FR.11.10, FR.11.11).
 	/// </summary>
+	/// <summary>
+	/// FR.12.38: the typed USER entries a later <c>[Stopped]</c> line lists as not sent. The model never saw them, so the context leaves them out.
+	/// Each listed item takes the latest earlier USER entry with that first line.
+	/// </summary>
+	private static HashSet<SessionEntryModel> NotSentEntries(IReadOnlyList<SessionEntryModel> entries)
+	{
+		var excluded = new HashSet<SessionEntryModel>(ReferenceEqualityComparer.Instance);
+		for (var i = 0; i < entries.Count; i++)
+		{
+			var line = entries[i];
+			if (line.Role != Constants.SessionFile.RoleSystem || !line.Content.StartsWith(Constants.Stop.StoppedPrefix, System.StringComparison.Ordinal))
+				continue;
+
+			var rest = line.Content;
+			for (var j = i - 1; j >= 0; j--)
+			{
+				var entry = entries[j];
+				if (entry.Role != Constants.SessionFile.RoleUser || excluded.Contains(entry))
+					continue;
+
+				var listed = $"{Constants.Stop.LabelYou} \"{TurnQueueTexts.FirstLine(entry.Content)}\"";
+				var at = rest.IndexOf(listed, System.StringComparison.Ordinal);
+				if (at < 0)
+					continue;
+
+				rest = rest.Remove(at, listed.Length);
+				excluded.Add(entry);
+			}
+		}
+
+		return excluded;
+	}
+
 	public static string BuildContextPreamble(
 		IReadOnlyList<SessionEntryModel> allEntries,
 		string currentMessage)
 	{
 		var conversationEntries = new List<SessionEntryModel>();
-		foreach (var e in allEntries)
+		var notSent = NotSentEntries(allEntries);
+		foreach (var e in allEntries.Where(e => !notSent.Contains(e)))
 		{
 			if (e.Role is Constants.SessionFile.RoleUser or Constants.SessionFile.RoleAssistant)
 				conversationEntries.Add(e);

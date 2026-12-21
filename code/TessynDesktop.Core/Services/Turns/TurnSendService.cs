@@ -16,13 +16,16 @@ public sealed class TurnSendService : ITurnSendService
 	private readonly ITurnEngine _engine;
 	private readonly ISessionRegistry _registry;
 	private readonly TessynDesktop.Services.ApiModels.ProviderUsageService? _providerUsage;
+	private readonly ISessionTurnQueue? _queue;
 
 	// Turns accepted but not finished, per node: a second send that arrives before the first has reached the engine (and set the running
 	// flag) must still be reported as queued.
 	private readonly ConcurrentDictionary<string, int> _pending = new();
 
-	public TurnSendService(ITurnEngine engine, ISessionRegistry registry, TessynDesktop.Services.ApiModels.ProviderUsageService? providerUsage = null)
+	public TurnSendService(ITurnEngine engine, ISessionRegistry registry, TessynDesktop.Services.ApiModels.ProviderUsageService? providerUsage = null,
+		ISessionTurnQueue? queue = null)
 	{
+		_queue         = queue;
 		_engine        = engine;
 		_registry      = registry;
 		_providerUsage = providerUsage;
@@ -39,13 +42,19 @@ public sealed class TurnSendService : ITurnSendService
 		_providerUsage?.NotifySend(nodeId);
 
 		_pending.AddOrUpdate(nodeId, 1, (_, count) => count + 1);
-		_ = Task.Run(() => RunAsync(new TurnRequest(node, text, settings, IsNewBranch: newBranch, turnId, clientRequestId, AutoCompact: autoCompact)));
+		// FR.12.40: the send takes its queue place here, synchronously, so it is listed in the order it arrived. A compaction-only send is not listed.
+		var ticket = _queue == null || text.Length == 0
+			? null
+			: _queue.Enqueue(new TurnQueueRequest(nodeId, TurnQueueKind.User, Constants.Stop.LabelYou, text, ReleasesHold: true));
+		var turn = new TurnRequest(node, text, settings, IsNewBranch: newBranch, turnId, clientRequestId, AutoCompact: autoCompact);
+		_ = Task.Run(() => RunAsync(turn, ticket));
 
 		return new TurnTicketModel(turnId, queued);
 	}
 
-	private async Task RunAsync(TurnRequest request)
+	private async Task RunAsync(TurnRequest request, TurnTicket? ticket)
 	{
+		using var scope = TurnQueueScope.Enter(new TurnQueueHints(ticket));
 		try
 		{
 			await _engine.RunAsync(request);
@@ -56,6 +65,8 @@ public sealed class TurnSendService : ITurnSendService
 		}
 		finally
 		{
+			if (ticket != null)
+				_queue!.Finish(ticket);
 			_pending.AddOrUpdate(request.Node.NodeId, 0, (_, count) => Math.Max(0, count - 1));
 		}
 	}

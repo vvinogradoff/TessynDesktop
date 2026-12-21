@@ -12,11 +12,13 @@ public sealed class AttentionReplyService : IAttentionReplyService
 {
 	private readonly IAttentionService _attention;
 	private readonly ISessionSendService _send;
+	private readonly FocusQueueTracker? _queued;
 
-	public AttentionReplyService(IAttentionService attention, ISessionSendService send)
+	public AttentionReplyService(IAttentionService attention, ISessionSendService send, FocusQueueTracker? queued = null)
 	{
 		_attention = attention;
 		_send      = send;
+		_queued    = queued;
 	}
 
 	/// <inheritdoc />
@@ -36,7 +38,8 @@ public sealed class AttentionReplyService : IAttentionReplyService
 			var itemId = answer.ItemId.Trim();
 			var text   = answer.Text.Trim();
 
-			if (!openItems.TryGetValue(itemId, out var item) || !seen.Add(item.Id))
+			// An item whose answers already wait in the queue is not answered a second time (FR.12.40).
+			if (!openItems.TryGetValue(itemId, out var item) || !seen.Add(item.Id) || _queued?.IsQueued(node.NodeId, item.Id) == true)
 			{
 				skipped.Add(itemId);
 				continue;
@@ -61,11 +64,23 @@ public sealed class AttentionReplyService : IAttentionReplyService
 				: new AttentionAnswerModel { ItemId = item.Id, Title = item.Title, Answer = text });
 		}
 
-		var prompt = AttentionReplyComposer.Compose(accepted, marked => _attention.MarkAnsweredByUser(node.NodeId, marked));
+		// FR.12.40: answers sent while the session is busy are queued, and the items stay open until their turn starts. Otherwise they are
+		// answered now, so the turn's instruction block no longer lists them as pinned.
+		var defer = _queued?.IsBusy(node.NodeId) == true;
+		var prompt = AttentionReplyComposer.Compose(accepted, marked =>
+		{
+			if (!defer)
+				_attention.MarkAnsweredByUser(node.NodeId, marked);
+		});
 		if (prompt.Length == 0)
 			return new AttentionReplyResult([], skipped, TurnStarted: false);
 
-		_send.Send(node, prompt, options);
+		var kept = valid.Select(v => new QueuedFocusAnswer(v.Item.Id, v.Text, v.Questions)).ToList();
+		var answered = accepted.ToList();
+		using (TurnQueueScope.Enter(new TurnQueueHints(FocusAnswers: kept,
+			OnStarted: defer ? () => _attention.MarkAnsweredByUser(node.NodeId, answered) : null)))
+			_send.Send(node, prompt, options);
+
 		return new AttentionReplyResult(accepted.Select(a => a.ItemId).ToList(), skipped, TurnStarted: true);
 	}
 }

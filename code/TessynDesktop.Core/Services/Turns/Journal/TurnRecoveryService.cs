@@ -214,6 +214,9 @@ public sealed class TurnRecoveryService : ITurnRecoveryService
 				why = TurnRecoveryTexts.TooOld(settings.ResumeMaxAgeHours);
 			else if (record.ResumeAttempt >= settings.ResumeMaxAttempts)
 				why = Constants.TurnRecovery.WhyAttemptCapReached;
+			// FR.12.39: nothing is resumed for a session on hold.
+			if (node.HeldSinceUtc != null)
+				why = Constants.TurnRecovery.WhyOnHold;
 
 			_log.Information(Constants.TurnRecovery.DecisionLogTemplate, node.NodeId, record.Origin.Kind, interrupted, reason, why == null,
 				why ?? string.Empty, orphan);
@@ -281,6 +284,13 @@ public sealed class TurnRecoveryService : ITurnRecoveryService
 		var record = item.Record;
 		var node   = item.Node!;
 		var queued = record.State == TurnJournalState.Queued;
+
+		// A Stop may have come between the decision and this turn's slot.
+		if (node.HeldSinceUtc != null)
+		{
+			_journal.Remove(record.TurnId);
+			return;
+		}
 
 		var workers = queued ? [] : allResumed
 			.Where(w => w.Record.State != TurnJournalState.Queued && string.Equals(w.Record.Origin.SupervisorNodeId, node.NodeId, StringComparison.Ordinal))

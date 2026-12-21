@@ -35,6 +35,13 @@ public static partial class RemoteProtocol
 		public const string SessionEntry = "session.entry";
 		public const string SessionSend = "session.send";
 		public const string SessionStop = "session.stop";
+
+		// The queue strip (FR.12.40, ISSUE.018).
+		public const string SessionQueueGet = "session.queue.get";
+		public const string SessionQueueRemove = "session.queue.remove";
+		public const string SessionQueueSendNow = "session.queue.sendNow";
+		public const string SessionQueueDeliver = "session.queue.deliver";
+		public const string SessionQueueDiscard = "session.queue.discard";
 		public const string SessionCompact = "session.compact";
 		public const string SessionSetFavorite = "session.setFavorite";
 		public const string SessionSetStreaming = "session.setStreaming";
@@ -86,6 +93,9 @@ public static partial class RemoteProtocol
 		public const string TagsChanged = "tags.changed";
 		public const string UsageChanged = "usage.changed";
 		public const string IndexChanged = "index.changed";
+
+		/// <summary>The queue or the hold of a session changed (FR.12.40): <c>{ nodeId }</c>.</summary>
+		public const string SessionQueueChanged = "session.queue.changed";
 
 		// P1.F: entry ids. Published beside session.appended (which stays until the web cuts over).
 		/// <summary>New entries of a session: <c>{ nodeId, fileId, fromSeq, toSeq, entries? }</c>.</summary>

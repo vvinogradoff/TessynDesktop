@@ -35,6 +35,7 @@ public sealed class TurnEngine : ITurnEngine
 	private readonly ISessionCompactionService? _compaction;
 	private readonly ISessionAuthErrorTracker? _authErrors;
 	private readonly ITurnJournal? _journal;
+	private readonly ISessionTurnQueue _queue;
 
 	private readonly ConcurrentDictionary<string, TurnNodeContext> _nodes = new();
 	private readonly UserEntryIdLocator _userEntries;
@@ -53,8 +54,11 @@ public sealed class TurnEngine : ITurnEngine
 		ISessionCompactionService? compaction = null,
 		ISessionAuthErrorTracker? authErrors = null,
 		ISessionEntryReader? entries = null,
-		ITurnJournal? journal = null)
+		ITurnJournal? journal = null,
+		ISessionTurnQueue? queue = null)
 	{
+		// One queue for both turn paths (FR.12.38): the headless service's when none is injected.
+		_queue            = queue ?? (turns as SessionTurnService)?.Queue ?? new SessionTurnQueue();
 		_journal          = journal;
 		_userEntries      = new UserEntryIdLocator(entries);
 		_files            = files;
@@ -92,6 +96,7 @@ public sealed class TurnEngine : ITurnEngine
 		var node     = request.Node;
 		var settings = request.Settings;
 		var nodeId   = node.NodeId;
+		var hints    = TurnQueueScope.Take();
 
 		// Auto-Compact with an empty prompt (FR.11.6): no turn is sent, the session is only compacted.
 		if (request.AutoCompact && string.IsNullOrEmpty(request.Message))
@@ -113,9 +118,14 @@ public sealed class TurnEngine : ITurnEngine
 		if (observer is not NullTurnObserver)
 			context.LastObserver = observer;
 
+		// FR.12.38: the turn takes its place in the queue before anything is awaited, so a Stop from here on keeps it from ever starting.
+		var ticket = hints?.Ticket ?? _queue.Enqueue(new TurnQueueRequest(nodeId, TurnQueueKind.User, Constants.Stop.LabelYou, request.Message,
+			ReleasesHold: true, OnStarted: hints?.OnStarted));
+
 		var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		context.Add(cts);
-		var ct = cts.Token;
+		var linked = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, ticket.Token);
+		var ct = linked.Token;
 
 		SemaphoreSlim? turnLock = null;
 		var lockAcquired  = false;
@@ -153,7 +163,7 @@ public sealed class TurnEngine : ITurnEngine
 			{
 				if (turnLock != null)
 				{
-					if (turnLock.CurrentCount == 0)
+					if (turnLock.CurrentCount == 0 || (_queue.Waiting(nodeId).FirstOrDefault() is { } first && first != ticket))
 					{
 						progress.Status(TurnState.Queued);
 
@@ -162,7 +172,7 @@ public sealed class TurnEngine : ITurnEngine
 							TurnJournalState.Queued, settings.ModelId, settings.Effort, engine.EngineId, null));
 					}
 
-					await turnLock.WaitAsync(ct);
+					await _queue.AcquireAsync(ticket, turnLock, ct);
 
 					// SemaphoreSlim.WaitAsync(token) can still hand the lock to a waiter whose token was cancelled meanwhile. A send that was
 					// stopped while queued must not run: give the lock back and end as interrupted, as if the wait had been cancelled.
@@ -254,8 +264,12 @@ public sealed class TurnEngine : ITurnEngine
 			{
 				sendCancelled = true;
 				_log.Information("Send interrupted by user for session {FileName}", node.FileName);
-				_files.AppendMessage(node.FileName, Constants.SessionFile.RoleSystem, Constants.Turns.InterruptedByUserText);
-				observer.Interrupted(DateTimeOffset.UtcNow);
+				// A queued message a Stop or Remove took out is listed in the one "not sent" line instead (FR.12.38).
+				if (!ticket.CancelledWhileQueued)
+				{
+					_files.AppendMessage(node.FileName, Constants.SessionFile.RoleSystem, Constants.Turns.InterruptedByUserText);
+					observer.Interrupted(DateTimeOffset.UtcNow);
+				}
 			}
 			finally
 			{
@@ -290,7 +304,12 @@ public sealed class TurnEngine : ITurnEngine
 				else
 					progress.Finished(sendCancelled, null, ran: false);
 
-				if (lockAcquired) turnLock?.Release();
+				if (lockAcquired)
+				{
+					_queue.CompleteTurn(ticket);
+					turnLock?.Release();
+				}
+				_queue.Finish(ticket);
 			}
 
 			return new TurnOutcome(turnId, sendCancelled, sendErrorText);
@@ -303,7 +322,9 @@ public sealed class TurnEngine : ITurnEngine
 		}
 		finally
 		{
+			_queue.Finish(ticket);
 			context.Remove(cts);
+			linked.Dispose();
 			cts.Dispose();
 			context.Leave();
 			await EndBusyAsync(context, nodeId);
@@ -328,8 +349,10 @@ public sealed class TurnEngine : ITurnEngine
 		var turnId = request.TurnId ?? Guid.NewGuid().ToString(Constants.Turns.TurnIdFormat);
 		var context = _nodes.GetOrAdd(node.NodeId, _ => new TurnNodeContext());
 
+		var ticket = _queue.Enqueue(new TurnQueueRequest(node.NodeId, TurnQueueKind.Compaction, "compaction", string.Empty));
 		using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		context.Add(cts);
+		using var linked = CancellationTokenSource.CreateLinkedTokenSource(cts.Token, ticket.Token);
 
 		var progress = new TurnProgressTracker(node.NodeId, turnId, _progressSinks);
 		progress.Started(request.ClientRequestId);
@@ -342,9 +365,9 @@ public sealed class TurnEngine : ITurnEngine
 		string? error = null;
 		try
 		{
-			await turnLock.WaitAsync(cts.Token);
+			await _queue.AcquireAsync(ticket, turnLock, linked.Token);
 			lockAcquired = true;
-			var result = await CompactAsync(node, request.Settings, observer, turnLockHeld: true, cts.Token);
+			var result = await CompactAsync(node, request.Settings, observer, turnLockHeld: true, linked.Token);
 			if (result is { Outcome: SessionCompactionOutcome.Failed })
 			{
 				error = result.Error ?? result.SystemMessage;
@@ -354,8 +377,11 @@ public sealed class TurnEngine : ITurnEngine
 		catch (OperationCanceledException)
 		{
 			cancelled = true;
-			_files.AppendMessage(node.FileName, Constants.SessionFile.RoleSystem, Constants.Turns.InterruptedByUserText);
-			observer.Interrupted(DateTimeOffset.UtcNow);
+			if (!ticket.CancelledWhileQueued)
+			{
+				_files.AppendMessage(node.FileName, Constants.SessionFile.RoleSystem, Constants.Turns.InterruptedByUserText);
+				observer.Interrupted(DateTimeOffset.UtcNow);
+			}
 		}
 		catch (Exception ex)
 		{
@@ -381,6 +407,7 @@ public sealed class TurnEngine : ITurnEngine
 			}
 			else
 				progress.Finished(cancelled, error, ran: false);
+			_queue.Finish(ticket);
 		}
 
 		return new TurnOutcome(turnId, cancelled, error);

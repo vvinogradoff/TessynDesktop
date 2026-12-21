@@ -280,7 +280,7 @@ public sealed class TurnStreamWireTests : IDisposable
 		Assert.Contains("session.send", methods);
 		Assert.DoesNotContain("turn.send", methods);
 		Assert.DoesNotContain("turn.stop", methods);
-		Assert.Equal(26, methods.Count); // the 21 of the web contract, file.read and file.preview (Focus refs step 1), attachment.list and attachment.fetch (FR.31), session.switchProfile
+		Assert.Equal(31, methods.Count); // the five session.queue.* (FR.12.40), the 21 of the web contract, file.read and file.preview (Focus refs step 1), attachment.list and attachment.fetch (FR.31), session.switchProfile
 	}
 
 	[Fact]

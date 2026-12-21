@@ -466,7 +466,7 @@ public sealed class AgentMcpServerListSessionsTests : IDisposable
 
 		// stop_session passes an unknown id on, so a session removed mid-turn can still be cancelled.
 		var stopped = TextOf(await Call("stop_session", new JsonObject { ["nodeId"] = unknown }, caller));
-		Assert.Equal($"No active turn for {unknown}.", stopped);
+		Assert.Equal($"Nothing to stop in '{unknown}' ({unknown}): no turn running or queued, no worker running.", stopped);
 		Assert.Equal(unknown, Assert.Single(_turns.CancelledNodeIds));
 	}
 }

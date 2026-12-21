@@ -180,6 +180,9 @@ public sealed partial class CodexSessionEngine : ISessionEngine, INativeCompacti
 	/// <summary>Stops the session's running turn, if any (the same as <see cref="InterruptAsync"/>). The shared host stays up.</summary>
 	public void Stop(string nodeId) => CancelRunning(nodeId);
 
+	/// <inheritdoc />
+	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
 	/// <summary>Kills every Codex host ("Terminate all", FR.15.5, daemon exit).</summary>
 	public void TerminateAll() => _pool.TerminateAll();
 

@@ -29,12 +29,46 @@ public sealed class AttentionService : IAttentionService
 
 	public void SetRunProgress(Func<string, bool> isRunInProgress) => _isRunInProgress = isRunInProgress;
 
+	private volatile Func<string, string, int?>? _queuedAhead;
+
+	public void SetQueuePositions(Func<string, string, int?> queuedAhead) => _queuedAhead = queuedAhead;
+
+	public void ReopenByStop(string nodeId, IReadOnlyList<string> itemIds)
+	{
+		var changed = false;
+		lock (_lock)
+		{
+			var ledger = LoadLocked(nodeId);
+			foreach (var id in itemIds)
+			{
+				if (FindById(ledger, id) is not { Status: AttentionStatus.Answered } item)
+					continue;
+
+				item.Status     = AttentionStatus.Open;
+				item.Answer     = null;
+				item.ClosedUtc  = null;
+				item.UpdatedUtc = _time.GetUtcNow();
+				changed         = true;
+			}
+
+			if (changed)
+				SaveLocked(ledger);
+		}
+
+		if (changed)
+			RaiseChanged(nodeId);
+	}
+
 	/// <summary>FR.23.41: refreshes the derived in-progress flag of every item of the ledger from the live run status. Under <see cref="_lock"/>.</summary>
 	private void StampLocked(AttentionLedgerModel ledger)
 	{
 		var probe = _isRunInProgress;
+		var queued = _queuedAhead;
 		foreach (var item in ledger.Items)
+		{
 			item.IsRunInProgress = probe != null && item.ElevatedRunId != null && probe(item.ElevatedRunId);
+			item.QueuedAhead     = queued != null && item.Status == AttentionStatus.Open ? queued(ledger.NodeId, item.Id) : null;
+		}
 	}
 
 	public event EventHandler<AttentionChangedEventArgs>? AttentionChanged;
@@ -510,6 +544,7 @@ public sealed class AttentionService : IAttentionService
 		Refs                  = item.Refs.Select(CopyRef).ToList(),
 		ElevatedRunId         = item.ElevatedRunId,
 		IsRunInProgress       = item.IsRunInProgress,
+		QueuedAhead           = item.QueuedAhead,
 		Questions             = item.Questions.Select(CopyQuestion).ToList(),
 	};
 

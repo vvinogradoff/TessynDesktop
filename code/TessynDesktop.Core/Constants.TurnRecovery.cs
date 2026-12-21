@@ -77,6 +77,8 @@ public static partial class Constants
 
 		public const string WhyAttemptCapReached = "it was interrupted again after being resumed";
 
+		public const string WhyOnHold = "the session was stopped and is on hold";
+
 		/// <summary>Logged only; no SYSTEM line is written for it.</summary>
 		public const string WhySessionGone = "the session no longer exists";
 

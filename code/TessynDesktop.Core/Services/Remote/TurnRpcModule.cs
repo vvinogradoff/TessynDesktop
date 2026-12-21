@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using TessynDesktop.Models;
 using TessynDesktop.Models.Remote;
 
 namespace TessynDesktop.Services;
@@ -20,6 +21,7 @@ public sealed class TurnRpcModule : IRemoteRpcModule
 	private readonly ISessionTurnService _turns;
 	private readonly ISessionEngineRouter _engines;
 	private readonly ISessionModelSettings _modelSettings;
+	private readonly ISessionStopService _stop;
 
 	public TurnRpcModule(
 		ISessionRegistry registry,
@@ -29,8 +31,10 @@ public sealed class TurnRpcModule : IRemoteRpcModule
 		ITurnEngine engine,
 		ISessionTurnService turns,
 		ISessionEngineRouter engines,
-		ISessionModelSettings modelSettings)
+		ISessionModelSettings modelSettings,
+		ISessionStopService? stop = null)
 	{
+		_stop      = stop ?? new SessionStopService(registry, turns, engine: engine, engines: engines);
 		_registry  = registry;
 		_options   = options;
 		_settings  = settings;
@@ -45,7 +49,7 @@ public sealed class TurnRpcModule : IRemoteRpcModule
 	public void Register(TdcpMethodRegistry registry)
 	{
 		registry.Add(RemoteProtocol.TurnStream.SendMethod, async (p, _) => await SendAsync(p), remoteCallable: false);
-		registry.AddSync(RemoteProtocol.TurnStream.StopMethod, Stop, remoteCallable: false);
+		registry.Add(RemoteProtocol.TurnStream.StopMethod, async (p, _) => await StopAsync(p), remoteCallable: false);
 	}
 
 	private async Task<object?> SendAsync(JsonNode? @params)
@@ -70,18 +74,11 @@ public sealed class TurnRpcModule : IRemoteRpcModule
 		return new TurnSendResult(ticket.TurnId, Accepted: true, ticket.Queued);
 	}
 
-	/// <summary>Cancels the session's engine and headless turns first (so a streaming turn ends as stopped), then kills a live streaming process.</summary>
-	private object? Stop(JsonNode? @params)
+	/// <summary>FR.12.38: stops everything the session and its workers have in flight.</summary>
+	private async Task<object?> StopAsync(JsonNode? @params)
 	{
 		var node = RemoteSessionLookup.Require(_registry, TdcpParams.RequireString(@params, "nodeId"));
-
-		var cancelled = _engine.CancelRuns(node.NodeId);
-		cancelled    |= _turns.CancelTurn(node.NodeId);
-
-		var processAlive = _engines.IsAlive(node.NodeId);
-		if (processAlive)
-			_engines.Stop(node.NodeId);
-
-		return new SessionStopResult(processAlive || cancelled);
+		var outcome = await _stop.StopAsync(node.NodeId, StopOrigin.User);
+		return new SessionStopResult(outcome.Stopped, outcome.NotSent, outcome.Held, outcome.WorkersStopped);
 	}
 }
