@@ -55,6 +55,7 @@ public sealed partial class SessionPaneViewModel
 		// The input is taken before the round trip: a second press (or key repeat) finds nothing to send, and text typed meanwhile is kept.
 		SetInput(string.Empty);
 		Error = null;
+		ClearStopNotice();
 		ClearTurnError(id);
 		try
 		{
@@ -90,7 +91,7 @@ public sealed partial class SessionPaneViewModel
 			SetDraftText(nodeId, text);
 	}
 
-	[RelayCommand(CanExecute = nameof(IsRunning))]
+	[RelayCommand(CanExecute = nameof(CanStop))]
 	private async Task StopAsync()
 	{
 		var id = NodeId;
@@ -99,7 +100,9 @@ public sealed partial class SessionPaneViewModel
 
 		try
 		{
-			await _client.TurnStopAsync(id);
+			var result = await _client.TurnStopAsync(id);
+			if (id == NodeId)
+				ShowStopNotice(result);
 		}
 		catch (Exception ex)
 		{
@@ -222,6 +225,7 @@ public sealed partial class SessionPaneViewModel
 			_daemonRunning = false;
 
 		RecomputeRunning();
+		RaiseStopState();
 		_handoffs.Enter(payload.NodeId);
 		_handoffTask = HandOffAsync(payload.NodeId);
 	}
@@ -276,6 +280,7 @@ public sealed partial class SessionPaneViewModel
 			return;
 
 		RecomputeRunning();
+		RaiseStopState();   // a queued turn alone offers Stop too
 		ScheduleLiveFlush();
 	}
 

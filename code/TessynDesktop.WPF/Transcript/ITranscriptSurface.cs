@@ -90,6 +90,9 @@ public interface ITranscriptSurface
 	/// <summary>The page restarted (reload or render-process recovery) and is empty: the owner must replay the current <see cref="Load"/>.</summary>
 	event EventHandler? PageRestarted;
 
+	/// <summary>A queued row of the live row was clicked (FR.12.40): the host shows the queue strip.</summary>
+	event EventHandler? QueueClicked;
+
 	/// <summary>The page reports the current match position.</summary>
 	event EventHandler<FindStatusEventArgs>? FindStatusChanged;
 }

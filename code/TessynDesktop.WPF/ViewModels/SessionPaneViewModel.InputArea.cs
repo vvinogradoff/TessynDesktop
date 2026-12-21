@@ -65,11 +65,11 @@ public sealed partial class SessionPaneViewModel
 	/// <summary>The instruction toolbar, the file-mode toggle and the settings toggle belong to the expanded area only.</summary>
 	public bool ShowExpandedExtras => !IsInputCollapsed;
 
-	/// <summary>Stop shows while a turn runs (Send stays beside it when expanded).</summary>
-	public bool ShowStopButton => IsRunning;
+	/// <summary>Stop shows while a turn runs or is queued, or a worker of the session runs (FR.12.38); Send stays beside it when expanded.</summary>
+	public bool ShowStopButton => CanStop();
 
 	/// <summary>Send shows when expanded, and when collapsed unless Stop does: the collapsed side column has exactly one button.</summary>
-	public bool ShowSendButton => !IsInputCollapsed || !IsRunning;
+	public bool ShowSendButton => !IsInputCollapsed || !ShowStopButton;
 
 	private void InitializeInputArea(IClientStateStore? stateStore)
 	{
@@ -87,11 +87,7 @@ public sealed partial class SessionPaneViewModel
 		RaiseInputAreaChanged();
 	}
 
-	private void OnRunningChangedForInput()
-	{
-		OnPropertyChanged(nameof(ShowStopButton));
-		OnPropertyChanged(nameof(ShowSendButton));
-	}
+	private void OnRunningChangedForInput() => RaiseStopState();
 
 	private void RaiseInputAreaChanged()
 	{

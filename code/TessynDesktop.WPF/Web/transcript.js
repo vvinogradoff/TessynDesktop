@@ -378,6 +378,8 @@ function onAppend(m) {
 // The row is created once and updated in place (so a selection in the streamed text survives); a one-second ticker keeps its timer.
 const liveView = LiveView.create(document);
 liveBox.appendChild(liveView.el);
+// A queued row of the live row leads to the queue strip above the input box (FR.12.40).
+liveBox.addEventListener('click', e => { if (e.target.closest && e.target.closest('.lq')) post({ ev: 'queueClicked' }); });
 function showLive(live) {
   const follow = atBottom();
   const shown = liveView.update(live, Date.now());
