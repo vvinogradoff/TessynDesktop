@@ -31,7 +31,12 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		/// <summary>One stdin writer at a time: <see cref="StreamWriter"/> does not allow concurrent writes (FR.12.40).</summary>
 		public readonly SemaphoreSlim WriteLock = new(1, 1);
 		/// <summary>FR.12.40: the uuids of injected messages the CLI has not echoed yet. Guarded by <see cref="Lock"/>.</summary>
-		public readonly HashSet<string> Injected = new(StringComparer.Ordinal);
+		public readonly Dictionary<string, Action?> Injected = new(StringComparer.Ordinal);
+		/// <summary>FR.12.40: the last result withheld for them, and the timer that ends the turn with it if the process stays silent. Guarded by <see cref="Lock"/>.</summary>
+		public ClaudeStreamEvent? Withheld;
+		public CancellationTokenSource? Silence;
+		/// <summary>Events reach the callbacks one at a time: from the read loop, or from the silence timer.</summary>
+		public readonly object DeliveryLock = new();
 		/// <summary>FR.12.40: tokens and cost of the results of this turn that did not end it. Guarded by <see cref="Lock"/>.</summary>
 		public int CarriedInputTokens;
 		public int CarriedOutputTokens;
@@ -41,11 +46,14 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 	private readonly ClaudeProcessLauncher _launcher;
 	private readonly ConcurrentDictionary<string, Handle> _handles = new();
 
+	private readonly TimeSpan _unconfirmedTimeout;
+
 	public event Action<string>? ProcessExited;
 
-	public ClaudeStreamingSessionManager(ClaudeProcessLauncher launcher)
+	public ClaudeStreamingSessionManager(ClaudeProcessLauncher launcher, TimeSpan? unconfirmedTimeout = null)
 	{
-		_launcher = launcher;
+		_launcher           = launcher;
+		_unconfirmedTimeout = unconfirmedTimeout ?? Constants.Turns.UnconfirmedInjectionTimeout;
 	}
 
 	public bool EnsureStarted(string nodeId, StreamingSpawnParams spawnParams, Action<ClaudeStreamEvent> onEvent)
@@ -112,6 +120,8 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 				handle.PendingTurn  = tcs;
 				handle.TurnObserver = onTurnEvent;
 				handle.Injected.Clear();
+				handle.Withheld = null;
+				handle.Silence?.Cancel();
 				handle.CarriedInputTokens  = 0;
 				handle.CarriedOutputTokens = 0;
 				handle.CarriedCostUsd      = 0;
@@ -132,7 +142,7 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 	}
 
 	/// <inheritdoc />
-	public async Task<bool> InjectAsync(string nodeId, string userMessage, CancellationToken cancellationToken = default)
+	public async Task<bool> InjectAsync(string nodeId, string userMessage, CancellationToken cancellationToken = default, Action? onUnconfirmed = null)
 	{
 		if (!_handles.TryGetValue(nodeId, out var handle))
 			return false;
@@ -147,7 +157,7 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 					return false;
 
 				// Recorded before the write: the echo can arrive before the write returns.
-				handle.Injected.Add(uuid);
+				handle.Injected.Add(uuid, onUnconfirmed);
 			}
 
 			try
@@ -228,46 +238,10 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 
 				_log.Debug("streaming stdout [{NodeId}]: {Line}", nodeId, line);
 
-				if (ClaudeStreamEventParser.TryParseReplayedUuid(line) is { } echoed)
+				lock (handle.DeliveryLock)
 				{
-					lock (handle.Lock)
-					{
-						if (handle.Injected.Remove(echoed))
-							_log.Debug("Injected message {Uuid} delivered to node {NodeId}", echoed, nodeId);
-					}
-				}
-
-				foreach (var parsed in ClaudeStreamEventParser.ParseEvents(line))
-				{
-					var evt = parsed;
-					if (evt.Type == Constants.Turns.EventTypes.Result)
-					{
-						if (HoldsResult(handle, evt))
-						{
-							_log.Information("Result of node {NodeId} does not end the turn: an injected message is outstanding", nodeId);
-							// The result is withheld, so its error text reaches the transcript as a system error instead of being lost.
-							if (evt.IsError && !string.IsNullOrWhiteSpace(evt.Content))
-								Deliver(handle, new ClaudeStreamEvent
-								{
-									Type    = Constants.Turns.EventTypes.System,
-									Subtype = Constants.Turns.EventSubtypes.Error,
-									IsError = true,
-									Content = evt.Content,
-								});
-							continue;
-						}
-
-						evt = WithCarriedUsage(handle, evt);
-					}
-
-					Deliver(handle, evt);
-
-					if (evt.Type == Constants.Turns.EventTypes.Result)
-					{
-						TaskCompletionSource<bool>? pending;
-						lock (handle.Lock) { pending = handle.PendingTurn; handle.PendingTurn = null; handle.TurnObserver = null; }
-						pending?.TrySetResult(true);
-					}
+					ProcessLine(nodeId, handle, line);
+					WatchSilence(nodeId, handle);
 				}
 			}
 		}
@@ -291,6 +265,136 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		}
 	}
 
+	/// <summary>One stdout line: an echo of an injected message, and the events it carries. Caller holds the delivery lock.</summary>
+	private void ProcessLine(string nodeId, Handle handle, string line)
+	{
+		if (ClaudeStreamEventParser.TryParseReplayedUuid(line) is { } echoed)
+		{
+			lock (handle.Lock)
+			{
+				if (handle.Injected.Remove(echoed))
+					_log.Debug("Injected message {Uuid} delivered to node {NodeId}", echoed, nodeId);
+			}
+		}
+
+		foreach (var parsed in ClaudeStreamEventParser.ParseEvents(line))
+		{
+			var evt = parsed;
+			if (evt.Type == Constants.Turns.EventTypes.Result)
+			{
+				if (HoldsResult(handle, evt))
+				{
+					_log.Information("Result of node {NodeId} does not end the turn: an injected message is outstanding", nodeId);
+					// The result is withheld, so its error text reaches the transcript as a system error instead of being lost.
+					if (evt.IsError && !string.IsNullOrWhiteSpace(evt.Content))
+						Deliver(handle, new ClaudeStreamEvent
+						{
+							Type    = Constants.Turns.EventTypes.System,
+							Subtype = Constants.Turns.EventSubtypes.Error,
+							IsError = true,
+							Content = evt.Content,
+						});
+					continue;
+				}
+
+				evt = WithCarriedUsage(handle, evt);
+			}
+
+			Deliver(handle, evt);
+
+			if (evt.Type == Constants.Turns.EventTypes.Result)
+				CompleteTurn(handle);
+		}
+	}
+
+	/// <summary>
+	/// FR.12.40: restarts the silence timer after each line while a result is withheld for a message not echoed yet; stops it otherwise.
+	/// </summary>
+	private void WatchSilence(string nodeId, Handle handle)
+	{
+		CancellationToken token;
+		lock (handle.Lock)
+		{
+			handle.Silence?.Cancel();
+			handle.Silence = null;
+			if (handle.PendingTurn == null || handle.Withheld == null || handle.Injected.Count == 0)
+				return;
+
+			handle.Silence = new CancellationTokenSource();
+			token = handle.Silence.Token;
+		}
+
+		_ = EndUnconfirmedAsync(nodeId, handle, token);
+	}
+
+	/// <summary>The process stayed silent: the message was never confirmed, so the turn ends with the withheld result and says so.</summary>
+	private async Task EndUnconfirmedAsync(string nodeId, Handle handle, CancellationToken silence)
+	{
+		try
+		{
+			await Task.Delay(_unconfirmedTimeout, silence);
+			lock (handle.DeliveryLock)
+			{
+				Action?[] unconfirmed;
+				ClaudeStreamEvent result;
+				lock (handle.Lock)
+				{
+					if (silence.IsCancellationRequested || handle.PendingTurn == null || handle.Withheld == null || handle.Injected.Count == 0)
+						return;
+
+					unconfirmed = [.. handle.Injected.Values];
+					handle.Injected.Clear();
+					// The carried usage already counts the withheld result.
+					result = new ClaudeStreamEvent
+					{
+						Type         = handle.Withheld.Type,
+						Subtype      = handle.Withheld.Subtype,
+						SessionId    = handle.Withheld.SessionId,
+						IsError      = handle.Withheld.IsError,
+						Content      = handle.Withheld.Content,
+						InputTokens  = handle.CarriedInputTokens,
+						OutputTokens = handle.CarriedOutputTokens,
+						CostUsd      = handle.CarriedCostUsd,
+						Timestamp    = handle.Withheld.Timestamp,
+					};
+					handle.Withheld            = null;
+					handle.CarriedInputTokens  = 0;
+					handle.CarriedOutputTokens = 0;
+					handle.CarriedCostUsd      = 0;
+				}
+
+				_log.Warning("Node {NodeId}: {Count} injected message(s) were not echoed within {Timeout}; the turn ends without them",
+					nodeId, unconfirmed.Length, _unconfirmedTimeout);
+				foreach (var report in unconfirmed)
+					report?.Invoke();
+				Deliver(handle, result);
+				CompleteTurn(handle);
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			// The process spoke again, or the turn is over.
+		}
+		catch (Exception ex)
+		{
+			_log.Warning(ex, "Ending the turn of node {NodeId} after an unconfirmed injection failed", nodeId);
+		}
+	}
+
+	private static void CompleteTurn(Handle handle)
+	{
+		TaskCompletionSource<bool>? pending;
+		lock (handle.Lock)
+		{
+			pending             = handle.PendingTurn;
+			handle.PendingTurn  = null;
+			handle.TurnObserver = null;
+			handle.Withheld     = null;
+		}
+
+		pending?.TrySetResult(true);
+	}
+
 	/// <summary>Hands one event to the process's primary callback and then to the turn's observer.</summary>
 	private static void Deliver(Handle handle, ClaudeStreamEvent evt)
 	{
@@ -311,6 +415,8 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		{
 			if (handle.PendingTurn == null || handle.Injected.Count == 0)
 				return false;
+
+			handle.Withheld = result;
 
 			handle.CarriedInputTokens  += result.InputTokens;
 			handle.CarriedOutputTokens += result.OutputTokens;

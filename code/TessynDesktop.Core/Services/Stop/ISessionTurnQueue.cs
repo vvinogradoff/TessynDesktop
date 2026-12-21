@@ -17,7 +17,8 @@ public sealed record TurnQueueRequest(
 	IReadOnlyList<QueuedFocusAnswer>? FocusAnswers = null,
 	Action? OnStarted = null,
 	Action<TurnStopReason>? OnCancelled = null,
-	bool IsHeldDelivery = false);
+	bool IsHeldDelivery = false,
+	bool HasUserEntry = false);
 
 /// <summary>
 /// The one registry of the turns of a session that run or wait (ISSUE.018, FR.12.38, FR.12.40), fed by both turn paths. It is the Stop barrier:
@@ -34,6 +35,12 @@ public interface ISessionTurnQueue
 	/// <see cref="OperationCanceledException"/> (without holding the lock) when the ticket was drained or <paramref name="cancellationToken"/> fired.
 	/// </summary>
 	Task AcquireAsync(TurnTicket ticket, SemaphoreSlim turnLock, CancellationToken cancellationToken);
+
+	/// <summary>Marks a compaction of the session as running until the returned value is disposed: nothing is injected meanwhile (FR.12.40).</summary>
+	IDisposable Compacting(string nodeId);
+
+	/// <summary>True while a compaction of the session runs.</summary>
+	bool IsCompacting(string nodeId);
 
 	/// <summary>The ticket is done (ran, was cancelled, or was never used). Safe to call more than once.</summary>
 	void Finish(TurnTicket ticket);

@@ -26,6 +26,7 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 	}
 
 	private readonly object _lock = new();
+	private readonly Dictionary<string, int> _compactions = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, NodeQueue> _nodes = new(StringComparer.Ordinal);
 	private readonly IRemoteEventBus? _bus;
 	private readonly TimeProvider _clock;
@@ -159,6 +160,42 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 		ticket.Complete();
 		if (changed)
 			NotifyChanged(ticket.NodeId);
+	}
+
+	public IDisposable Compacting(string nodeId)
+	{
+		lock (_lock)
+			_compactions[nodeId] = _compactions.GetValueOrDefault(nodeId) + 1;
+		NotifyChanged(nodeId);
+		return new CompactionMark(this, nodeId);
+	}
+
+	public bool IsCompacting(string nodeId)
+	{
+		lock (_lock)
+			return _compactions.GetValueOrDefault(nodeId) > 0;
+	}
+
+	private void EndCompaction(string nodeId)
+	{
+		lock (_lock)
+		{
+			if (--_compactions[nodeId] == 0)
+				_compactions.Remove(nodeId);
+		}
+
+		NotifyChanged(nodeId);
+	}
+
+	private sealed class CompactionMark(SessionTurnQueue queue, string nodeId) : IDisposable
+	{
+		private int _disposed;
+
+		public void Dispose()
+		{
+			if (Interlocked.Exchange(ref _disposed, 1) == 0)
+				queue.EndCompaction(nodeId);
+		}
 	}
 
 	public void CompleteTurn(TurnTicket ticket)

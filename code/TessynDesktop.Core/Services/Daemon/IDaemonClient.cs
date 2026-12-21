@@ -87,8 +87,10 @@ public interface IDaemonClient
 		TurnSource source,
 		CancellationToken cancellationToken = default);
 
-	/// <summary>Cancels any running turn for the given node. Returns true if a running turn was cancelled.</summary>
-	bool CancelTurn(string nodeId);
+	/// <summary>
+	/// Stop (FR.12.38): everything the session and its workers have in flight, as <c>turn.stop</c> does. True when something was stopped.
+	/// </summary>
+	Task<bool> StopSessionAsync(string nodeId);
 
 	/// <summary>Resolves the profile display name a turn against <paramref name="node"/> would use (inheritance).</summary>
 	string? ResolveProfileName(SessionNodeModel node);

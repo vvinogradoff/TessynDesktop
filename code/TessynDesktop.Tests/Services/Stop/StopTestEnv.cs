@@ -111,7 +111,8 @@ internal sealed class RecordingBus : IRemoteEventBus
 /// <remarks>Created by Claude</remarks>
 internal sealed class StopTestEnv : IDisposable
 {
-	public StopTestEnv()
+	/// <param name="streaming">A real streaming manager for the session engine; null = <see cref="Streaming"/>, the scripted one.</param>
+	public StopTestEnv(Func<AppSettingsService, IClaudeStreamingSessionManager>? streaming = null)
 	{
 		Dir = Path.Combine(Path.GetTempPath(), "stop-tests-" + Guid.NewGuid().ToString("N"));
 		Directory.CreateDirectory(Dir);
@@ -129,7 +130,7 @@ internal sealed class StopTestEnv : IDisposable
 		Attention = new AttentionService(new AttentionLedgerStore(Path.Combine(Dir, "attention")), Files);
 		Drafts    = new DraftService(Path.Combine(Dir, "drafts"));
 		Queue     = new SessionTurnQueue(Bus);
-		Router    = TestEngines.Claude(Streaming, Process, Files, Settings, new RecordingSessionStatusService(), new Lazy<IAgentMcpServer>(() => new RecordingMcpServer()));
+		Router    = TestEngines.Claude(streaming?.Invoke(Settings) ?? Streaming, Process, Files, Settings, new RecordingSessionStatusService(), new Lazy<IAgentMcpServer>(() => new RecordingMcpServer()));
 
 		var profiles = new FakeProfileServiceForTurnService();
 		var telegram = new Lazy<ITelegramBridgeService>(() => new RecordingTelegramBridge());

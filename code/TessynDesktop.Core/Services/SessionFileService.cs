@@ -11,6 +11,9 @@ public sealed class SessionFileService : ISessionFileService
 {
 	private readonly IAppSettingsService _appSettings;
 
+	// Entries come from several threads (the running turn, Send now, Stop, Focus items); the file is opened for one writer at a time.
+	private readonly object _appendLock = new();
+
 	public SessionFileService(IAppSettingsService appSettings)
 	{
 		_appSettings = appSettings;
@@ -300,11 +303,14 @@ public sealed class SessionFileService : ISessionFileService
 	private void AppendToFile(string fileName, string text)
 	{
 		var fullPath = GetFullPath(fileName);
-		using var stream = new FileStream(fullPath, FileMode.Append, FileAccess.Write, FileShare.Read);
-		using var writer = new StreamWriter(stream, Encoding.UTF8);
-		writer.Write(text);
-		writer.Flush();
-		stream.Flush(flushToDisk: true);
+		lock (_appendLock)
+		{
+			using var stream = new FileStream(fullPath, FileMode.Append, FileAccess.Write, FileShare.Read);
+			using var writer = new StreamWriter(stream, Encoding.UTF8);
+			writer.Write(text);
+			writer.Flush();
+			stream.Flush(flushToDisk: true);
+		}
 	}
 
 	private static string BuildEntryText(DateTimeOffset timestamp, string role, string content, string? profileName = null, string? modelId = null, string? effort = null, string? source = null)

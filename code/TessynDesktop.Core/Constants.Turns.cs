@@ -41,6 +41,12 @@ public static partial class Constants
 			public const string TaskNotification = "task_notification";
 		}
 
+		/// <summary>
+		/// FR.12.40: how long a streaming process may stay silent after a result was withheld for an injected message it has not echoed, before the
+		/// turn ends with that result.
+		/// </summary>
+		public static readonly System.TimeSpan UnconfirmedInjectionTimeout = System.TimeSpan.FromSeconds(60);
+
 		/// <summary>Written to the transcript when the user stops a running turn.</summary>
 		public const string InterruptedByUserText = "[Interrupted by user]";
 

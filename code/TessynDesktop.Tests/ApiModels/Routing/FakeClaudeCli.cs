@@ -125,6 +125,11 @@ internal sealed class FakeClaudeCli : IDisposable
 					Write-Output '{"type":"assistant","message":{"content":[{"type":"text","text":"first answer"}]}}'
 					$more = [Console]::In.ReadLine()
 					Add-Content -Encoding UTF8 $stdinLog $more
+					if ($mode[0] -eq 'swallow') {
+						# The injected line is read and never echoed: the first result, then silence until the next line.
+						Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":11,"output_tokens":22},"total_cost_usd":0.11}')
+						continue
+					}
 					if ($mode[0] -eq 'followon-error') {
 						Write-Output ('{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"' + $sid + '","errors":["first part failed"]}')
 					} else {
@@ -174,7 +179,7 @@ internal sealed class FakeClaudeCli : IDisposable
 	/// <summary>
 	/// Makes the persistent fake behave like the CLI with an injected message (FR.12.40): <c>"absorb:N"</c> waits in a tool call for N lines and
 	/// ends with one result; <c>"followon"</c> answers, reads one line, emits the first result and runs the line as a follow-on turn that ends when
-	/// <see cref="Release"/> is called; <c>"followon-error"</c> is the same with a failed first result. Not set: the behaviour above.
+	/// <see cref="Release"/> is called; <c>"followon-error"</c> is the same with a failed first result. <c>"swallow"</c> answers, reads one line, emits the result and never echoes the line. Not set: the behaviour above.
 	/// </summary>
 	public string TurnMode
 	{

@@ -192,7 +192,7 @@ internal sealed class FakeDaemonClientForTelegram : IDaemonClient
 		return Task.FromResult(RunResult);
 	}
 
-	public bool CancelTurn(string nodeId) { LastCancelNodeId = nodeId; return CancelResult; }
+	public Task<bool> StopSessionAsync(string nodeId) { LastCancelNodeId = nodeId; return Task.FromResult(CancelResult); }
 	public string? ResolveProfileName(SessionNodeModel node) => throw new NotImplementedException();
 
 	public IReadOnlyList<ScheduleModel> GetSchedules(string? targetNodeId = null) => throw new NotImplementedException();

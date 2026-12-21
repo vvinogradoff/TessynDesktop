@@ -223,6 +223,39 @@ public sealed class SendNowInjectionTests : IDisposable
 	}
 
 	[Fact]
+	public async Task SendNow_InjectionNeverEchoed_TurnEndsWithTheWithheldResult_AndSaysSo()
+	{
+		var manager = new ClaudeStreamingSessionManager(new ClaudeProcessLauncher(_h.Settings), TimeSpan.FromSeconds(1));
+		var claude  = new ClaudeSessionEngine(_h.Process, manager, _h.Files, _h.Settings, _h.Status, new Lazy<IAgentMcpServer>(() => _h.Mcp));
+		var engine  = new TurnEngine(_h.Files, _h.Registry, _h.Turns,
+			TestEngines.Claude(manager, _h.Process, _h.Files, _h.Settings, _h.Status, new Lazy<IAgentMcpServer>(() => _h.Mcp)),
+			_h.Settings, new Lazy<ITelegramBridgeService>(() => _h.Telegram), _h.Attention.Service, _h.Tags.Service, [_progress]);
+		try
+		{
+			_cli.TurnMode = "swallow";
+			var run = engine.RunAsync(new TurnRequest(_node, "Hi", TurnEngineHarness.Chosen(profileDir: null)), null, CancellationToken.None);
+			await Waits.Until(() => Said("first answer"));
+
+			Assert.True(await claude.TryInjectAsync(_node, "BANANA\nsecond line").Within());
+			var outcome = await run.Within();
+
+			Assert.False(outcome.Cancelled);
+			Assert.Null(outcome.ErrorText);
+			Assert.Equal(["[Sent now] the running turn ended before the message was confirmed; it may not have been read: \"BANANA\""],
+				Entries(Constants.SessionFile.RoleSystem));
+			Assert.Single(_h.Files.Completions);
+			var usage = Assert.Single(_progress.Items.OfType<TurnUsageProgress>());
+			Assert.Equal((11, 22, 0.11), (usage.InputTokens, usage.OutputTokens, usage.CostUsd));
+			Assert.False(manager.IsTurnPending(_node.NodeId));
+			Assert.True(manager.IsAlive(_node.NodeId));
+		}
+		finally
+		{
+			manager.TerminateAll();
+		}
+	}
+
+	[Fact]
 	public async Task StreamingProcess_StartedWithReplayUserMessages()
 	{
 		StartProcess([]);

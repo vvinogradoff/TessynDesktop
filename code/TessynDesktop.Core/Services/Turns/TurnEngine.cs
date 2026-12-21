@@ -120,7 +120,7 @@ public sealed class TurnEngine : ITurnEngine
 
 		// FR.12.38: the turn takes its place in the queue before anything is awaited, so a Stop from here on keeps it from ever starting.
 		var ticket = hints?.Ticket ?? _queue.Enqueue(new TurnQueueRequest(nodeId, TurnQueueKind.User, Constants.Stop.LabelYou, request.Message,
-			ReleasesHold: true, OnStarted: hints?.OnStarted));
+			ReleasesHold: true, OnStarted: hints?.OnStarted, HasUserEntry: true));
 
 		var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 		context.Add(cts);

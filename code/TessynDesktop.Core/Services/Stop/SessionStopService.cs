@@ -263,7 +263,7 @@ public sealed class SessionStopService : ISessionStopService
 	}
 
 	private bool CanInject(SessionNodeModel? node) =>
-		node is { IsStreamingMode: true } && _queue.Running(node.NodeId) != null && _engines != null && _engines.IsAlive(node.NodeId)
+		node is { IsStreamingMode: true } && _queue.Running(node.NodeId) != null && !_queue.IsCompacting(node.NodeId) && _engines != null && _engines.IsAlive(node.NodeId)
 		&& string.Equals(_engines.For(node).EngineId, Constants.SessionEngines.Claude, StringComparison.OrdinalIgnoreCase);
 
 	public bool Remove(string nodeId, string itemId)
@@ -292,7 +292,8 @@ public sealed class SessionStopService : ISessionStopService
 		var node    = _registry.FindModelByNodeId(nodeId);
 		var running = _queue.Running(nodeId);
 		var injected = false;
-		if (node != null && running != null && _engines?.IsAlive(nodeId) == true)
+		// Nothing goes into a compaction: the message would become part of the summary request instead of the conversation.
+		if (node != null && running != null && !_queue.IsCompacting(nodeId) && _engines?.IsAlive(nodeId) == true)
 		{
 			try
 			{
@@ -306,7 +307,11 @@ public sealed class SessionStopService : ISessionStopService
 
 		if (injected)
 		{
-			Write(node!, Constants.SessionFile.RoleUser, ticket.Request.Text + Constants.Stop.SentDuringTurnSuffix);
+			// A typed message is in the transcript since it was sent; a second USER entry would repeat it.
+			if (ticket.Request.HasUserEntry)
+				Write(node!, Constants.SessionFile.RoleSystem, string.Format(Constants.Stop.SentNowFormat, ticket.FirstLine));
+			else
+				Write(node!, Constants.SessionFile.RoleUser, ticket.Request.Text + Constants.Stop.SentDuringTurnSuffix);
 			ticket.Request.OnStarted?.Invoke(); // its Focus items count as answered now
 			_queue.Cancel(ticket, new TurnStopModel(TurnStopReason.Injected));
 			return RemoteProtocol.SessionQueue.OutcomeInjected;

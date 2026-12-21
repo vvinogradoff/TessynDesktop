@@ -9,6 +9,12 @@ public static partial class Constants
 		public const string StoppedPrefix = "[Stopped]";
 		public const string SentDuringTurnSuffix = " (sent during the turn)";
 
+		/// <summary>Send now of a message already in the transcript (arg 0 = its first line).</summary>
+		public const string SentNowFormat = "[Sent now] into the running turn: \"{0}\"";
+
+		/// <summary>The CLI never echoed an injected message (arg 0 = its first line).</summary>
+		public const string SentNowUnconfirmedFormat = "[Sent now] the running turn ended before the message was confirmed; it may not have been read: \"{0}\"";
+
 		public const string LabelYou = "you";
 		public const string LabelWeb = "web";
 		public const string LabelTelegram = "Telegram";

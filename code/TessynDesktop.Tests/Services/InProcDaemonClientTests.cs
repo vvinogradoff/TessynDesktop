@@ -529,22 +529,22 @@ public sealed class InProcDaemonClientTests
     }
 
     [Fact]
-    public void CancelTurn_DelegatesToTurnService_WhenRunning_ReturnsTrue()
+    public async Task StopSession_CancelsTheRunningTurn_ReturnsTrue()
     {
         _turnService.CancelResult = true;
 
-        var result = _client.CancelTurn("node-1");
+        var result = await _client.StopSessionAsync("node-1");
 
         Assert.True(result);
         Assert.Equal("node-1", _turnService.LastCancelNodeId);
     }
 
     [Fact]
-    public void CancelTurn_DelegatesToTurnService_WhenNotRunning_ReturnsFalse()
+    public async Task StopSession_WithNothingRunning_ReturnsFalse()
     {
         _turnService.CancelResult = false;
 
-        var result = _client.CancelTurn("node-1");
+        var result = await _client.StopSessionAsync("node-1");
 
         Assert.False(result);
     }

@@ -85,6 +85,7 @@ public sealed class SessionCompactionService : ISessionCompactionService
 	private async Task<SessionCompactionResultModel> RunWithRunningFlagAsync(SessionNodeModel node, SessionCompactionOptionsModel options, CancellationToken cancellationToken)
 	{
 		// Reference-counted by the registry, so it nests with the running flag a surrounding turn already holds.
+		using var mark = _queue?.Compacting(node.NodeId);
 		_registry.SetSessionRunning(node.NodeId, true);
 		try
 		{

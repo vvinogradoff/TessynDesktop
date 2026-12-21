@@ -151,10 +151,10 @@ internal sealed class WireFakeDaemonClient : IDaemonClient
         return Task.FromResult(RunResult);
     }
 
-    public bool CancelTurn(string nodeId)
+    public Task<bool> StopSessionAsync(string nodeId)
     {
         LastCancelNodeId = nodeId;
-        return CancelResult;
+        return Task.FromResult(CancelResult);
     }
 
     public string? ResolveProfileName(SessionNodeModel node)
@@ -500,22 +500,22 @@ public sealed class WireDaemonClientTests : IDisposable
     }
 
     [Fact]
-    public void CancelTurn_RoundTrips_WhenRunning()
+    public async Task StopSession_RoundTrips_WhenRunning()
     {
         _fake.CancelResult = true;
 
-        var result = _client.CancelTurn("cancel-node");
+        var result = await _client.StopSessionAsync("cancel-node");
 
         Assert.True(result);
         Assert.Equal("cancel-node", _fake.LastCancelNodeId);
     }
 
     [Fact]
-    public void CancelTurn_RoundTrips_WhenNotRunning()
+    public async Task StopSession_RoundTrips_WhenNotRunning()
     {
         _fake.CancelResult = false;
 
-        Assert.False(_client.CancelTurn("idle-node"));
+        Assert.False(await _client.StopSessionAsync("idle-node"));
     }
 
     [Fact]

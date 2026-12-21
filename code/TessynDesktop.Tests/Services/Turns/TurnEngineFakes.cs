@@ -124,6 +124,17 @@ internal sealed class ScriptedStreamingManager : IClaudeStreamingSessionManager
 			await _script.Dequeue()(_primary!, cancellationToken);
 	}
 
+	/// <summary>What <see cref="InjectAsync"/> answers (FR.12.40): true fakes an engine that takes a message into the running turn.</summary>
+	public bool InjectResult { get; set; }
+	public List<(string NodeId, string Message)> Injections { get; } = [];
+
+	public Task<bool> InjectAsync(string nodeId, string userMessage, CancellationToken cancellationToken = default, Action? onUnconfirmed = null)
+	{
+		if (InjectResult)
+			Injections.Add((nodeId, userMessage));
+		return Task.FromResult(InjectResult);
+	}
+
 	public bool IsAlive(string nodeId) => _alive.Contains(nodeId);
 
 	public void Stop(string nodeId)

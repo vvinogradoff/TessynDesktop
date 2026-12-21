@@ -18,6 +18,7 @@ public sealed class InProcDaemonClient : IDaemonClient, IDisposable
 {
 	private readonly ISessionRegistry _registry;
 	private readonly ISessionTurnService _turnService;
+	private readonly Lazy<ISessionStopService> _stop;
 	private readonly ISchedulerService _scheduler;
 	private readonly ISessionFileService _fileService;
 	private readonly IClaudeSessionIndexService _indexService;
@@ -31,8 +32,11 @@ public sealed class InProcDaemonClient : IDaemonClient, IDisposable
 		ISessionFileService fileService,
 		IClaudeSessionIndexService indexService,
 		IAttentionService attention,
-		ISessionTagService tags)
+		ISessionTagService tags,
+		Lazy<ISessionStopService>? stop = null)
 	{
+		// The daemon passes its one stop service; a host without one gets the cancelling parts over the turn service.
+		_stop = stop ?? new Lazy<ISessionStopService>(() => new SessionStopService(registry, turnService, files: fileService, attention: attention));
 		_registry = registry;
 		_turnService = turnService;
 		_scheduler = scheduler;
@@ -111,7 +115,7 @@ public sealed class InProcDaemonClient : IDaemonClient, IDisposable
 		CancellationToken cancellationToken = default)
 		=> _turnService.RunTurnAsync(node, prompt, source, cancellationToken);
 
-	public bool CancelTurn(string nodeId) => _turnService.CancelTurn(nodeId);
+	public async Task<bool> StopSessionAsync(string nodeId) => (await _stop.Value.StopAsync(nodeId, StopOrigin.User)).Stopped;
 
 	public string? ResolveProfileName(SessionNodeModel node) => _turnService.ResolveProfileName(node);
 
