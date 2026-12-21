@@ -259,3 +259,100 @@ The Default profile cannot be removed (the Remove button never appears while Def
 | Existing | Amended by | Change |
 |---|---|---|
 | FR.12.13 Ollama discovery | FR.16.12 | On-demand re-read (30 s) when a local model is named or `list_models` runs. |
+
+## Additions (Stop, ISSUE.018, 2026-12-19) — accepted (A2, 2026-12-19)
+
+Decisions: A1 and A2 of session 0d916d02 (2026-12-19). Background and root cause: [ISSUE.018](/docs/issues/ISSUE.018.stop-does-not-stop-queued-turns.md).
+
+### Amendments to existing requirements
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.12.15 Mid-flight model change ("use the Stop button, then change the model and resend") | FR.12.38 | Stop also cancels the messages queued behind the turn. A message to resend must be sent again. |
+| FR.12.29 Collapsible input area (the side button: Send, or Stop while a turn runs) | FR.12.38, FR.12.40 | Stop is shown while a turn **runs or is queued**, or while a worker of the session runs. The queue strip of FR.12.40 sits above the text box in both states. |
+| FR.14.9, FR.14.10, FR.14.12 Scheduled turns | FR.12.39 | A schedule that falls due while its session is on hold does not start a turn. |
+| FR.15.1 `stop_session`, FR.15.3 and FR.15.12 Mailbox Deliveries | FR.15.25, FR.12.39 | `stop_session` is Stop. Deliveries to a session on hold wait. |
+| FR.19.5 Stop terminates the process | FR.12.38 | Stop also cancels every queued turn. None of them starts a one-shot process after the kill. |
+| FR.23 Focus answers ("Send answers") | FR.12.38, FR.12.40 | An answer sent while the session runs is queued and says so. If a Stop or Remove drops it, its items reopen with the answers kept. |
+| FR.25 Stop (`session.stop`) and its limits (amended 2026-11-13) | FR.12.38 | `session.stop` is Stop. The listed limits are dropped: it now also stops a turn started in the desktop and a compaction. |
+| FR.36.1 Turn records ("deleted at every normal end ... a Stop") | FR.12.38 | The records of queued turns a Stop cancels are deleted too. A cancelled queued turn is never resumed. |
+
+### New requirements
+
+**FR.12.38 — Stop ends everything the session has in flight.** **Stop** is one action, whatever starts it:
+- the Stop button in WPF (`turn.stop`);
+- Stop in Tessyn Web (`session.stop`);
+- the MCP tool `stop_session` (FR.15.25).
+
+Stop on a session S does all of the following, in this order:
+1. **Barrier.** S is marked stopped first. Any turn of S that was queued before the Stop never starts, even if it gets the turn lock in the instant after.
+2. **The running turn** of S is cancelled, whatever its path: interactive, headless, the streaming redirect (FR.19.13), the Codex engine (FR.33), an API model (FR.34) or a compaction (FR.11.6).
+3. **The live streaming process** of S is killed (FR.19.5).
+4. **Every queued turn** of S is cancelled, whatever its source: a message typed in WPF, a web send, Focus answers (FR.23), a Telegram message (FR.21), `send_to_session` or `spawn_session` from a supervisor, a fired schedule (FR.14), a Mailbox Delivery (FR.15.3), an elevated-run outcome (FR.15.19) or a resumed turn (FR.36).
+5. **Hold.** S goes on hold (FR.12.39).
+6. **Workers.** Every running or queued worker in S's subtree (`SupervisorNodeId` chain, any depth) is stopped by steps 1-5 as well.
+
+**What the transcript shows.**
+- A cancelled running turn writes `[Interrupted by user]` or `[Turn cancelled]`, as today.
+- A partial answer already streamed is kept in the transcript, followed by that line.
+- When queued messages were cancelled, one SYSTEM line follows:
+  `[Stopped] Not sent (<n>): <source> "<first line, up to 80 characters>"; …`
+  - Source labels: `you`, `web`, `Focus answers A<ids>`, `Telegram`, `<supervisor name>`, `schedule`, `worker results`.
+- The messages listed there were never seen by the model. The context preamble (FR.11.11) leaves them out.
+- A queued typed message whose USER entry was already written stays in the transcript; the SYSTEM line names it as not sent.
+- In a worker stopped by the cascade, the SYSTEM line reads `[Stopped] by '<supervisor name>' being stopped`, followed by the same list.
+
+**Focus answers.** A queued turn that carried Focus answers (FR.23) and is cancelled reopens those items. The answers are restored as each item's draft (FR.23 reply drafts), so they can be sent again with one click.
+
+**Result.** Stop reports what it did, in `turn.stop`, in `session.stop` and as the `stop_session` text (FR.15.25):
+
+| Field | Meaning |
+|---|---|
+| `stopped` | Anything was stopped (true when steps 2, 3, 4 or 6 found work). |
+| `notSent` | How many queued messages were cancelled. |
+| `held` | How many deliveries and schedules are now held (FR.12.39). |
+| `workersStopped` | How many workers were stopped. |
+
+WPF and Web show it as a short notice above the input box, for example "Stopped. 2 messages not sent, 3 worker results held, 4 workers stopped." The notice is not written to the transcript.
+
+**When Stop is offered.** In WPF and in Tessyn Web, Stop is shown while S has a turn running or queued, or while a worker in S's subtree runs.
+
+**FR.12.39 — Hold after Stop.** After a Stop, a session is **on hold**. It runs nothing that it did not get from a person:
+- **Held:**
+  - Mailbox Deliveries (FR.15.3, FR.15.12, FR.15.19);
+  - one-shot schedules (Delay and At, FR.14), including *Send later* (FR.12.32).
+- **Nothing is lost.** Held items keep their content, are merged as FR.15.12 merges deliveries, and are listed in the queue strip (FR.12.40) under **Held after Stop**.
+- **Recurring (cron) schedules** don't pile up. A fire that falls due during the hold is skipped and logged, and the schedule re-arms as usual.
+- **What releases the hold:**
+  - the **next message from a person** to S: typed, web, Focus answers or Telegram. That message runs first, then the held items are delivered (merged, as FR.15.12) as the next turn;
+  - a supervisor's `send_to_session` to a held worker;
+  - **Deliver now** on a held item in the strip, which releases the hold.
+- **Discard** on a held item deletes it. Its supervisor-mailbox content is not delivered.
+- **The hold is kept on the session** and survives a restart of the daemon. FR.36 recovery never resumes a turn of a session on hold.
+- A new Stop on a session that is already on hold keeps it on hold.
+
+**FR.12.40 — The queue strip.** While S has queued or held items, a strip above the text box lists them, in the WPF Session view and in Tessyn Web. The strip is hidden when there are none.
+- **One row per item, in the order they will run.** Each row shows its source label (as in FR.12.38), the first line (up to 80 characters) and the time it was queued.
+  - Rows for Focus answers name their items (`Focus answers A13, A14`).
+  - Held items follow under the heading **Held after Stop**.
+- **Remove** (queued item) cancels that one message. It writes the FR.12.38 SYSTEM line for it alone and reopens Focus items as FR.12.38 does.
+- **Send now** (queued item; decision A2.Q4):
+  - **Injection.** When S's running turn runs in a live Persistent Session Process (Streaming Mode, FR.19), the message is **injected into that turn**:
+    - It is written to the process as a user message while the turn keeps running, and the model sees it at its next step.
+    - Nothing is stopped.
+    - Its USER entry is written at that moment, with the suffix `(sent during the turn)`.
+    - Its Focus items count as answered then.
+    - The button reads **Send now (into the running turn)**.
+  - **Otherwise** (a one-shot turn, the Codex engine, FR.33.12, or no live process), the button reads **Send now (stops the running turn)**. It stops only S's running turn (steps 2 and 3 of FR.12.38; no cascade, no hold) and runs this message next, ahead of the others.
+  - In both cases the rest of the queue keeps its order.
+  - **Typing while a streaming turn runs is unchanged:** an ordinary Send still queues. Only Send now injects.
+  - **How the CLI takes it** (verified 2026-12-19, CLI 2.1.353, `C:\Projects\Personal\Tessyn-spike-018\report.md`):
+    - While a tool call is pending or running, the message is absorbed into the running turn. The model reads it with the next tool result; the running tool is not interrupted.
+    - While the model writes its final answer, the CLI runs the message as a follow-on turn straight after the first `result`.
+    - **Tessyn counts both as one turn.** The turn ends only at a `result` with no injected message outstanding.
+    - The process is started with `--replay-user-messages`. Every line written to it carries a `uuid`, and an injected message counts as delivered when its `isReplay` echo arrives.
+    - Injected lines don't replace the running turn's pending state, and writes to the process are serialised.
+- **Deliver now** and **Discard** (held item): FR.12.39.
+- **Focus answers sent while S runs or has a queue** show `Queued (<n> ahead)` on their items in the Focus panel, in WPF and Web. The items stay in the queued state until their turn starts. They are not counted as answered until then.
+- **The live row** keeps its `N queued` count (FR.12.29). Clicking it scrolls to the strip.
+- **Protocol.** The daemon keeps the queue per session and publishes changes as `session.queue.changed`, with methods to read the queue and to remove, send now, deliver or discard an item. The methods are web-callable, so Tessyn Web has the same strip. The names and shapes go into `docs/refactoring/tdcp-spec.md` once these requirements are accepted.

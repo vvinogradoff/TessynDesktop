@@ -374,3 +374,22 @@ Use cases: [UC.15.4](/docs/usecases/UC.15-Agent-Orchestration.md). Test cases: [
 |---|---|---|
 | FR.15.3, FR.15.12 | FR.36.5 | A resumed worker's result is delivered by mailbox, whatever its original call was. |
 | FR.15.18 | FR.36.1 | The same persistence pattern is used for turns. |
+
+## Amendments and additions (Stop, ISSUE.018, 2026-12-19) — accepted (A2, 2026-12-19)
+
+Decisions: A1 and A2 of session 0d916d02 (2026-12-19). Background: [ISSUE.018](/docs/issues/ISSUE.018.stop-does-not-stop-queued-turns.md). The Stop semantics themselves are FR.12.38–FR.12.40.
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.15.1 `stop_session` ("Cancels any running turn for the given node") | FR.15.25 | `stop_session` is Stop (FR.12.38): the running turn, the streaming process, every queued turn, the hold and the workers. |
+| FR.15.3, FR.15.12, FR.15.19 Mailbox Deliveries | FR.12.39 | A delivery to a session on hold waits until the hold is released. |
+| FR.15.1 `send_to_session` (wait), FR.15.8 fan-out | FR.15.25 | A call waiting on a stopped session returns `Cancelled: '<name>' was stopped.` at once. |
+
+**FR.15.25 — `stop_session` is Stop.** `stop_session nodeId` does exactly what the Stop button does (FR.12.38), with the same barrier, cascade to the worker subtree, transcript lines, Focus reopening and hold (FR.12.39). Who may stop which session is unchanged (the ownership checks of FR.16), and so is an id that matches no session (FR.15.13: passed on, so a removed session's running turn can still be cancelled).
+- **No echo.** Workers that a supervisor stops itself, directly or by the cascade, send it no Mailbox Delivery about being stopped. The tool result already tells it. Workers stopped any other way still report to their supervisor as usual. The supervisor is not on hold, so that delivery runs.
+- **A session cannot stop itself:** `A session cannot stop itself; finish the turn instead.` Today such a call kills the caller's own turn mid-tool-call.
+- **Result** (plain text), one of:
+  - `Stopped '<name>' (<nodeId>): running turn cancelled; <n> queued message(s) not sent; <m> worker(s) stopped; deliveries held until its next message.` Parts with nothing to report are left out.
+  - `Nothing to stop in '<name>' (<nodeId>): no turn running or queued, no worker running.` The session still goes on hold, so a later delivery doesn't start a turn the supervisor meant to prevent.
+- **A `send_to_session` waiting on the stopped session** (`wait` mode, or an `orchestrate_parallel` / `orchestrate_pipeline` item) returns at once with `Cancelled: '<name>' was stopped.` The orchestration counts the item as failed (FR.15.6).
+- **Tool description:** "Stop a session: cancels its running turn and every message queued behind it, stops its workers, and holds its pending deliveries until it gets a new message."
