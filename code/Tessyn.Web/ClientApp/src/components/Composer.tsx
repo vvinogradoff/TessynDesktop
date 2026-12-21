@@ -4,6 +4,8 @@ import { deliveryState } from '../api/delivery';
 import { getTransport, UploadError } from '../api/rpc';
 import { actionKeys, isBusy } from '../lib/delivery';
 import { ActionButton } from './ActionButton';
+import { QueueStrip } from './QueueStrip';
+import { stopOffered } from '../lib/queue';
 import type { UploadHandle } from '../api/rpc';
 import { attachmentProblem, insertAttachedLine } from '../lib/attach';
 import { readText, writeText } from '../lib/storage';
@@ -18,7 +20,7 @@ export function Composer() {
 	const draftKey = `draft.${open.id}`;
 	const [text, setText] = useState(() => readText(draftKey));
 	const ref = useRef<HTMLTextAreaElement>(null);
-	const running = !!open.detail?.state.running;
+	const canStop = stopOffered(open.detail?.state, open.queue);
 	const offline = !state.online;
 
 	const resize = useCallback(() => {
@@ -107,6 +109,8 @@ export function Composer() {
 
 	return (
 		<div className="composer">
+			{open.stopNotice && <div className="stop-notice" role="status" data-testid="stop-notice">{open.stopNotice.text}</div>}
+			<QueueStrip />
 			{offline && <div className="offline-banner" role="status">Desktop offline</div>}
 			{uploading && (
 				<div className="upload-row" data-testid="upload-progress">
@@ -131,7 +135,7 @@ export function Composer() {
 				</button>
 				<textarea ref={ref} rows={1} value={text} placeholder="Message…" disabled={offline} aria-label="Message" enterKeyHint="enter"
 					onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
-				{running && <ActionButton actionKey={actionKeys.stop(open.id)} label="■ Stop" className="btn stop" onClick={() => void actions.stop()} aria-label="Stop" />}
+				{canStop && <ActionButton actionKey={actionKeys.stop(open.id)} label="■ Stop" className="btn stop" onClick={() => void actions.stop()} aria-label="Stop" />}
 				<ActionButton actionKey={actionKeys.send(open.id)} label="Send" className="btn primary send" disabled={offline || !text.trim()} onClick={() => void send()} />
 			</div>
 		</div>

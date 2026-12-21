@@ -1,6 +1,6 @@
 import type {
 	AttentionListResult, AttentionSummaryDto, CatalogResult, CodexHelloStatusDto, HelloResult, SessionDetailDto, SessionEntriesResult, SessionEntryDto,
-	SessionStateDto, TreeDirectoryDto, TreeSessionDto,
+	SessionQueueResult, SessionStateDto, TreeDirectoryDto, TreeSessionDto,
 } from '../api/types';
 import { reconcilePending } from '../lib/pending';
 import type { PendingMsg } from '../lib/pending';
@@ -35,6 +35,10 @@ export interface OpenSession {
 	runningSince: number | null;
 	settings: TurnSettings | null;
 	focusEntry: FocusEntry | null;
+	/** FR.12.40: what waits or is held behind the session; null until read, and with a daemon without the queue. */
+	queue: SessionQueueResult | null;
+	/** FR.12.38: what the last Stop did; shown above the composer for a short time. */
+	stopNotice: { token: number; text: string } | null;
 }
 
 export interface Toast { id: number; text: string; kind: 'error' | 'info' | 'warning' }
@@ -113,10 +117,16 @@ export type Action =
 	| { type: 'toastDismiss'; id: number }
 	| { type: 'bumpLists' }
 	| { type: 'scope'; which: 'project' | 'tags'; value: boolean }
-	| { type: 'pendingQueued'; nodeId: string; id: string };
+	| { type: 'pendingQueued'; nodeId: string; id: string }
+	/** Drops the pending bubbles of messages sent before `before`: a Stop ended them. */
+	| { type: 'pendingDropBefore'; nodeId: string; before: number }
+	| { type: 'queue'; result: SessionQueueResult }
+	| { type: 'stopNotice'; nodeId: string; notice: { token: number; text: string } }
+	/** Clears the notice; with a token only that notice (its timer must not remove a newer one). */
+	| { type: 'stopNoticeClear'; nodeId: string; token?: number };
 
 function freshSession(id: string): OpenSession {
-	return { id, detail: null, error: null, transcript: emptyTranscript, pending: [], tab: 'session', attention: null, runningSince: null, settings: null, focusEntry: null };
+	return { id, detail: null, error: null, transcript: emptyTranscript, pending: [], tab: 'session', attention: null, runningSince: null, settings: null, focusEntry: null, queue: null, stopNotice: null };
 }
 
 function withSession(s: AppState, id: string, f: (o: OpenSession) => OpenSession): AppState {
@@ -209,7 +219,15 @@ export function reduce(s: AppState, a: Action): AppState {
 		case 'toastDismiss': return { ...s, toasts: s.toasts.filter((t) => t.id !== a.id) };
 		case 'bumpLists': return { ...s, listRevision: s.listRevision + 1 };
 		case 'scope': return a.which === 'project' ? { ...s, scopeProject: a.value } : { ...s, scopeTags: a.value };
-		case 'pendingQueued': return withSession(s, a.nodeId, (o) => ({ ...o, pending: o.pending.map((p) => (p.id === a.id ? { ...p, queued: true } : p)) }));
+		// Once the strip is known to work it is the one place that shows a queued message: no bubble stays behind for a removed one.
+		case 'pendingQueued': return withSession(s, a.nodeId, (o) => ({
+			...o, pending: o.queue ? o.pending.filter((p) => p.id !== a.id) : o.pending.map((p) => (p.id === a.id ? { ...p, queued: true } : p)),
+		}));
+		case 'pendingDropBefore': return withSession(s, a.nodeId, (o) => ({ ...o, pending: o.pending.filter((p) => p.createdAt > a.before) }));
+		case 'queue': return withSession(s, a.result.nodeId, (o) => ({ ...o, queue: a.result, pending: o.pending.some((p) => p.queued) ? o.pending.filter((p) => !p.queued) : o.pending }));
+		case 'stopNotice': return withSession(s, a.nodeId, (o) => ({ ...o, stopNotice: a.notice }));
+		case 'stopNoticeClear': return withSession(s, a.nodeId, (o) =>
+			(o.stopNotice && (a.token === undefined || o.stopNotice.token === a.token) ? { ...o, stopNotice: null } : o));
 	}
 }
 

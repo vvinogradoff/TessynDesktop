@@ -84,6 +84,7 @@ export function retryWarning(state: DeliveryState): string {
 export const actionKeys = {
 	send: (nodeId: string) => `send:${nodeId}`,
 	stop: (nodeId: string) => `stop:${nodeId}`,
+	queue: (method: string, nodeId: string, itemId: string) => `${method}:${nodeId}:${itemId}`,
 	compact: (nodeId: string) => `compact:${nodeId}`,
 	/** One key for every reply of a session: the cards' Reply buttons and "Send answers" share it, so they cannot overlap. */
 	reply: (nodeId: string) => `reply:${nodeId}`,

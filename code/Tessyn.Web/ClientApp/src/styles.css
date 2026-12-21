@@ -237,6 +237,19 @@ input, textarea, select { font: inherit; font-size: 16px; color: var(--fg); }
 .md th { background: var(--code-bg); }
 .md hr { border: 0; border-top: 1px solid var(--border); }
 
+/* queue strip and stop notice (FR.12.38, FR.12.40) */
+.stop-notice { font-size: 13px; color: var(--muted); padding: 0 2px 6px; overflow-wrap: anywhere; }
+.queue-strip { max-height: 30vh; overflow-y: auto; margin-bottom: 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.queue-row { border: 1px solid var(--border); border-radius: 10px; background: var(--bg); padding: 6px 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+.queue-meta { display: flex; gap: 8px; font-size: 11px; color: var(--muted); min-width: 0; }
+.queue-source { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.queue-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.queue-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.composer .queue-actions .btn { align-self: center; }
+.queue-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.queue-held-head { font-size: 12px; font-weight: 600; color: var(--muted); }
+.card-queued { font-size: 13px; font-weight: 600; color: var(--muted); }
+
 /* composer */
 .composer { min-width: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 8px 10px calc(8px + var(--sab) * 0); }
 .composer-row { display: flex; gap: 8px; align-items: flex-end; }

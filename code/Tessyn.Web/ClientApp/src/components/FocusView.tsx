@@ -100,7 +100,9 @@ function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply
 	const questions = item.questions ?? [];
 	// A questionnaire can be answered with an empty note (FR.23.35), but only once the User has ticked the card (FR.23.45).
 	const gated = needsReadyTick(item);
-	const canReply = canReplyCard(ticks, item, text);
+	// FR.12.40: answers that wait in the queue cannot be given a second time.
+	const queued = item.queuedAhead !== undefined;
+	const canReply = !queued && canReplyCard(ticks, item, text);
 	const replyIfAllowed = () => { if (canReply) onReply(); };
 	return (
 		<article className={`card kind-border-${item.kind}`} data-testid="focus-card" data-item-id={item.id}>
@@ -110,6 +112,7 @@ function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply
 				<strong className="card-title">{item.title}</strong>
 				<time>{formatSmartTime(item.createdUtc, now)}</time>
 			</header>
+			{queued && <div className="card-queued" data-testid="card-queued">Queued ({item.queuedAhead} ahead)</div>}
 			{item.body && <Markdown text={item.body} className="card-body" />}
 			{item.refs && item.refs.length > 0 && <RefList refs={item.refs} />}
 			{item.options.length > 0 && (
@@ -128,12 +131,12 @@ function OpenCard({ item, nodeId, text, now, values, onText, onQuestion, onReply
 				onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); replyIfAllowed(); } }} />
 			{gated && (
 				<label className="qn-ready">
-					<input type="checkbox" checked={isTicked(ticks, item)} onChange={(e) => onReady(e.target.checked)} />
+					<input type="checkbox" checked={isTicked(ticks, item)} disabled={queued} onChange={(e) => onReady(e.target.checked)} />
 					{READY_LABEL}
 				</label>
 			)}
 			<div className="card-actions">
-				<ActionButton actionKey={actionKeys.reply(nodeId)} label="Reply" className="btn primary" disabled={!canReply} title={gated && !canReply ? NOT_READY_TOOLTIP : undefined} onClick={onReply} />
+				<ActionButton actionKey={actionKeys.reply(nodeId)} label="Reply" className="btn primary" disabled={!canReply} title={gated && !canReply && !queued ? NOT_READY_TOOLTIP : undefined} onClick={onReply} />
 				<span className="spacer" />
 				<ActionButton actionKey={actionKeys.dismiss(nodeId, item.id)} label={DISMISS_LABEL[item.kind]} className="btn" onClick={onDismiss} />
 			</div>
@@ -201,7 +204,8 @@ export function FocusView() {
 		return answer;
 	};
 	const send = async (list: AttentionItemDto[]) => {
-		if (await actions.replyAttention(list.map(answerOf))) list.forEach(dropDraft);
+		const done = await actions.replyAttention(list.map(answerOf));
+		if (done) list.filter((i) => done.includes(i.id)).forEach(dropDraft);
 	};
 
 	const running = runningItems(items);
@@ -209,12 +213,16 @@ export function FocusView() {
 	const actionable = openItems.filter((i) => i.kind !== 'decided');
 	const decisions = openItems.filter((i) => i.kind === 'decided');
 	const closed = items.filter((i) => i.status !== 'open');
-	const sendable = sendableCards(ticks, openItems, textOf);
-	const closedKey = items.filter((i) => i.status !== 'open' && needsReadyTick(i)).map((i) => i.id).join('|');
+	const sendable = sendableCards(ticks, openItems, textOf).filter((i) => i.queuedAhead === undefined);
+	const closedKey = items.filter((i) => i.status !== 'open').map((i) => i.id).join('|');
 
-	// The draft is deleted when the item closes (FR.23.37). Pending debounced saves still fire after unmount, so a last edit is kept.
+	// The drafts are deleted when the item closes (FR.23.37); a queued answer keeps them until then, because a Stop or Remove reopens it.
+	// Pending debounced saves still fire after unmount, so a last edit is kept.
 	useEffect(() => {
-		for (const id of closedKey.split('|').filter(Boolean)) removeKey(draftKey(nodeId, id));
+		for (const id of closedKey.split('|').filter(Boolean)) {
+			removeKey(draftKey(nodeId, id));
+			removeKey(`reply.${nodeId}.${id}`);
+		}
 	}, [closedKey, nodeId]);
 
 	useEffect(() => setTicks({}), [nodeId]);

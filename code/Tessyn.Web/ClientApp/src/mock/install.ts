@@ -23,6 +23,7 @@ export function installMock(): void {
 		setOnline: (v: boolean) => daemon.setOnline(v),
 		emit: (m: string, p?: unknown) => daemon.emit(m, p),
 		liveId: () => daemon.liveId,
+		addHeld: (nodeId: string, text: string) => daemon.addHeld(nodeId, text),
 		compactSilently: (name: string) => daemon.compactSilently(name),
 		failNextProfileSwitch: (message: string) => daemon.failNextProfileSwitch(message),
 		// Delivery of mutating actions (the relay's two phases): hold a delivery at the desktop, show a retry, finish or fail it.
