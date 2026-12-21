@@ -1018,6 +1018,10 @@ Requirements: FR.23 in `docs/requirements.md` (design approved by the Architect 
 ## Issues
 
 - [DONE] ISSUE.014 — duplicate entries from JSONL write-back vs headless turns: fixed in commit 311fc76 (JsonlWriteBackPlanner). Historical duplicates in existing session files are left as they are.
+- [DONE] ISSUE.018 — Stop ends everything a session has in flight (FR.12.38–FR.12.40, FR.15.25; UC.ST.01, TC.ST.01): queued turns not sent and listed, Focus items reopened, deliveries and schedules held, cascade to workers, queue strip with Send now (injection into a streaming turn), `stop_session` parity. Merged to master `6e84094b` (2026-12-21); full WPF E2E 229/229 (`8b2f27d3`), then 228/229 with `TC_PW_98` a load flake that passed alone. Follow-up in the same merge: Tessyn Web reads Focus reply drafts (`draft.get` with `itemId`) and the notice says "N held until your next message".
+  - [ ] Tessyn Web deploy (daemon, web server allowlist and SPA), after the Architect's go-ahead.
+  - [ ] FR.25.06 / FR.25.31: the remote method count (the web server allowlist now has 31 entries, `draft.get` with `itemId` among them) — for the Architect.
+- [ ] ISSUE.019 — streaming mode reports the process's running cost per turn instead of the turn's own (FR.17.1, FR.19). To fix after ISSUE.018.
 
 ---
 
