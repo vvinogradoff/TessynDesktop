@@ -313,7 +313,7 @@ Stop on a session S does all of the following, in this order:
 | `held` | How many deliveries and schedules are now held (FR.12.39). |
 | `workersStopped` | How many workers were stopped. |
 
-WPF and Web show it as a short notice above the input box, for example "Stopped. 2 messages not sent, 3 worker results held, 4 workers stopped." The notice is not written to the transcript.
+WPF and Web show it as a short notice above the input box, for example "Stopped. 2 messages not sent, 3 held until your next message, 4 workers stopped." "Held" counts the worker results and one-shot schedules held until the next message (FR.12.39). The notice is not written to the transcript.
 
 **When Stop is offered.** In WPF and in Tessyn Web, Stop is shown while S has a turn running or queued, or while a worker in S's subtree runs.
 
