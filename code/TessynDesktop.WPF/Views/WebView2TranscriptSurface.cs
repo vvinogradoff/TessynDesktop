@@ -102,6 +102,8 @@ public sealed class WebView2TranscriptSurface : ITranscriptSurface
 
 	public event EventHandler? PageRestarted;
 
+	public event EventHandler? QueueClicked;
+
 	/// <summary>The WebView2 browser process died: the view must create a new control and call <see cref="AttachAsync"/> again.</summary>
 	public event EventHandler? BrowserLost;
 
@@ -413,6 +415,9 @@ public sealed class WebView2TranscriptSurface : ITranscriptSurface
 				case "liveShown":
 					_logger.LogInformation("Live row shown by the page: {Status}, {Chars} chars, {Tools} tool(s), {Queued} queued",
 						root.GetProperty("status").GetString(), root.GetProperty("chars").GetInt32(), root.GetProperty("tools").GetInt32(), root.GetProperty("queued").GetInt32());
+					break;
+				case "queueClicked":
+					QueueClicked?.Invoke(this, EventArgs.Empty);
 					break;
 				case "findRequested":
 					FindRequested?.Invoke(this, EventArgs.Empty);

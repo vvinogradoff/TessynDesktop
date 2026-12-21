@@ -176,12 +176,15 @@
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding PostedText}" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                             </DockPanel>
                             <v:FocusCardText Item="{Binding}" />
+                            <!-- the answers wait in the session's queue (FR.12.40) -->
+                            <TextBlock Text="{Binding QueuedText}" FontWeight="SemiBold" Margin="0,4,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       AutomationProperties.Name="{Binding QueuedText, TargetNullValue=''}" Visibility="{Binding IsQueued, Converter={StaticResource BoolToVis}}" />
 
                             <!-- references (FR.23.18) -->
                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource RefListTemplate}" Focusable="False" />
 
                             <!-- options, the recommendation last (FR.23.26): one vertical list of full-width buttons -->
-                            <ItemsControl ItemsSource="{Binding Options}" Margin="0,6,0,4" Visibility="{Binding HasOptions, Converter={StaticResource BoolToVis}}" Focusable="False">
+                            <ItemsControl ItemsSource="{Binding Options}" IsEnabled="{Binding CanAnswer}" Margin="0,6,0,4" Visibility="{Binding HasOptions, Converter={StaticResource BoolToVis}}" Focusable="False">
                                 <ItemsControl.ItemTemplate>
                                     <!-- An answer button: as wide as the card, text left, 2 px between buttons (FR.23.26); the recommendation is an accent button, like Send answers and Send (FR.23.28). -->
                                     <DataTemplate DataType="{x:Type vm:FocusOptionViewModel}">
@@ -199,7 +202,7 @@
                             </ItemsControl>
 
                             <!-- questionnaire (FR.23.35): the questions with their recommended answers pre-filled, then the note -->
-                            <ItemsControl ItemsSource="{Binding Questions}" ItemTemplate="{StaticResource QuestionTemplate}" Margin="0,2,0,6" Focusable="False"
+                            <ItemsControl ItemsSource="{Binding Questions}" ItemTemplate="{StaticResource QuestionTemplate}" Margin="0,2,0,6" Focusable="False" IsEnabled="{Binding CanAnswer}"
                                           Visibility="{Binding HasQuestions, Converter={StaticResource BoolToVis}}" />
                             <TextBlock Text="{Binding NoteLabel}" Margin="0,0,0,2" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                        Visibility="{Binding HasQuestions, Converter={StaticResource BoolToVis}}" />
@@ -207,7 +210,7 @@
                             <!-- free-text answer: a 2 px accent border and a resize grip at the bottom right (FR.23.28) -->
                             <Border x:Name="ReplyFrame" BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}">
                                 <Grid>
-                                    <TextBox x:Name="ReplyBox" Text="{Binding ReplyText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="600" v:FocusGuardInput.IsGuarded="True"
+                                    <TextBox x:Name="ReplyBox" IsEnabled="{Binding CanAnswer}" Text="{Binding ReplyText, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="600" v:FocusGuardInput.IsGuarded="True"
                                              BorderThickness="0" VerticalScrollBarVisibility="Auto" ToolTip="Your answer; sent with Reply or Send answers" AutomationProperties.Name="Your answer" />
                                     <Thumb x:Name="ReplyGrip" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="14" Height="14" Cursor="SizeNWSE"
                                            DragDelta="OnReplyGripDragDelta" ToolTip="Drag to resize" AutomationProperties.Name="Resize the answer box">
@@ -220,7 +223,7 @@
                                 </Grid>
                             </Border>
                             <!-- FR.23.45: a questionnaire can be sent untouched, so only a tick by the user lets it go -->
-                            <CheckBox Content="I'm ready to send answers" IsChecked="{Binding IsReadyToSend, Mode=TwoWay}" Margin="0,8,0,0"
+                            <CheckBox Content="I'm ready to send answers" IsChecked="{Binding IsReadyToSend, Mode=TwoWay}" IsEnabled="{Binding CanAnswer}" Margin="0,8,0,0"
                                       AutomationProperties.Name="I'm ready to send answers" Visibility="{Binding HasQuestions, Converter={StaticResource BoolToVis}}" />
                             <DockPanel Margin="0,8,0,0">
                                 <Button DockPanel.Dock="Right" Command="{Binding DismissCommand}" Content="{Binding CloseText}" ToolTip="Closes the item without sending anything" />

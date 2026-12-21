@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using TessynDesktop.Client;
 using TessynDesktop.Models;
 using TessynDesktop.Models.Remote;
@@ -104,13 +104,16 @@ public sealed partial class FakeTessynClient : ITessynClient
 
 	public Exception? TurnStopException { get; set; }
 
+	/// <summary>What <c>turn.stop</c> answers.</summary>
+	public SessionStopResult TurnStopResult { get; set; } = new(true);
+
 	public Task<SessionStopResult> TurnStopAsync(string nodeId, CancellationToken cancellationToken = default)
 	{
 		Record($"turn.stop:{nodeId}");
 		if (TurnStopException != null)
 			throw TurnStopException;
 
-		return Task.FromResult(new SessionStopResult(true));
+		return Task.FromResult(TurnStopResult);
 	}
 
 	public void RaiseTurnStarted(string nodeId, string turnId, string? clientRequestId = null) => RaiseNotification(RemoteProtocol.TurnStream.StartedEvent, new TurnStartedPayload(nodeId, turnId, clientRequestId));

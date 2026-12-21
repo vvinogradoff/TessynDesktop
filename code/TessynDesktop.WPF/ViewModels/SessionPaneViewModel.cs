@@ -69,7 +69,6 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 	private string _stateText = string.Empty;
 
 	[ObservableProperty]
-	[NotifyCanExecuteChangedFor(nameof(StopCommand))]
 	private bool _isRunning;
 
 	[ObservableProperty]
@@ -161,6 +160,7 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		_surface.FindStepRequested += OnFindStepRequested;
 		_surface.FindStatusChanged += OnFindStatusChanged;
 		_surface.PageRestarted += OnPageRestarted;
+		_surface.QueueClicked += OnQueueClicked;
 	}
 
 	/// <summary>The session tag chips of the header.</summary>
@@ -182,6 +182,7 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		await _expandTask;
 		await _findTask;
 		await _handoffTask;
+		await _queueTask;
 		await _appendTask;   // an on-demand page can start a catch-up append while it completes
 	}
 
@@ -230,6 +231,9 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		StateText = string.Empty;
 		IsFavoriteKnown = false;
 		ResetRunningForOpen();
+		if (switching)
+			ResetQueue();
+		_ = RequestQueue();
 		ResetSelectionForOpen();
 		ResetAuthForOpen();
 		if (switching)
@@ -331,6 +335,7 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		HasSession = false;
 		_current = null;
 		Title = string.Empty;
+		ResetQueue();
 		Tags.Clear();
 		ResetTagArea();
 		_back.Clear();
@@ -416,7 +421,10 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		ApplySelection(detail.LastUsed);
 		ApplyToolbarDetail(detail);
 		if (stateEventsAtRequest == _stateEvents)
+		{
 			SetDaemonRunning(detail.State.Running);
+			SetRunningWorkers(detail.State.RunningWorkerCount ?? 0);
+		}
 		Tags.Clear();
 		foreach (var tag in detail.Tags)
 			Tags.Add(new SessionTagViewModel(tag, _launcher, _systemLauncher));
@@ -435,6 +443,16 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		if (notification.TryGetDraftChanged(out var draftChanged))
 		{
 			_ui.Post(() => OnDraftChanged(draftChanged));
+			return;
+		}
+
+		if (notification.TryGetSessionQueueChanged(out var queueChanged))
+		{
+			_ui.Post(() =>
+			{
+				if (queueChanged.NodeId == NodeId)
+					_ = RequestQueue();
+			});
 			return;
 		}
 
@@ -547,6 +565,7 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		ApplyAuthError(state);
 		_stateEvents++;
 		SetDaemonRunning(state.Running);
+		SetRunningWorkers(state.RunningWorkerCount ?? 0);
 	}
 
 	private void OnResynced(object? sender, ResyncedEventArgs e)
@@ -564,6 +583,7 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 			{
 				_reloadTask = ReloadAsync();
 				_ = RefreshDetailAsync(current);
+				_ = RequestQueue();
 			}
 
 			_ = LoadCatalogAsync();
@@ -852,6 +872,7 @@ public sealed partial class SessionPaneViewModel : ObservableObject, IDisposable
 		_surface.FindStepRequested -= OnFindStepRequested;
 		_surface.FindStatusChanged -= OnFindStatusChanged;
 		_surface.PageRestarted -= OnPageRestarted;
+		_surface.QueueClicked -= OnQueueClicked;
 		_surface.ViewChanged -= OnViewChanged;
 		_surface.PathClicked -= OnPathClicked;
 		_surface.PathExternalRequested -= OnPathExternalRequested;
