@@ -171,8 +171,8 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 	}
 
 	/// <inheritdoc />
-	// ISSUE.018: implemented on feat/issue018-send-now-inject
-	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default) => Task.FromResult(false);
+	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default) =>
+		_streamingManager.InjectAsync(node.NodeId, text, cancellationToken);
 
 	/// <inheritdoc />
 	public void SendCorrection(SessionNodeModel node, TurnSettings settings, string prompt)

@@ -28,8 +28,8 @@ internal sealed class FakeSessionEngine : ISessionEngine
 	public Task<EngineTurnPreparation?> PrepareTurnAsync(SessionNodeModel node, TurnSettings settings) => Task.FromResult<EngineTurnPreparation?>(null);
 	public Task RunTurnAsync(EngineTurnRequest request, IEngineEventSink sink, CancellationToken cancellationToken) => Task.CompletedTask;
 	public Task RunTurnInLiveProcessAsync(SessionNodeModel node, string prompt, IEngineEventSink sink, CancellationToken cancellationToken) => Task.CompletedTask;
-	public void SendCorrection(SessionNodeModel node, TurnSettings settings, string prompt) { }
 	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default) => Task.FromResult(false);
+	public void SendCorrection(SessionNodeModel node, TurnSettings settings, string prompt) { }
 	public Task<bool> InterruptAsync(string nodeId) => Task.FromResult(Alive.Remove(nodeId));
 	public bool IsAlive(string nodeId) => Alive.Contains(nodeId);
 

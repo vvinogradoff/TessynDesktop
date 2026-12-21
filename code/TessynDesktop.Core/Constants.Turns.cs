@@ -29,6 +29,7 @@ public static partial class Constants
 		public static class EventSubtypes
 		{
 			public const string Init = "init";
+			public const string Error = "error";
 			public const string Compact = "compact";
 			public const string TaskProgress = "task_progress";
 			public const string TaskStarted = "task_started";

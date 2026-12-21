@@ -44,6 +44,13 @@ public interface IClaudeStreamingSessionManager
 	/// </param>
 	Task SendTurnAsync(string nodeId, string userMessage, CancellationToken cancellationToken, Action<ClaudeStreamEvent>? onTurnEvent = null);
 
+	/// <summary>
+	/// FR.12.40 Send now: writes <paramref name="userMessage"/> into the running turn of the node's live process without replacing its
+	/// pending turn or observer. The turn then ends only at a <c>result</c> with no injected message outstanding. False when no process is
+	/// alive or no turn is pending, or for a manager without injection.
+	/// </summary>
+	Task<bool> InjectAsync(string nodeId, string userMessage, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
 	/// <summary>True when a streaming process is currently alive for this node.</summary>
 	bool IsAlive(string nodeId);
 

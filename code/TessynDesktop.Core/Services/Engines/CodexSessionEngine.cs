@@ -158,6 +158,10 @@ public sealed partial class CodexSessionEngine : ISessionEngine, INativeCompacti
 	public async Task<EngineTurnPreparation?> PrepareTurnAsync(SessionNodeModel node, TurnSettings settings) =>
 		new CodexTurnPreparation(await _config.BuildAsync(node).ConfigureAwait(false));
 
+	/// <summary>Codex has no injection into a running turn (FR.12.40, FR.33.12): the caller falls back to stop-and-send.</summary>
+	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default) =>
+		Task.FromResult(false);
+
 	/// <summary>Never called: <see cref="IsAlive"/> is always false, so no headless turn is redirected into a live process (FR.19.13).</summary>
 	public Task RunTurnInLiveProcessAsync(SessionNodeModel node, string prompt, IEngineEventSink sink, CancellationToken cancellationToken) =>
 		throw new NotSupportedException("A Codex session has no live process of its own; its turns run through RunTurnAsync.");
@@ -179,9 +183,6 @@ public sealed partial class CodexSessionEngine : ISessionEngine, INativeCompacti
 
 	/// <summary>Stops the session's running turn, if any (the same as <see cref="InterruptAsync"/>). The shared host stays up.</summary>
 	public void Stop(string nodeId) => CancelRunning(nodeId);
-
-	/// <inheritdoc />
-	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default) => Task.FromResult(false);
 
 	/// <summary>Kills every Codex host ("Terminate all", FR.15.5, daemon exit).</summary>
 	public void TerminateAll() => _pool.TerminateAll();
