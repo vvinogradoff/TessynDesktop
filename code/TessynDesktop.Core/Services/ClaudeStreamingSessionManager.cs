@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,6 +28,14 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		public TaskCompletionSource<bool>? PendingTurn;
 		/// <summary>Additive, per-turn observer — see <see cref="IClaudeStreamingSessionManager.SendTurnAsync"/>.</summary>
 		public Action<ClaudeStreamEvent>? TurnObserver;
+		/// <summary>One stdin writer at a time: <see cref="StreamWriter"/> does not allow concurrent writes (FR.12.40).</summary>
+		public readonly SemaphoreSlim WriteLock = new(1, 1);
+		/// <summary>FR.12.40: the uuids of injected messages the CLI has not echoed yet. Guarded by <see cref="Lock"/>.</summary>
+		public readonly HashSet<string> Injected = new(StringComparer.Ordinal);
+		/// <summary>FR.12.40: tokens and cost of the results of this turn that did not end it. Guarded by <see cref="Lock"/>.</summary>
+		public int CarriedInputTokens;
+		public int CarriedOutputTokens;
+		public double CarriedCostUsd;
 	}
 
 	private readonly ClaudeProcessLauncher _launcher;
@@ -93,15 +102,73 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 			throw new InvalidOperationException($"No streaming process is alive for node {nodeId}");
 
 		var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-		lock (handle.Lock) { handle.PendingTurn = tcs; handle.TurnObserver = onTurnEvent; }
 
-		var line = BuildStreamInputLine(userMessage);
-		_log.Debug("Writing streaming turn to node {NodeId} stdin ({Length} chars)", nodeId, userMessage.Length);
-		await handle.Process.StandardInput.WriteLineAsync(line);
-		await handle.Process.StandardInput.FlushAsync(cancellationToken);
+		// PendingTurn is set under the write lock, so an injection cannot get onto stdin ahead of the turn's own line.
+		await handle.WriteLock.WaitAsync(cancellationToken);
+		try
+		{
+			lock (handle.Lock)
+			{
+				handle.PendingTurn  = tcs;
+				handle.TurnObserver = onTurnEvent;
+				handle.Injected.Clear();
+				handle.CarriedInputTokens  = 0;
+				handle.CarriedOutputTokens = 0;
+				handle.CarriedCostUsd      = 0;
+			}
+
+			var line = BuildStreamInputLine(userMessage, Guid.NewGuid().ToString());
+			_log.Debug("Writing streaming turn to node {NodeId} stdin ({Length} chars)", nodeId, userMessage.Length);
+			await handle.Process.StandardInput.WriteLineAsync(line);
+			await handle.Process.StandardInput.FlushAsync(cancellationToken);
+		}
+		finally
+		{
+			handle.WriteLock.Release();
+		}
 
 		using var reg = cancellationToken.Register(() => tcs.TrySetCanceled());
 		await tcs.Task;
+	}
+
+	/// <inheritdoc />
+	public async Task<bool> InjectAsync(string nodeId, string userMessage, CancellationToken cancellationToken = default)
+	{
+		if (!_handles.TryGetValue(nodeId, out var handle))
+			return false;
+
+		await handle.WriteLock.WaitAsync(cancellationToken);
+		try
+		{
+			var uuid = Guid.NewGuid().ToString();
+			lock (handle.Lock)
+			{
+				if (handle.PendingTurn is not { Task.IsCompleted: false } || !IsAlive(nodeId))
+					return false;
+
+				// Recorded before the write: the echo can arrive before the write returns.
+				handle.Injected.Add(uuid);
+			}
+
+			try
+			{
+				_log.Information("Injecting a message into the running turn of node {NodeId} ({Length} chars, uuid {Uuid})", nodeId, userMessage.Length, uuid);
+				// Not cancellable from here on: a half-written line would corrupt the next one.
+				await handle.Process.StandardInput.WriteLineAsync(BuildStreamInputLine(userMessage, uuid));
+				await handle.Process.StandardInput.FlushAsync(CancellationToken.None);
+				return true;
+			}
+			catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+			{
+				_log.Warning(ex, "Failed to inject a message into the streaming process for node {NodeId}", nodeId);
+				lock (handle.Lock) handle.Injected.Remove(uuid);
+				return false;
+			}
+		}
+		finally
+		{
+			handle.WriteLock.Release();
+		}
 	}
 
 	public ModelRoute? GetRoute(string nodeId) =>
@@ -161,15 +228,41 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 
 				_log.Debug("streaming stdout [{NodeId}]: {Line}", nodeId, line);
 
-				foreach (var evt in ClaudeStreamEventParser.ParseEvents(line))
+				if (ClaudeStreamEventParser.TryParseReplayedUuid(line) is { } echoed)
 				{
-					handle.OnEvent(evt);
+					lock (handle.Lock)
+					{
+						if (handle.Injected.Remove(echoed))
+							_log.Debug("Injected message {Uuid} delivered to node {NodeId}", echoed, nodeId);
+					}
+				}
 
-					Action<ClaudeStreamEvent>? observer;
-					lock (handle.Lock) observer = handle.TurnObserver;
-					observer?.Invoke(evt);
+				foreach (var parsed in ClaudeStreamEventParser.ParseEvents(line))
+				{
+					var evt = parsed;
+					if (evt.Type == Constants.Turns.EventTypes.Result)
+					{
+						if (HoldsResult(handle, evt))
+						{
+							_log.Information("Result of node {NodeId} does not end the turn: an injected message is outstanding", nodeId);
+							// The result is withheld, so its error text reaches the transcript as a system error instead of being lost.
+							if (evt.IsError && !string.IsNullOrWhiteSpace(evt.Content))
+								Deliver(handle, new ClaudeStreamEvent
+								{
+									Type    = Constants.Turns.EventTypes.System,
+									Subtype = Constants.Turns.EventSubtypes.Error,
+									IsError = true,
+									Content = evt.Content,
+								});
+							continue;
+						}
 
-					if (evt.Type == "result")
+						evt = WithCarriedUsage(handle, evt);
+					}
+
+					Deliver(handle, evt);
+
+					if (evt.Type == Constants.Turns.EventTypes.Result)
 					{
 						TaskCompletionSource<bool>? pending;
 						lock (handle.Lock) { pending = handle.PendingTurn; handle.PendingTurn = null; handle.TurnObserver = null; }
@@ -198,6 +291,64 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		}
 	}
 
+	/// <summary>Hands one event to the process's primary callback and then to the turn's observer.</summary>
+	private static void Deliver(Handle handle, ClaudeStreamEvent evt)
+	{
+		handle.OnEvent(evt);
+
+		Action<ClaudeStreamEvent>? observer;
+		lock (handle.Lock) observer = handle.TurnObserver;
+		observer?.Invoke(evt);
+	}
+
+	/// <summary>
+	/// FR.12.40: a result that arrives while an injected message has not been echoed yet does not end the turn (the CLI runs the message as a
+	/// follow-on turn). Its usage and cost are kept for the result that does.
+	/// </summary>
+	private static bool HoldsResult(Handle handle, ClaudeStreamEvent result)
+	{
+		lock (handle.Lock)
+		{
+			if (handle.PendingTurn == null || handle.Injected.Count == 0)
+				return false;
+
+			handle.CarriedInputTokens  += result.InputTokens;
+			handle.CarriedOutputTokens += result.OutputTokens;
+			handle.CarriedCostUsd       = Math.Max(handle.CarriedCostUsd, result.CostUsd);
+			return true;
+		}
+	}
+
+	/// <summary>
+	/// The result that ends the turn, with the tokens of the withheld results added. <c>usage</c> counts one CLI turn, so tokens are summed;
+	/// <c>total_cost_usd</c> is cumulative for the process, so the latest value already holds the earlier ones and is not summed.
+	/// </summary>
+	private static ClaudeStreamEvent WithCarriedUsage(Handle handle, ClaudeStreamEvent result)
+	{
+		lock (handle.Lock)
+		{
+			if (handle.CarriedInputTokens == 0 && handle.CarriedOutputTokens == 0 && handle.CarriedCostUsd == 0)
+				return result;
+
+			var merged = new ClaudeStreamEvent
+			{
+				Type         = result.Type,
+				Subtype      = result.Subtype,
+				SessionId    = result.SessionId,
+				IsError      = result.IsError,
+				Content      = result.Content,
+				InputTokens  = result.InputTokens + handle.CarriedInputTokens,
+				OutputTokens = result.OutputTokens + handle.CarriedOutputTokens,
+				CostUsd      = Math.Max(result.CostUsd, handle.CarriedCostUsd),
+				Timestamp    = result.Timestamp,
+			};
+			handle.CarriedInputTokens  = 0;
+			handle.CarriedOutputTokens = 0;
+			handle.CarriedCostUsd      = 0;
+			return merged;
+		}
+	}
+
 	private async Task DrainStderrAsync(string nodeId, Handle handle)
 	{
 		try
@@ -215,11 +366,12 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		}
 	}
 
-	private static string BuildStreamInputLine(string text)
+	private static string BuildStreamInputLine(string text, string uuid)
 	{
 		var payload = new
 		{
 			type = "user",
+			uuid,
 			message = new
 			{
 				role = "user",
@@ -234,7 +386,8 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		// --input-format stream-json keeps stdin open for multiple turns (FR.19.2) — verified
 		// against the installed CLI (Stage 1 spike) to not exit after emitting a result event,
 		// unlike the default text input format used by One-shot Mode.
-		var args = "--input-format stream-json --output-format stream-json --verbose --dangerously-skip-permissions -p";
+		// --replay-user-messages echoes every stdin line with its uuid, which tells an injected message apart (FR.12.40).
+		var args = "--input-format stream-json --output-format stream-json --verbose --dangerously-skip-permissions --replay-user-messages -p";
 		if (!string.IsNullOrEmpty(p.SessionId))
 			args += $" --resume {p.SessionId}";
 		if (!string.IsNullOrEmpty(p.Model))

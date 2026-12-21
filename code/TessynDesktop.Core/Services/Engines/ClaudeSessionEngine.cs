@@ -170,6 +170,10 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 	}
 
 	/// <inheritdoc />
+	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default) =>
+		_streamingManager.InjectAsync(node.NodeId, text, cancellationToken);
+
+	/// <inheritdoc />
 	public void SendCorrection(SessionNodeModel node, TurnSettings settings, string prompt)
 	{
 		// Like headless turns (FR.19.11), a mid-run correction always spawns a one-shot --resume process against the Claude session

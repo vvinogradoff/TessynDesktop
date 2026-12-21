@@ -56,6 +56,13 @@ public interface ISessionEngine
 	/// </summary>
 	Task RunTurnInLiveProcessAsync(SessionNodeModel node, string prompt, IEngineEventSink sink, CancellationToken cancellationToken);
 
+	/// <summary>
+	/// FR.12.40 Send now: writes <paramref name="text"/> as a user message into the running turn of the node's live Persistent Session
+	/// Process, without stopping it. False when that is not possible (no live process, no turn pending, or an engine without injection);
+	/// the caller then falls back to stop-and-send.
+	/// </summary>
+	Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default);
+
 	/// <summary>Sends a mid-run correction (fire and forget). Only the conversation id it returns is kept; nothing is written or shown.</summary>
 	void SendCorrection(SessionNodeModel node, TurnSettings settings, string prompt);
 
