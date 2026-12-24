@@ -127,7 +127,7 @@ public sealed class SendNowInjectionTests : IDisposable
 		Assert.Single(_h.Files.Completions);
 		Assert.Equal(["first answer", "following on", "saw: BANANA"], Entries(Constants.SessionFile.RoleAssistant));
 		Assert.Contains(_progress.Items.OfType<TurnDeltaProgress>(), d => d.Text == "saw: BANANA");
-		// Tokens of both CLI results are summed; total_cost_usd is cumulative for the process, so the last one is the cost.
+		// Tokens of both CLI results are summed; total_cost_usd is cumulative for the process (0.11, then 0.15): the turn's cost is the difference across both results, 0.15 on a new process (ISSUE.019).
 		var usage = Assert.Single(_progress.Items.OfType<TurnUsageProgress>());
 		Assert.Equal((16, 29, 0.15), (usage.InputTokens, usage.OutputTokens, usage.CostUsd));
 	}

@@ -101,6 +101,24 @@ internal sealed class FakeClaudeCli : IDisposable
 				Add-Content -Encoding UTF8 $stdinLog $line
 				$text = [string]($line | ConvertFrom-Json).message.content[0].text
 				Write-Output ('{"isReplay":true,' + $line.Substring(1))
+				if ($mode[0] -eq 'cumulative') {
+					# ISSUE.019: the process reports a running total_cost_usd. A line's text is the total to report; "F:a,b" is a turn with an injected
+					# message: the line after it is read, result a comes before its echo, result b (after the release file) ends the turn.
+					if ($text.StartsWith('F:')) {
+						$costs = $text.Substring(2).Split(',')
+						Write-Output '{"type":"assistant","message":{"content":[{"type":"text","text":"first answer"}]}}'
+						$more = [Console]::In.ReadLine()
+						Add-Content -Encoding UTF8 $stdinLog $more
+						Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":1,"output_tokens":2},"total_cost_usd":' + $costs[0] + '}')
+						Write-Output ('{"isReplay":true,' + $more.Substring(1))
+						while (-not (Test-Path (Join-Path $PSScriptRoot 'release'))) { Start-Sleep -Milliseconds 50 }
+						Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":3,"output_tokens":4},"total_cost_usd":' + $costs[1] + '}')
+					} else {
+						Write-Output '{"type":"assistant","message":{"content":[{"type":"text","text":"ok"}]}}'
+						Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":1,"output_tokens":2},"total_cost_usd":' + $text + '}')
+					}
+					continue
+				}
 				if (-not $first) {
 					Write-Output ('{"type":"assistant","message":{"content":[{"type":"text","text":"next answer"}]}}')
 					Write-Output ('{"type":"result","subtype":"success","session_id":"' + $sid + '","usage":{"input_tokens":1,"output_tokens":2},"total_cost_usd":0.2}')
