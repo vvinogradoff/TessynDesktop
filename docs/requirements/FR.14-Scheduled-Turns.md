@@ -60,3 +60,17 @@ The application allows any session to schedule a future turn against itself or a
 | Existing | Amended by | Change |
 |---|---|---|
 | FR.14.7 Missed fire policy, FR.14.8 Schedule persistence | FR.36.3, FR.36.4 | A schedule or mailbox turn interrupted mid-run is delivered again by FR.36. Its row is gone, but the journal keeps the composed prompt. |
+
+## Amendments and additions (Daemon port, ISSUE.020, 2026-12-23) — accepted (A11, 2026-12-24)
+
+Background and root cause: [ISSUE.020](/docs/issues/ISSUE.020.daemon-port-reserved-by-windows.md).
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.14.1 In-process MCP server ("The port is persisted in `appsettings.json` (`AgentMcpPort`); 0 means a free port is chosen at startup.") | FR.14.14 | Proposed text: "The port is persisted in `appsettings.json` (`AgentMcpPort`) as the **preferred** port. When it is 0 or cannot be opened, another port is chosen at startup and saved (FR.14.14)." The rest of FR.14.1 is unchanged. |
+
+**FR.14.14 — Choosing the listener port:**
+- **Preferred port first.** The daemon opens the saved port when it can, so the address stays the same between runs.
+- **Fallback.** When the saved port cannot be opened for any reason (in use, or reserved by Windows), the daemon logs a warning with the port and the reason, tries other ports a limited number of times, and saves the one that opened. No user action is needed.
+- **Range.** A newly chosen port is below 49152, outside the default Windows dynamic port range, where Windows reserves blocks that can change at each boot. A saved port that still opens is kept, whatever its range.
+- **Only a live address is published.** `daemon.json` and the agents' MCP configs name a port only while the listener is open on it. When no port opens, the daemon logs an error, removes a `daemon.json` left by an earlier run, and publishes nothing.
