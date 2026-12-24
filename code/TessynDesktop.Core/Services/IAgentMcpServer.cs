@@ -11,7 +11,7 @@ namespace TessynDesktop.Services;
 /// <remarks>Created by Claude</remarks>
 public interface IAgentMcpServer
 {
-	/// <summary>Port the server is listening on. 0 until <see cref="Start"/> completes.</summary>
+	/// <summary>Port the server is listening on. 0 unless the listener is open (FR.14.14): before <see cref="Start"/> and when no port could be opened.</summary>
 	int Port { get; }
 
 	/// <summary>

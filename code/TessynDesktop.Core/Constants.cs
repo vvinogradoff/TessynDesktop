@@ -885,6 +885,13 @@ SESSION TRANSCRIPT TO COMPACT:
 	/// <summary>Constants for the agent MCP server and orchestration guardrails (FR.14, FR.15).</summary>
 	public static class Agent
 	{
+		/// <summary>First port of the default Windows dynamic range; a newly chosen listener port is below it (FR.14.14).</summary>
+		public const int DynamicPortRangeStart = 49152;
+		/// <summary>Lowest port a newly chosen listener port may take (FR.14.14).</summary>
+		public const int NewPortRangeStart     = 20000;
+		/// <summary>How many other ports the daemon tries when the saved port cannot be opened (FR.14.14).</summary>
+		public const int PortFallbackAttempts  = 20;
+
 		public const string McpServerName        = "cmx";
 		public const string McpConfigFolderName  = "mcp";
 		public const string McpConfigFileName    = "mcp-config.json";
