@@ -29,7 +29,10 @@ public sealed class ClaudeStreamEvent
 	/// <summary>Output token count from the result event usage object (FR.17.1). 0 if not present.</summary>
 	public int OutputTokens { get; init; }
 
-	/// <summary>Total cost in USD from the result event (FR.17.1). 0 if not present.</summary>
+	/// <summary>
+	/// Cost in USD of the result event (FR.17.1). 0 if not present. The parser sets the CLI's <c>total_cost_usd</c>, which in a streaming process is
+	/// the running total of the process; the streaming session manager replaces it with the cost of the turn (ISSUE.019).
+	/// </summary>
 	public double CostUsd { get; init; }
 
 	/// <summary>For tool_use and tool_result events (P1.I): the id that pairs a call with its result.</summary>
@@ -63,4 +66,27 @@ public sealed class ClaudeStreamEvent
 	public string? TaskStatus { get; init; }
 
 	public DateTimeOffset Timestamp { get; init; } = DateTimeOffset.UtcNow;
+
+	/// <summary>A copy of this event that reports <paramref name="costUsd"/> as its cost, everything else unchanged.</summary>
+	public ClaudeStreamEvent WithCost(double costUsd) => new()
+	{
+		Type            = Type,
+		Subtype         = Subtype,
+		Content         = Content,
+		SessionId       = SessionId,
+		IsError         = IsError,
+		InputTokens     = InputTokens,
+		OutputTokens    = OutputTokens,
+		CostUsd         = costUsd,
+		ToolUseId       = ToolUseId,
+		ToolName        = ToolName,
+		ToolSummary     = ToolSummary,
+		ToolIsError     = ToolIsError,
+		ApiError        = ApiError,
+		QuotaRejected   = QuotaRejected,
+		BackgroundTasks = BackgroundTasks,
+		TaskId          = TaskId,
+		TaskStatus      = TaskStatus,
+		Timestamp       = Timestamp,
+	};
 }

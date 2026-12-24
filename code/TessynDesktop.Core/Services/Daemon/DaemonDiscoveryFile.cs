@@ -65,6 +65,29 @@ public sealed class DaemonDiscoveryFile
 		}
 	}
 
+	/// <summary>FR.14.14: publishes the file for an open listener (<paramref name="port"/> &gt; 0); with none, removes a file an earlier run left behind.</summary>
+	public void Publish(int port)
+	{
+		if (port > 0)
+			Write(port);
+		else
+			Remove();
+	}
+
+	/// <summary>Deletes a file left by an earlier run, whatever run it names (FR.14.14: no listener opened, so nothing may be published).</summary>
+	public void Remove()
+	{
+		try
+		{
+			if (File.Exists(FilePath))
+				File.Delete(FilePath);
+		}
+		catch (Exception ex)
+		{
+			_log.Warning(ex, "DaemonDiscoveryFile: could not remove {Path}", FilePath);
+		}
+	}
+
 	/// <summary>Deletes the file on a clean exit, but only when it still describes this run (a newer instance may have replaced it).</summary>
 	public void Clear()
 	{

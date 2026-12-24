@@ -41,6 +41,11 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		public int CarriedInputTokens;
 		public int CarriedOutputTokens;
 		public double CarriedCostUsd;
+		/// <summary>
+		/// ISSUE.019: the <c>total_cost_usd</c> of the last result this process reported. The CLI's value is the running total of the process, so a
+		/// turn costs the difference. A new process (a new handle) starts from 0. Guarded by <see cref="Lock"/>.
+		/// </summary>
+		public double LastTotalCostUsd;
 	}
 
 	private readonly ClaudeProcessLauncher _launcher;
@@ -282,6 +287,8 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 			var evt = parsed;
 			if (evt.Type == Constants.Turns.EventTypes.Result)
 			{
+				evt = WithOwnCost(nodeId, handle, evt);
+
 				if (HoldsResult(handle, evt))
 				{
 					_log.Information("Result of node {NodeId} does not end the turn: an injected message is outstanding", nodeId);
@@ -305,6 +312,38 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 			if (evt.Type == Constants.Turns.EventTypes.Result)
 				CompleteTurn(handle);
 		}
+	}
+
+	/// <summary>
+	/// ISSUE.019: the CLI's <c>total_cost_usd</c> is the running total of the process, so the cost of one result is the difference to the total
+	/// the process reported before. A result without a total (0) adds nothing. A total below the previous one means a process this manager did
+	/// not see being replaced: it is taken as is and logged.
+	/// </summary>
+	private static ClaudeStreamEvent WithOwnCost(string nodeId, Handle handle, ClaudeStreamEvent result)
+	{
+		var total = result.CostUsd;
+		if (total <= 0)
+			return result.WithCost(0);
+
+		double cost;
+		lock (handle.Lock)
+		{
+			var previous = handle.LastTotalCostUsd;
+			if (total < previous)
+			{
+				_log.Warning("Node {NodeId}: the process's total cost went down ({Previous} -> {Total}); taking the new value as the cost of the turn",
+					nodeId, previous, total);
+				cost = total;
+			}
+			else
+			{
+				cost = total - previous;
+			}
+
+			handle.LastTotalCostUsd = total;
+		}
+
+		return result.WithCost(cost);
 	}
 
 	/// <summary>
@@ -420,14 +459,14 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 
 			handle.CarriedInputTokens  += result.InputTokens;
 			handle.CarriedOutputTokens += result.OutputTokens;
-			handle.CarriedCostUsd       = Math.Max(handle.CarriedCostUsd, result.CostUsd);
+			handle.CarriedCostUsd      += result.CostUsd;
 			return true;
 		}
 	}
 
 	/// <summary>
-	/// The result that ends the turn, with the tokens of the withheld results added. <c>usage</c> counts one CLI turn, so tokens are summed;
-	/// <c>total_cost_usd</c> is cumulative for the process, so the latest value already holds the earlier ones and is not summed.
+	/// The result that ends the turn, with the tokens and the cost of the withheld results added. <c>usage</c> counts one CLI turn, so tokens are
+	/// summed; the cost of each result is already its own share of the process's running total (<see cref="WithOwnCost"/>), so costs are summed too.
 	/// </summary>
 	private static ClaudeStreamEvent WithCarriedUsage(Handle handle, ClaudeStreamEvent result)
 	{
@@ -445,7 +484,7 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 				Content      = result.Content,
 				InputTokens  = result.InputTokens + handle.CarriedInputTokens,
 				OutputTokens = result.OutputTokens + handle.CarriedOutputTokens,
-				CostUsd      = Math.Max(result.CostUsd, handle.CarriedCostUsd),
+				CostUsd      = result.CostUsd + handle.CarriedCostUsd,
 				Timestamp    = result.Timestamp,
 			};
 			handle.CarriedInputTokens  = 0;

@@ -71,6 +71,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	private HttpListener?            _listener;
 	private CancellationTokenSource? _cts;
 	private int                      _port;
+	private readonly Func<IEnumerable<int>> _newPortSource;
 
 	public int Port => _port;
 
@@ -101,8 +102,10 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		TessynDesktop.Services.ApiModels.IApiModelRegistry? apiModels = null,
 		TessynDesktop.Services.ApiModels.IApiModelGateway? apiGateway = null,
 		IOrchestrationPolicy? orchestrationPolicy = null,
-		Lazy<ISessionStopService>? stopService = null)
+		Lazy<ISessionStopService>? stopService = null,
+		Func<IEnumerable<int>>? newPortSource = null)
 	{
+		_newPortSource = newPortSource ?? RandomNewPorts;
 		// The daemon passes its one stop service; a host without one gets the cancelling parts over the turn service.
 		_stop          = stopService ?? new Lazy<ISessionStopService>(() => new SessionStopService(registry, turnService.Value, settings: appSettings, files: fileService, attention: attention));
 		_policy        = orchestrationPolicy;
@@ -142,23 +145,50 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		if (_listener != null)
 			return;
 
-		// Bind to a free port; save it so per-node config files can reference it.
-		_port = _appSettings.Settings.AgentMcpPort > 0
-			? _appSettings.Settings.AgentMcpPort
-			: FindFreePort();
+		// FR.14.14: the saved port first; when it cannot be opened, a limited number of other ports. Each attempt is made with
+		// HttpListener itself, because a TcpListener probe succeeds on ports HttpListener cannot open (ISSUE.020).
+		var saved  = _appSettings.Settings.AgentMcpPort;
+		var tried  = new List<int>();
+		var opened = 0;
 
-		try
+		if (saved > 0)
 		{
-			_listener = new HttpListener();
-			_listener.Prefixes.Add($"http://127.0.0.1:{_port}/");
-			_listener.Start();
+			tried.Add(saved);
+			if (TryOpen(saved, out var savedListener, out var savedError))
+			{
+				_listener = savedListener;
+				opened    = saved;
+			}
+			else
+			{
+				_log.Warning("AgentMcpServer: the saved port {Port} cannot be opened ({Reason}); trying other ports", saved, savedError);
+			}
 		}
-		catch (Exception ex)
+
+		if (_listener == null)
 		{
-			_log.Error(ex, "AgentMcpServer: failed to start listener on port {Port}", _port);
-			_listener = null;
+			foreach (var candidate in _newPortSource().Take(Constants.Agent.PortFallbackAttempts).Where(p => p != saved).Distinct())
+			{
+				tried.Add(candidate);
+				if (TryOpen(candidate, out var listener, out var error))
+				{
+					_listener = listener;
+					opened    = candidate;
+					break;
+				}
+				_log.Debug("AgentMcpServer: port {Port} cannot be opened ({Reason})", candidate, error);
+			}
+		}
+
+		if (_listener == null)
+		{
+			// Port stays 0: nothing is published (daemon.json is removed by the host, configs leave out cmx).
+			_port = 0;
+			_log.Error("AgentMcpServer: no listener port could be opened; ports tried: {Ports}. The agent tools and the client connection are unavailable", string.Join(", ", tried));
 			return;
 		}
+
+		_port = opened;
 
 		// Persist the actual port so config files survive restarts on the same port.
 		if (_appSettings.Settings.AgentMcpPort != _port)
@@ -2345,13 +2375,32 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 
 	// ── Port selection ────────────────────────────────────────────────────────
 
-	private static int FindFreePort()
+	/// <summary>Opens an <see cref="HttpListener"/> on <paramref name="port"/>; the open listener is the probe (FR.14.14).</summary>
+	private static bool TryOpen(int port, out HttpListener? listener, out string? error)
 	{
-		var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
-		listener.Start();
-		var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-		listener.Stop();
-		return port;
+		var candidate = new HttpListener();
+		try
+		{
+			candidate.Prefixes.Add($"http://127.0.0.1:{port}/");
+			candidate.Start();
+			listener = candidate;
+			error    = null;
+			return true;
+		}
+		catch (Exception ex)
+		{
+			try { candidate.Close(); } catch { /* best effort */ }
+			listener = null;
+			error    = ex.Message;
+			return false;
+		}
+	}
+
+	/// <summary>Random ports below the Windows dynamic range (FR.14.14); endless, the caller takes a limited number.</summary>
+	private static IEnumerable<int> RandomNewPorts()
+	{
+		while (true)
+			yield return Random.Shared.Next(Constants.Agent.NewPortRangeStart, Constants.Agent.DynamicPortRangeStart);
 	}
 
 	// ── Nested orchestration data types ──────────────────────────────────────

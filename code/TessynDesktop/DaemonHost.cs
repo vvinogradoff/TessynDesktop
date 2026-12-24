@@ -100,8 +100,8 @@ public sealed class DaemonHost
 			var mcpServer = Services.GetRequiredService<IAgentMcpServer>();
 			mcpServer.Start();
 			// Publish endpoint, pid and run id for client processes (the token stays in its DPAPI file).
-			if (mcpServer.Port > 0)
-				Services.GetRequiredService<DaemonDiscoveryFile>().Write(mcpServer.Port);
+			// FR.14.14: only a live address is published; with no open listener a file left by an earlier run is removed.
+			Services.GetRequiredService<DaemonDiscoveryFile>().Publish(mcpServer.Port);
 			Services.GetRequiredService<ISchedulerService>().Start();
 			Services.GetRequiredService<ISkillProvisioningService>().ProvisionAll();
 			// FR.33.2: the GPT catalog from its cache, refreshed in the background when it is older than 24 hours.
