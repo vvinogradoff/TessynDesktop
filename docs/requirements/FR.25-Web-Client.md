@@ -294,3 +294,10 @@ The server adds `link.status { online, since }` and `resync`.
 | FR.25.07 What crosses the wire ("No filesystem path, `AgentToken`, `ClaudeSessionId`, `TdcpToken`, profile config directory, Telegram token or file name is ever sent") | FR.34.26 | Add: no API key, key name, endpoint URL, provider model name or gateway token is ever sent. `catalog.get` carries an API model's id, display name, provider, engine and efforts only. |
 | FR.25.23 Settings sheet ("The choices for model and profile come from `catalog.get`") | FR.34.25 | The Model select has an **API** group after Local. |
 | FR.25.33 per-turn model | FR.34.25 | A per-turn `api:` id is validated as in FR.34.22 and refused as in FR.34.23. |
+
+## Amendments and additions (ISSUE.018, 2026-12-21)
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.25.06 Link token and allowlists ("the 21 methods of FR.25.31"), FR.25.31 Remote API v1 ("Only these 21 are reachable through the relay") | FR.12.38–FR.12.40, FR.23.19, and the earlier additions listed here | The relay now reaches **31** methods; both allowlists (server and daemon) carry the same 31. Added since v1: `file.read`, `file.preview` (FR.26), `attachment.list` (FR.31), `session.switchProfile`, `session.queue.get`, `session.queue.remove`, `session.queue.sendNow`, `session.queue.deliver`, `session.queue.discard` (FR.12.40), and `draft.get` (FR.23.19). |
+| FR.25.31 `draft.get` | FR.23.19, ISSUE.018 | Remote-callable **only with `itemId`**: the reply draft of an open Focus item of that session, so an answer handed back by Stop or Remove shows on every client. Without `itemId` (the session's composer draft), and for a closed or unknown item, the relay gets `-32601` / `-32602`. `draft.set` and `draft.delete` stay loopback only. |
