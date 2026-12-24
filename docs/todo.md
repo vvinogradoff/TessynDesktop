@@ -1021,7 +1021,8 @@ Requirements: FR.23 in `docs/requirements.md` (design approved by the Architect 
 - [DONE] ISSUE.018 — Stop ends everything a session has in flight (FR.12.38–FR.12.40, FR.15.25; UC.ST.01, TC.ST.01): queued turns not sent and listed, Focus items reopened, deliveries and schedules held, cascade to workers, queue strip with Send now (injection into a streaming turn), `stop_session` parity. Merged to master `6e84094b` (2026-12-21); full WPF E2E 229/229 (`8b2f27d3`), then 228/229 with `TC_PW_98` a load flake that passed alone. Follow-up in the same merge: Tessyn Web reads Focus reply drafts (`draft.get` with `itemId`) and the notice says "N held until your next message".
   - [DONE] Tessyn Web deploy (web server allowlist and SPA) 2026-12-21; the desktop daemon picks up the change after the WPF restart (FR.32.3).
   - [ ] FR.25.06 / FR.25.31: the remote method count (the web server allowlist now has 31 entries, `draft.get` with `itemId` among them) — for the Architect.
-- [ ] ISSUE.019 — streaming mode reports the process's running cost per turn instead of the turn's own (FR.17.1, FR.19). To fix after ISSUE.018.
+- [DONE] ISSUE.019 — streaming mode reports the process's running cost per turn instead of the turn's own (FR.17.1, FR.19). Fixed in the streaming manager (per-process baseline, injected turns summed once); merged to master `72faeb6b` (2026-12-24). Past session data not corrected.
+- [DONE] ISSUE.020 — the daemon ran without its listener when Windows had reserved the saved port (FR.14.1 amendment, FR.14.14): preferred port first, up to 20 fallbacks below 49152, `Port` 0 and no `daemon.json` when none opens. Merged to master `72faeb6b` (2026-12-24); WPF E2E 229/229 (`963abcc6`).
 
 ---
 
@@ -1495,6 +1496,6 @@ Fixed 2026-12-04, test-only, and merged with FR.36 as `351fcac1`. Three clean ru
 ## Follow-ups found during FR.36 and ISSUE.017 (proposals, approved for the list in A18, 2026-12-04; nothing built)
 
 - [ ] `PendingReleaseStore.Read()` keeps the pending-release marker on a transient `IOException`. Today any `IOException` deletes it, so a short lock by a scanner or indexer loses a pending release. Delete only on an empty marker or a JSON error, and retry the read on an `IOException` (FR.35).
-- [ ] `AgentMcpServer.Start` reports a failed port bind instead of keeping `Port` set and returning silently. Expose the listening state or throw; better, bind port 0 and read the port back (FR.15).
+- [DONE] `AgentMcpServer.Start` reports a failed port bind instead of keeping `Port` set and returning silently. Expose the listening state or throw; better, bind port 0 and read the port back (FR.15).
 - [ ] `list_models` hides embedding-only Ollama models (for example `nomic-embed-text`), which are offered as workers today. Filter by the model's capabilities (FR.16.14).
 - [ ] A lean instruction block for small local models. `ornith:9b` answered the instruction block instead of a one-line task in TC.DOM.43 and TC.DOM.44 (FR.11, FR.16).
