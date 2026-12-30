@@ -133,7 +133,7 @@ public sealed class FileAccessService : IFileAccessService
 		if (length is < 1)
 			throw new TdcpInvalidParamsException("'length' must be at least 1");
 
-		var (nodeId, storedPath, grantedByRef, isAttachment) = ResolveHandle(handle, transport);
+		var (nodeId, storedPath, grantedByRef, isAttachment) = ResolveHandle(handle);
 		var workingDirectory = _registry.FindModelByNodeId(nodeId)?.WorkingDirectory ?? string.Empty;
 
 		// A path from a ledger written by an older version is checked like any other before it touches the disk.
@@ -172,7 +172,7 @@ public sealed class FileAccessService : IFileAccessService
 			data, eof);
 	}
 
-	private (string NodeId, string FullPath, bool GrantedByRef, bool IsAttachment) ResolveHandle(string handle, TdcpTransport transport)
+	private (string NodeId, string FullPath, bool GrantedByRef, bool IsAttachment) ResolveHandle(string handle)
 	{
 		if (_previews.TryGetValue(handle, out var preview))
 		{
@@ -186,8 +186,7 @@ public sealed class FileAccessService : IFileAccessService
 		if (_attachments != null && _attachments.TryResolve(handle, out var attachmentNode, out var attachmentPath))
 			return (attachmentNode, attachmentPath, true, true);
 
-		// A client on this PC opens the files of closed items too (FR.23.29); the relay only until the grace period ends.
-		var reference = _attention.FindFileRef(handle, includeClosed: transport == TdcpTransport.Loopback);
+		var reference = _attention.FindFileRef(handle);
 		if (reference is { Ref.AbsolutePath: { Length: > 0 } path })
 			return (reference.Value.NodeId, path, true, false);
 
@@ -284,7 +283,7 @@ public sealed class FileAccessService : IFileAccessService
 	}
 
 	private bool IsReferenced(string nodeId, string fullPath, string finalPath) =>
-		_attention.GetActiveFileRefs(nodeId).Any(r =>
+		_attention.GetFileRefs(nodeId).Any(r =>
 			string.Equals(r.AbsolutePath, fullPath, StringComparison.OrdinalIgnoreCase)
 			|| string.Equals(r.AbsolutePath, finalPath, StringComparison.OrdinalIgnoreCase));
 

@@ -492,8 +492,6 @@ SESSION TRANSCRIPT TO COMPACT:
 
 		public const int MaxPreviewHandles = 1_000;
 
-		/// <summary>Over the relay, a file reference keeps granting read access this long after its Focus item is closed. Clients on this PC have no limit (FR.23.29).</summary>
-		public static readonly System.TimeSpan RefGracePeriod = System.TimeSpan.FromMinutes(10);
 		public const string EncodingUtf8 = "utf8";
 		public const string EncodingBase64 = "base64";
 		public const string DeniedMessage = "That file cannot be read remotely.";
