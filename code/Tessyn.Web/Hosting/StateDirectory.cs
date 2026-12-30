@@ -31,6 +31,12 @@ public sealed class StateDirectory
 		return Path is null ? null : System.IO.Path.Combine(Path, fileName);
 	}
 
+	/// <summary>The name of the file that keeps the previous version of this one.</summary>
+	public static string BackupOf(string fileName)
+	{
+		return fileName + BackupExtension;
+	}
+
 	/// <summary>
 	/// Writes the file through a temp file that is flushed to the disk first, so a crash leaves the old or the new content, never a part of it.
 	/// Owner-only (mode 600) on Unix. With <paramref name="keepBackup"/> the previous version stays next to it as <c>.bak</c>.
@@ -56,7 +62,7 @@ public sealed class StateDirectory
 		}
 
 		if (keepBackup && File.Exists(path))
-			File.Copy(path, path + BackupExtension, overwrite: true);
+			File.Copy(path, BackupOf(path), overwrite: true);
 
 		File.Move(temp, path, overwrite: true);
 	}

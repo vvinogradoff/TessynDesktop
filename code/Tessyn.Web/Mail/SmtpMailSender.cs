@@ -29,6 +29,8 @@ public sealed class SmtpMailSender : IMailSender
 			BodyEncoding = Encoding.UTF8,
 		};
 		message.To.Add(new MailAddress(mail.To));
+		// The client makes none, and a mail without one looks like spam.
+		message.Headers.Add(Constants.Mail.MessageIdHeader, $"<{Guid.NewGuid():N}@{message.From.Host}>");
 		// Keeps out-of-office replies and other robots from answering.
 		message.Headers.Add(Constants.Mail.AutoSubmittedHeader, Constants.Mail.AutoSubmittedValue);
 		message.Headers.Add(Constants.Mail.SuppressHeader, Constants.Mail.SuppressValue);

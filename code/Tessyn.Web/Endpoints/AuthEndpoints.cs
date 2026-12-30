@@ -69,7 +69,7 @@ public static class AuthEndpoints
 		if (!passwordOk || !withinLimits || account?.PasswordHash is null)
 		{
 			logger.LogWarning("Failed login from {Ip}", ip);
-			return ErrorResults.Error(StatusCodes.Status401Unauthorized, Constants.Auth.InvalidCredentialsMessage, Constants.ErrorCodes.InvalidCredentials);
+			return InvalidCredentials();
 		}
 
 		throttle.Succeed(decision.Attempt!);
@@ -80,17 +80,18 @@ public static class AuthEndpoints
 				? ErrorResults.Error(StatusCodes.Status403Forbidden, Constants.Auth.SuspendedMessage, Constants.ErrorCodes.Suspended)
 				: ErrorResults.Error(StatusCodes.Status403Forbidden, Constants.Auth.NotApprovedMessage, Constants.ErrorCodes.NotApproved);
 
-		var now = time.GetUtcNow();
-		account = accounts.Update(account.Id, a => a with { LastSignInUtc = now }) ?? account;
+		if (session.RecordSignIn(account) is not { } signedIn)
+			return InvalidCredentials();
+
 		var properties = new AuthenticationProperties
 		{
 			IsPersistent = true,
 			AllowRefresh = true,
-			ExpiresUtc = now.AddDays(options.Value.Auth.CookieDays),
+			ExpiresUtc = time.GetUtcNow().AddDays(options.Value.Auth.CookieDays),
 		};
-		await context.SignInAsync(Constants.Auth.CookieScheme, session.CreatePrincipal(account), properties);
-		device.Issue(context.Response, account);
-		return Results.Json(new AccountResponse(account));
+		await context.SignInAsync(Constants.Auth.CookieScheme, session.CreatePrincipal(signedIn), properties);
+		device.Issue(context.Response, signedIn);
+		return Results.Json(new AccountResponse(signedIn));
 	}
 
 	private static async Task<IResult> LogoutAsync(HttpContext context, AuthSessionService session)
@@ -202,6 +203,11 @@ public static class AuthEndpoints
 	{
 		return name.Length is > 0 and <= Constants.Accounts.MaxNameLength
 			&& !name.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029');
+	}
+
+	private static IResult InvalidCredentials()
+	{
+		return ErrorResults.Error(StatusCodes.Status401Unauthorized, Constants.Auth.InvalidCredentialsMessage, Constants.ErrorCodes.InvalidCredentials);
 	}
 
 	private static IResult Sent()

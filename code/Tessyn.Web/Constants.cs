@@ -188,6 +188,7 @@ public static partial class Constants
 		/// <summary>Waits before the second, third and fourth attempt; after that the mail is dropped.</summary>
 		public static readonly IReadOnlyList<TimeSpan> RetryDelays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30)];
 
+		public const string MessageIdHeader = "Message-ID";
 		public const string AutoSubmittedHeader = "Auto-Submitted";
 		public const string AutoSubmittedValue = "auto-generated";
 		public const string SuppressHeader = "X-Auto-Response-Suppress";

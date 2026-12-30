@@ -118,9 +118,7 @@ public sealed class AccountStore
 			if (_index.ById(id) is not { } current || !condition(current))
 				return false;
 
-			// Written twice: the first write keeps the previous file as the backup, and that one still holds the removed person's data.
-			Save(_index.Without(id));
-			Save(_index);
+			Save(_index.Without(id), forgetPrevious: true);
 			return true;
 		}
 	}
@@ -141,12 +139,20 @@ public sealed class AccountStore
 		}
 	}
 
-	private void Save(AccountIndex next)
+	/// <summary>
+	/// The previous version stays as the backup. With <paramref name="forgetPrevious"/> it does not, because it still holds the data of someone who was
+	/// removed: the backup then gets the new content, and gets it first, so that nothing has changed yet when it cannot be written.
+	/// </summary>
+	private void Save(AccountIndex next, bool forgetPrevious = false)
 	{
 		if (LoadProblem is not null)
 			throw new InvalidOperationException(LoadProblem);
 
-		_state.Write(Constants.Accounts.FileName, _json.Serialize(new AccountsFile(Constants.Accounts.FileVersion, [.. next.All])), keepBackup: true);
+		var content = _json.Serialize(new AccountsFile(Constants.Accounts.FileVersion, [.. next.All]));
+		if (forgetPrevious)
+			_state.Write(StateDirectory.BackupOf(Constants.Accounts.FileName), content);
+
+		_state.Write(Constants.Accounts.FileName, content, keepBackup: !forgetPrevious);
 		_index = next;
 	}
 }

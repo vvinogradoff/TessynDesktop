@@ -128,6 +128,22 @@ public sealed class AccountMailTests
 	}
 
 	[Fact]
+	public async Task Every_mail_has_an_id_of_its_own_and_asks_robots_not_to_answer()
+	{
+		using var factory = new TessynWebFactory().WithRegistration();
+		var mail = new MailPickup(factory.PickupDirectory);
+		using var browser = factory.CreateBrowser();
+
+		await browser.RegisterAsync(Email);
+		await browser.RegisterAsync(Email);
+		var mails = await mail.WaitForAsync(Email, Constants.Mail.ConfirmSubject, 2);
+
+		Assert.All(mails, m => Assert.Matches("^<[0-9a-f]{32}@example\\.test>$", m.Headers["Message-ID"]));
+		Assert.All(mails, m => Assert.Equal("auto-generated", m.Headers["Auto-Submitted"]));
+		Assert.NotEqual(mails[0].Headers["Message-ID"], mails[1].Headers["Message-ID"]);
+	}
+
+	[Fact]
 	public async Task TC_WA_13_expired_unconfirmed_accounts_are_removed_every_hour()
 	{
 		var time = new SteppedTimeProvider();

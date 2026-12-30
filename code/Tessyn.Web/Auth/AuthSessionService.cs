@@ -42,6 +42,19 @@ public sealed class AuthSessionService
 	}
 
 	/// <summary>
+	/// Notes the sign-in of an account whose password has just been verified and returns the account to sign in. Null when its password or status
+	/// changed, or it was deleted, while the (slow) check ran: the old password must not open a session after that.
+	/// </summary>
+	public Account? RecordSignIn(Account verified)
+	{
+		var now = _time.GetUtcNow();
+		var current = _accounts.Update(verified.Id, account => IsUnchanged(account) ? account with { LastSignInUtc = now } : account);
+		return current is not null && IsUnchanged(current) ? current : null;
+
+		bool IsUnchanged(Account account) => account.Status == AccountStatus.Approved && account.PasswordHash == verified.PasswordHash;
+	}
+
+	/// <summary>
 	/// The account behind a sign-in as it is right now, or null when the sign-in no longer counts: the account is gone or not approved (any more),
 	/// it signed out, its password changed, or the absolute lifetime is over.
 	/// </summary>

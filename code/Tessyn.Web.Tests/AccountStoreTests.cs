@@ -154,6 +154,25 @@ public sealed class AccountStoreTests : IDisposable
 	}
 
 	[Theory]
+	[InlineData(".bak.tmp")]
+	[InlineData(".tmp")]
+	public void A_removal_that_cannot_be_written_has_not_happened(string blocked)
+	{
+		var store = Create();
+		var account = NewAccount("stays@example.test");
+		store.TryAdd(account);
+		// A folder where the temp file goes makes the write fail on every platform.
+		Directory.CreateDirectory(AccountsPath + blocked);
+
+		Assert.Throws<UnauthorizedAccessException>(() => store.Remove(account.Id));
+
+		Assert.Equal(account, store.Find(account.Id));
+		Assert.Equal(account, Create().Find(account.Id));
+		Directory.Delete(AccountsPath + blocked);
+		Assert.True(store.Remove(account.Id));
+	}
+
+	[Theory]
 	[InlineData("")]
 	[InlineData("{ \"version\": 1, \"accounts\": [ { \"id\": \"a\" ")]
 	[InlineData("{ \"version\": 1, \"accounts\": [ { \"id\": \"a\" } ] }")]
