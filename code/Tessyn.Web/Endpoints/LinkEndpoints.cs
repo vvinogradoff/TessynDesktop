@@ -55,7 +55,11 @@ public static class LinkEndpoints
 			await sse.OpenAsync(context);
 			await sse.PumpAsync(
 				link.Frames,
-				frame => sse.WriteFrameAsync(context.Response, null, frame, cancellation),
+				async frame =>
+				{
+					await sse.WriteFrameAsync(context.Response, null, frame, cancellation);
+					link.Written(frame);
+				},
 				() => sse.WritePingAsync(context.Response, cancellation),
 				TimeSpan.FromSeconds(options.Value.Link.PingSeconds),
 				cancellation);
@@ -79,6 +83,8 @@ public static class LinkEndpoints
 		if (tokens.Authenticate(context.Request) is not { } account)
 			return Results.Unauthorized();
 
+		using var lease = runtimes.Lease(account);
+		using var slot = await lease.Runtime.LinkBodies.EnterAsync(context.RequestAborted);
 		JsonDocument document;
 		try
 		{
@@ -94,8 +100,6 @@ public static class LinkEndpoints
 			if (document.RootElement.ValueKind != JsonValueKind.Array)
 				return Results.BadRequest();
 
-			// Taken after the body has arrived, so a slow sender holds nothing.
-			using var lease = runtimes.Lease(account);
 			foreach (var response in document.RootElement.EnumerateArray())
 			{
 				if (response.ValueKind != JsonValueKind.Object
@@ -123,6 +127,9 @@ public static class LinkEndpoints
 		if (tokens.Authenticate(context.Request) is not { } account)
 			return Results.Unauthorized();
 
+		using var lease = runtimes.Lease(account);
+		var runtime = lease.Runtime;
+		using var slot = await runtime.LinkBodies.EnterAsync(context.RequestAborted);
 		LinkEventBatch? batch;
 		try
 		{
@@ -133,8 +140,6 @@ public static class LinkEndpoints
 			return Results.BadRequest();
 		}
 
-		using var lease = runtimes.Lease(account);
-		var runtime = lease.Runtime;
 		foreach (var item in batch?.Events ?? [])
 		{
 			var method = item.Method;

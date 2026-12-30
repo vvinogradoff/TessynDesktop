@@ -11,7 +11,8 @@ namespace Tessyn.Web.Tests;
 /// <remarks>Created by Claude</remarks>
 public sealed class AccountIsolationTests : IAsyncLifetime
 {
-	private readonly TessynWebFactory _factory = new();
+	// A clock that stands still makes both relays start their call ids at the same value.
+	private readonly TessynWebFactory _factory = new() { Time = new ManualTimeProvider() };
 	private TestAccount _alice = null!;
 	private TestAccount _bob = null!;
 	private HttpClient _aliceBrowser = null!;

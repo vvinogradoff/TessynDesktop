@@ -24,6 +24,12 @@ public sealed class AccountRuntime : IDisposable
 	public PushNotifier Push { get; }
 	public UploadLimiter Uploads { get; }
 
+	/// <summary>Bodies the desktop sends (replies and events). Apart from <see cref="RpcBodies"/>, so a slow desktop does not hold up the browsers.</summary>
+	public BodyGate LinkBodies { get; } = new(Constants.Limits.LinkBodiesAtOnce);
+
+	/// <summary>Bodies of the browsers' calls.</summary>
+	public BodyGate RpcBodies { get; } = new(Constants.Limits.RpcBodiesAtOnce);
+
 	/// <summary>Requests that are using the relay now; only changed under the lock of <see cref="AccountRuntimes"/>.</summary>
 	public int Leases { get; set; }
 

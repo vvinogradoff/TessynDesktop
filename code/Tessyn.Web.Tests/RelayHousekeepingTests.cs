@@ -55,7 +55,7 @@ public sealed class RelayHousekeepingTests
 		// The moment between a request getting the relay and using it.
 		var lease = runtimes.Lease(account);
 		Housekeeping(two.Factory).RunOnce();
-		Assert.Same(lease.Runtime, runtimes.For(account));
+		Assert.Same(lease.Runtime, two.Factory.RuntimeOf(two.Alice.Id));
 		lease.Dispose();
 		lease.Dispose();
 		Assert.Equal(0, lease.Runtime.Leases);
