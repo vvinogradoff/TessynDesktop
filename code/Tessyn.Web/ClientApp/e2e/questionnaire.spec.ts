@@ -84,7 +84,8 @@ test.describe('focus questionnaire', () => {
 		await expect(ready(other)).not.toBeChecked();
 		await expect(other.getByRole('button', { name: 'Reply', exact: true })).toBeDisabled();
 		await expect(other.getByRole('button', { name: 'Reply', exact: true })).toHaveAttribute('title', `Tick "I'm ready to send answers" first`);
-		await expect(sendAll).toHaveCount(0);
+		await expect(sendAll).toHaveText('Send answers (0)');
+		await expect(sendAll).toBeDisabled();
 
 		await ready(other).check();
 		await expect(sendAll).toHaveText('Send answers (1)');

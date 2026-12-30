@@ -310,5 +310,8 @@ public static partial class Constants
 
 		/// <summary>Largest tail a cold activity read may parse when the first tail holds no USER entry; beyond it the last prompt is reported as unknown.</summary>
 		public const int ActivityColdParseMaxBytes = 4 * 1024 * 1024;
+
+		/// <summary>How many session files are read at once when the activity cache is loaded ahead of a request (ISSUE.021).</summary>
+		public const int ActivityWarmParallelism = 4;
 	}
 }

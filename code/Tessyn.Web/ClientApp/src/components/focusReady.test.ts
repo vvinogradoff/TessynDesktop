@@ -65,7 +65,8 @@ describe('ready to send answers', () => {
 		expect(reply('q1').disabled).toBe(true);
 		expect(reply('q1').title).toBe(`Tick "${READY}" first`);
 		expect(reply('plain').title).toBe('');
-		expect(sendAll()).toBeUndefined();
+		expect(sendAll()!.textContent).toBe('Send answers (0)');
+		expect(sendAll()!.disabled).toBe(true);
 	});
 
 	it('enables Reply when ticked and disables it again when unticked', async () => {
@@ -119,6 +120,25 @@ describe('ready to send answers', () => {
 		app.items = [questionnaire('q1', 1)];
 		await act(async () => { render(); });
 		expect(tick('q1')!.checked).toBe(false);
+	});
+
+	it('drops edited answers when the item is re-posted with other questions of the same shape', async () => {
+		vi.useFakeTimers();
+		try {
+			const no = () => [...card('q1').querySelectorAll<HTMLElement>('[role="radio"]')].find((b) => /^No/.test(b.textContent ?? ''))!;
+			render();
+			await click(no());
+			expect(no().getAttribute('aria-checked')).toBe('true');
+			await act(async () => { vi.advanceTimersByTime(5000); });   // the draft is stored too
+			expect(localStorage.length).toBe(1);
+			await act(async () => { render(); });
+			expect(no().getAttribute('aria-checked')).toBe('true');   // the same questions keep the answer
+			app.items = [questionnaire('q1', 1, 'Delete the old data?')];
+			await act(async () => { render(); });
+			expect(no().getAttribute('aria-checked')).toBe('false');
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('is not kept: a new view starts unticked and nothing goes to local storage', async () => {

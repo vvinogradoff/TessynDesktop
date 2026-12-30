@@ -315,36 +315,21 @@ public sealed class FocusRefsSecurityTests : IDisposable
 		Assert.Contains("Only files a Focus item references", await _env.ErrorAsync("file.preview", PreviewParams(entryId, spelled), TdcpTransport.Relay));
 	}
 
-	// ── F7: over the relay a ref grants access only while its item is open (plus a grace period); on this PC closed items keep theirs (FR.23.29) ──
-
-	[Fact]
-	public async Task F7_over_the_relay_the_handle_dies_after_the_item_is_closed_and_the_grace_period_passed()
-	{
-		_env.WriteBodies("u", "x");
-		_env.WriteFile("plan.md", "plan");
-		var handle = await PostFileRef("plan.md");
-		await _env.ResultAsync("file.read", ReadParams(handle));
-
-		_env.Attention.ResolveBySession(_env.Session, "A1", AttentionStatus.Resolved, "done");
-
-		await _env.ResultAsync("file.read", ReadParams(handle));   // within the grace period
-		_env.Clock.Advance(Constants.FileAccess.RefGracePeriod + TimeSpan.FromSeconds(1));
-		Assert.Contains("Unknown file handle", await _env.ErrorAsync("file.read", ReadParams(handle), TdcpTransport.Relay));
-	}
+	// ── F7: a ref grants access as long as its item exists, open or closed (FR.23.29; until 2026-12-30 only 10 minutes past closing) ──
 
 	[Theory]
-	[InlineData(AttentionStatus.Answered)]
-	[InlineData(AttentionStatus.Resolved)]
-	public async Task FR_23_29_on_this_pc_a_closed_item_keeps_opening_its_file_even_after_the_relay_was_refused(AttentionStatus status)
+	[InlineData(AttentionStatus.Answered, TdcpTransport.Loopback)]
+	[InlineData(AttentionStatus.Resolved, TdcpTransport.Loopback)]
+	[InlineData(AttentionStatus.Answered, TdcpTransport.Relay)]
+	[InlineData(AttentionStatus.Resolved, TdcpTransport.Relay)]
+	public async Task F7_a_closed_item_keeps_opening_its_file(AttentionStatus status, TdcpTransport transport)
 	{
 		_env.WriteFile("plan.md", "plan");
 		var handle = await PostFileRef("plan.md");
 		_env.Attention.ResolveBySession(_env.Session, "A1", status, "done");
 		_env.Clock.Advance(TimeSpan.FromDays(30));
 
-		Assert.Contains("Unknown file handle", await _env.ErrorAsync("file.read", ReadParams(handle), TdcpTransport.Relay));
-
-		Assert.Equal("plan", (await _env.ResultAsync("file.read", ReadParams(handle), TdcpTransport.Loopback))["data"]!.GetValue<string>());
+		Assert.Equal("plan", (await _env.ResultAsync("file.read", ReadParams(handle), transport))["data"]!.GetValue<string>());
 	}
 
 	[Fact]
@@ -359,7 +344,7 @@ public sealed class FocusRefsSecurityTests : IDisposable
 	}
 
 	[Fact]
-	public async Task F7_a_closed_item_no_longer_makes_its_file_a_referenced_path_for_preview()
+	public async Task F7_a_closed_item_keeps_its_file_a_referenced_path_for_preview()
 	{
 		_env.Base.Settings.Settings.FileAccess.Mode = FileAccessMode.ReferencedOnly;
 		var full = _env.WriteFile("plan.md", "plan");
@@ -369,9 +354,9 @@ public sealed class FocusRefsSecurityTests : IDisposable
 		await _env.ResultAsync("file.preview", PreviewParams(entryId, full), TdcpTransport.Relay);
 
 		_env.Attention.ResolveBySession(_env.Session, "A1", AttentionStatus.Answered, "ok");
-		_env.Clock.Advance(Constants.FileAccess.RefGracePeriod + TimeSpan.FromSeconds(1));
+		_env.Clock.Advance(TimeSpan.FromDays(30));
 
-		Assert.Contains("Only files a Focus item references", await _env.ErrorAsync("file.preview", PreviewParams(entryId, full), TdcpTransport.Relay));
+		await _env.ResultAsync("file.preview", PreviewParams(entryId, full), TdcpTransport.Relay);
 	}
 
 	// ── F5: only assistant entries make a path occur ─────────────────────────

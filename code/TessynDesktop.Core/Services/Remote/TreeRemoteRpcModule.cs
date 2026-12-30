@@ -51,15 +51,15 @@ public sealed class TreeRemoteRpcModule : IRemoteRpcModule
 	/// <inheritdoc />
 	public void Register(TdcpMethodRegistry registry)
 	{
-		registry.AddSync(Constants.Remote.Methods.TreeSnapshot,      Snapshot,      remoteCallable: true);
-		registry.AddSync(Constants.Remote.Methods.TreeWorkers,       Workers,       remoteCallable: true);
+		registry.Add    (Constants.Remote.Methods.TreeSnapshot,      SnapshotAsync, remoteCallable: true);
+		registry.Add    (Constants.Remote.Methods.TreeWorkers,       WorkersAsync,  remoteCallable: true);
 		registry.Add    (Constants.Remote.Methods.TreeSearch,        SearchAsync,   remoteCallable: true);
 		registry.AddSync(Constants.Remote.Methods.TreeCreateSession, CreateSession, remoteCallable: true);
 	}
 
 	// ── tree.snapshot / tree.workers ──────────────────────────────────────────────
 
-	private object? Snapshot(JsonNode? @params)
+	private async Task<object?> SnapshotAsync(JsonNode? @params, CancellationToken ct)
 	{
 		var since = TdcpParams.OptionalLong(@params, "sinceVersion");
 
@@ -69,6 +69,7 @@ public sealed class TreeRemoteRpcModule : IRemoteRpcModule
 			return new TreeSnapshotResult(version, true, null);
 
 		var snapshot     = _reader.Snapshot();
+		await _activity.WarmAsync(snapshot.AllSessions.Where(s => !snapshot.IsWorker(s)).Select(s => s.Node), ct);
 		var workerCounts = snapshot.CountWorkers();
 
 		var directories = new List<TreeDirectoryDto>(snapshot.Directories.Count);
@@ -114,7 +115,7 @@ public sealed class TreeRemoteRpcModule : IRemoteRpcModule
 	private TreeSessionDto MapSession(RemoteSessionRecord s, IReadOnlyDictionary<string, int> workerCounts, string? supervisorId) =>
 		new(s.NodeId, s.Name, workerCounts.GetValueOrDefault(s.NodeId), supervisorId, _states.Build(s.Node));
 
-	private object? Workers(JsonNode? @params)
+	private async Task<object?> WorkersAsync(JsonNode? @params, CancellationToken ct)
 	{
 		var supervisorId = TdcpParams.RequireString(@params, "supervisorId");
 
@@ -123,8 +124,11 @@ public sealed class TreeRemoteRpcModule : IRemoteRpcModule
 			throw new TdcpException("Session not found");
 
 		var workerCounts = snapshot.CountWorkers();
-		var workers = snapshot.AllSessions
+		var workerRecords = snapshot.AllSessions
 			.Where(s => s.SupervisorNodeId == supervisorId && s.NodeId != supervisorId)
+			.ToList();
+		await _activity.WarmAsync(workerRecords.Select(s => s.Node), ct);
+		var workers = workerRecords
 			.Select(s => MapSession(s, workerCounts, supervisorId))
 			.ToList();
 
@@ -165,7 +169,7 @@ public sealed class TreeRemoteRpcModule : IRemoteRpcModule
 		try
 		{
 			// Unranked, uncapped membership test with per-session counts (ISSUE.007): not the ranked top-N of SearchSessionsAsync.
-			var scores = await _index.SearchSessionScoresAsync(query, projectSlug, ct);
+			var scores = await _index.SearchSessionScoresAsync(query, projectSlug, ct).ConfigureAwait(false);
 			var byKey  = new Dictionary<string, SessionSearchScoreModel>(scores.Count, StringComparer.Ordinal);
 			foreach (var score in scores.Where(score => !effectiveExact || score.StrictMatchCount > 0))
 				byKey[score.ExternalId] = score;
@@ -180,11 +184,15 @@ public sealed class TreeRemoteRpcModule : IRemoteRpcModule
 		{
 			_log.Warning(ex, "Tree search: the index query failed, falling back to the file scan");
 			usedFallback = true;
-			scoreOf      = FallbackScorer(query);
+			scoreOf      = await Task.Run(() => FallbackScorer(query), ct).ConfigureAwait(false);
 		}
 
 		var byId    = snapshot.AllSessions.ToDictionary(s => s.NodeId, StringComparer.Ordinal);
-		var matches = TreeSearchRanker.Rank(snapshot.AllSessions, scoreOf, nodeId => byId.TryGetValue(nodeId, out var r) ? _activity.GetActivity(r.Node).LastPromptUtc : null);
+
+		// Off the caller's thread (ISSUE.021): requests are served on the daemon's UI thread, and after a daemon start the activity
+		// cache is empty, so ranking a broad search reads the tail of every matching session file.
+		var matches = await Task.Run(() => TreeSearchRanker.Rank(snapshot.AllSessions, scoreOf,
+			nodeId => byId.TryGetValue(nodeId, out var r) ? _activity.GetActivity(r.Node).LastPromptUtc : null), ct).ConfigureAwait(false);
 		return new TreeSearchResult(query, effectiveExact, autoExact, usedFallback, matches);
 	}
 

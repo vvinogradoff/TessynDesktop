@@ -340,7 +340,7 @@ public sealed class AttentionService : IAttentionService
 		}
 	}
 
-	public (string NodeId, AttentionRefModel Ref)? FindFileRef(string refId, bool includeClosed)
+	public (string NodeId, AttentionRefModel Ref)? FindFileRef(string refId)
 	{
 		lock (_lock)
 		{
@@ -359,7 +359,6 @@ public sealed class AttentionService : IAttentionService
 			if (!_fileRefIndex.TryGetValue(refId, out var owner))
 				return null;
 
-			var now = _time.GetUtcNow();
 			var holder = LoadLocked(owner).Items.FirstOrDefault(i =>
 				i.Refs.Any(r => string.Equals(r.RefId, refId, StringComparison.Ordinal)));
 			if (holder == null)
@@ -369,33 +368,22 @@ public sealed class AttentionService : IAttentionService
 				return null;
 			}
 
-			// A closed item keeps its index entry: the relay's grace period ends, a client on this PC still opens the file (FR.23.29).
-			if (!includeClosed && !GrantsAccess(holder, now))
-				return null;
-
 			var found = holder.Refs.First(r => string.Equals(r.RefId, refId, StringComparison.Ordinal));
 			return (owner, CopyRef(found));
 		}
 	}
 
-	public IReadOnlyList<AttentionRefModel> GetActiveFileRefs(string nodeId)
+	public IReadOnlyList<AttentionRefModel> GetFileRefs(string nodeId)
 	{
 		lock (_lock)
 		{
-			var now = _time.GetUtcNow();
 			return LoadLocked(nodeId).Items
-				.Where(i => GrantsAccess(i, now))
 				.SelectMany(i => i.Refs)
 				.Where(r => r.Kind == Constants.Attention.RefKindFile)
 				.Select(CopyRef)
 				.ToList();
 		}
 	}
-
-	/// <summary>An open item, or one closed within the grace period, still lets clients read its file references.</summary>
-	private static bool GrantsAccess(AttentionItemModel item, DateTimeOffset now) =>
-		item.Status == AttentionStatus.Open
-		|| (item.ClosedUtc is { } closed && now - closed <= Constants.FileAccess.RefGracePeriod);
 
 	private void IndexFileRefsLocked(string nodeId, AttentionItemModel item)
 	{

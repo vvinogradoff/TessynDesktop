@@ -87,8 +87,8 @@ public interface IAttentionService
 	/// The file reference with this opaque <see cref="AttentionRefModel.RefId"/> and the session it was posted from, or null. Looks
 	/// through every ledger, including those not loaded yet; the index is built once and kept current by <see cref="Post"/>.
 	/// </summary>
-	(string NodeId, AttentionRefModel Ref)? FindFileRef(string refId, bool includeClosed);
+	(string NodeId, AttentionRefModel Ref)? FindFileRef(string refId);
 
-	/// <summary>The file references of the node that grant read access now: those of open items and of items closed within <see cref="Constants.FileAccess.RefGracePeriod"/>.</summary>
-	IReadOnlyList<AttentionRefModel> GetActiveFileRefs(string nodeId);
+	/// <summary>The file references of the node, of open and closed items alike: each grants read access as long as its item exists (FR.23.29).</summary>
+	IReadOnlyList<AttentionRefModel> GetFileRefs(string nodeId);
 }

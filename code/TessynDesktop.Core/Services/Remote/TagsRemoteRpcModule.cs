@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
 using TessynDesktop.Models;
 using TessynDesktop.Models.Remote;
 
@@ -37,9 +39,9 @@ public sealed class TagsRemoteRpcModule : IRemoteRpcModule
 
 	/// <inheritdoc />
 	public void Register(TdcpMethodRegistry registry) =>
-		registry.AddSync(Constants.Remote.Methods.TagsSearch, Search, remoteCallable: true);
+		registry.Add(Constants.Remote.Methods.TagsSearch, SearchAsync, remoteCallable: true);
 
-	private object? Search(JsonNode? @params)
+	private async Task<object?> SearchAsync(JsonNode? @params, CancellationToken ct)
 	{
 		var text     = TdcpParams.OptionalString(@params, "text") ?? string.Empty;
 		var scope    = TdcpParams.OptionalString(@params, "scopeNodeId");
@@ -59,6 +61,9 @@ public sealed class TagsRemoteRpcModule : IRemoteRpcModule
 			.Select(s => new SessionTagIndexSessionModel(s.NodeId, s.Name, s.SupervisorNodeId, s.DirectoryPath))
 			.ToList();
 		var index = SessionTagIndexBuilder.Build(indexSessions, s => _tags.GetTags(s.NodeId, s.Name), directoryPath);
+
+		var tagged = index.SelectMany(u => u.NodeIds).ToHashSet(StringComparer.Ordinal);
+		await _activity.WarmAsync(snapshot.AllSessions.Where(s => tagged.Contains(s.NodeId)).Select(s => s.Node), ct);
 
 		DateTimeOffset? LastActivityOf(string nodeId)
 		{

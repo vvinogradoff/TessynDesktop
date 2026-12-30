@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json.Nodes;
@@ -15,8 +16,14 @@ internal sealed class ActivityByNodeService : ISessionActivityService
 {
 	public Dictionary<string, SessionActivityModel> ByNode { get; } = new();
 
-	public SessionActivityModel GetActivity(SessionNodeModel node) =>
-		ByNode.TryGetValue(node.NodeId, out var activity) ? activity : new SessionActivityModel(null, null, null, null, false);
+	/// <summary>The managed thread id of every <see cref="GetActivity"/> call.</summary>
+	public ConcurrentBag<int> CallerThreadIds { get; } = [];
+
+	public SessionActivityModel GetActivity(SessionNodeModel node)
+	{
+		CallerThreadIds.Add(Environment.CurrentManagedThreadId);
+		return ByNode.TryGetValue(node.NodeId, out var activity) ? activity : new SessionActivityModel(null, null, null, null, false);
+	}
 
 	public void Set(string nodeId, DateTimeOffset? lastActivity, DateTimeOffset? lastPrompt = null, bool hasDraft = false) =>
 		ByNode[nodeId] = new SessionActivityModel(lastActivity, lastPrompt ?? lastActivity, lastActivity, null, hasDraft);

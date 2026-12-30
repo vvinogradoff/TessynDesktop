@@ -5,7 +5,11 @@ export type QuestionValue = { value?: string; choices?: string[] };
 export type QuestionValues = Record<number, QuestionValue>;
 
 /** The persisted draft of one questionnaire card (FR.23.37): question values only, the note has its own reply draft. */
-export interface QuestionnaireDraft { questions: AttentionQuestionAnswer[] }
+export interface QuestionnaireDraft {
+	questions: AttentionQuestionAnswer[];
+	/** Signature of the questions the answers belong to; drafts saved by older builds have none. */
+	sig?: string;
+}
 
 const norm = (s: string | undefined) => (s ?? '').trim().toLowerCase();
 
@@ -147,7 +151,8 @@ type Card = { id: string; questions?: AttentionQuestionDto[] };
 
 export const needsReadyTick = (item: Card) => (item.questions?.length ?? 0) > 0;
 
-const signature = (item: Card) => JSON.stringify(item.questions ?? []);
+/** Identifies the questions of a card: a re-post with other questions has another signature. */
+export const signature = (item: Card) => JSON.stringify(item.questions ?? []);
 
 export const isTicked = (ticks: ReadyTicks, item: Card) => ticks[item.id] === signature(item);
 
