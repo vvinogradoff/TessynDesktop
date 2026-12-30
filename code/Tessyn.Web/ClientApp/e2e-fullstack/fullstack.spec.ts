@@ -32,7 +32,7 @@ test('full stack: the SPA against the real relay, daemon and fake claude', async
 	page.on('console', (m) => { if (signedIn && m.type() === 'error') errors.push(`console: ${m.text()}`); });
 
 	// ---- login
-	await page.goto('/');
+	await page.goto('/#/login');
 	await page.getByLabel('Email').fill(EMAIL);
 	await page.getByLabel('Password').fill(PASSWORD);
 	await page.getByRole('button', { name: 'Sign in' }).click();
