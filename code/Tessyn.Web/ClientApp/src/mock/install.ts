@@ -11,15 +11,32 @@ function installMockPush(): void {
 		read: async () => state,
 		enable: async () => { state = 'on'; return state; },
 		disable: async () => { state = 'off'; return state; },
+		resend: async () => { if (state === 'on') sessionStorage.setItem(RESENT_KEY, String(resends() + 1)); },
 	});
+}
+
+/** Counted in sessionStorage so that it survives the reload of an account switch. */
+const RESENT_KEY = 'tessyn.mock.resent';
+const resends = () => Number(sessionStorage.getItem(RESENT_KEY) ?? 0);
+
+/** The flows start at the sign-in form; `?start` leaves the address alone, to look at the start page. */
+function openAtSignIn(): void {
+	const query = new URLSearchParams(window.location.search);
+	if (window.location.hash !== '' || query.has('start') || query.has('signedin') || sessionStorage.getItem('tessyn.mock.auth') !== null) return;
+	window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/login');
 }
 
 /** Installs the mock transport and exposes a small test hook (window.__mock) for the Playwright flows. */
 export function installMock(): void {
-	const { transport, daemon, delivery } = createMockTransport();
+	openAtSignIn();
+	const { transport, daemon, delivery, accounts } = createMockTransport();
 	setTransport(transport);
 	installMockPush();
 	(window as unknown as { __mock: unknown }).__mock = {
+		connectDesktop: () => accounts.connectDesktop(),
+		decideElsewhere: (id: string) => accounts.decideElsewhere(id),
+		demote: () => accounts.demote(),
+		pushResends: resends,
 		setOnline: (v: boolean) => daemon.setOnline(v),
 		emit: (m: string, p?: unknown) => daemon.emit(m, p),
 		liveId: () => daemon.liveId,

@@ -1,3 +1,4 @@
+import { isStandalone } from '../lib/platform';
 import { derivePushState, urlBase64ToBytes } from '../lib/push';
 import type { PushEnv, PushState } from '../lib/push';
 import { CLIENT_HEADERS } from './http';
@@ -8,6 +9,8 @@ export interface PushBackend {
 	/** Must be called straight from the tap handler: iOS only shows the permission prompt inside a user gesture. */
 	enable(): Promise<PushState>;
 	disable(): Promise<PushState>;
+	/** Sends a subscription this browser already has to the server again: the server forgets it at sign-out. Asks for nothing. */
+	resend(): Promise<void>;
 }
 
 export class PushError extends Error {}
@@ -20,12 +23,11 @@ async function currentRegistration(): Promise<ServiceWorkerRegistration | undefi
 async function readEnv(): Promise<PushEnv> {
 	const registration = await currentRegistration();
 	const subscription = registration ? await registration.pushManager.getSubscription().catch(() => null) : null;
-	const nav = navigator as Navigator & { standalone?: boolean };
 	return {
 		hasServiceWorker: 'serviceWorker' in navigator,
 		hasPushManager: 'PushManager' in window,
 		hasNotification: 'Notification' in window,
-		standalone: nav.standalone === true || window.matchMedia('(display-mode: standalone)').matches,
+		standalone: isStandalone(),
 		isIos: /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
 		permission: 'Notification' in window ? Notification.permission : 'default',
 		subscribed: subscription !== null,
@@ -68,10 +70,18 @@ async function disable(): Promise<PushState> {
 	return derivePushState(await readEnv());
 }
 
+async function resend(): Promise<void> {
+	if (!('Notification' in globalThis) || Notification.permission !== 'granted') return;
+	const registration = await currentRegistration();
+	const subscription = registration ? await registration.pushManager.getSubscription() : null;
+	if (subscription) await post('/api/push/subscribe', subscription.toJSON());
+}
+
 export const httpPushBackend: PushBackend = {
 	read: async () => derivePushState(await readEnv()),
 	enable,
 	disable,
+	resend,
 };
 
 let backend: PushBackend = httpPushBackend;

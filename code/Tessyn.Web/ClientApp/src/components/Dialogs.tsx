@@ -3,6 +3,13 @@ import type { FormEvent, ReactNode } from 'react';
 import { ActionButton } from './ActionButton';
 
 export function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+	const ref = useRef<HTMLDivElement>(null);
+	// Keyboard users start inside the dialog and return to where they were (a child that takes the focus itself keeps it).
+	useEffect(() => {
+		const opener = document.activeElement as HTMLElement | null;
+		if (!ref.current?.contains(opener)) ref.current?.focus();
+		return () => opener?.focus?.({ preventScroll: true });
+	}, []);
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
 		window.addEventListener('keydown', onKey);
@@ -10,7 +17,7 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
 	}, [onClose]);
 	return (
 		<div className="backdrop" onClick={onClose}>
-			<div className="dialog" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+			<div ref={ref} tabIndex={-1} className="dialog" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
 				<h2>{title}</h2>
 				{children}
 			</div>
