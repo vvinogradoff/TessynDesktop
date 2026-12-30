@@ -113,6 +113,22 @@ public sealed class AuthHardeningTests
 	}
 
 	[Fact]
+	public async Task TC_WA_06_the_real_password_change_ends_the_old_sign_in_and_keeps_it_ended_after_a_restart()
+	{
+		using var first = new TessynWebFactory().WithRegistration();
+		using var browser = first.CreateBrowser();
+		var cookie = CookieValue(await browser.PostAsJsonAsync(Constants.Paths.Login, Good), Constants.Auth.CookieName);
+		await browser.ForgotAsync(TessynWebFactory.Email);
+		var reset = (await new MailPickup(first.PickupDirectory).WaitForAsync(TessynWebFactory.Email, Constants.Mail.ResetSubject))[0];
+
+		Assert.Equal(HttpStatusCode.OK, (await browser.SetPasswordAsync(reset.LinkToken)).StatusCode);
+
+		using var restarted = new TessynWebFactory().SharingStateWith(first);
+		Assert.Equal(HttpStatusCode.Unauthorized, (await Replay(restarted, cookie).GetAsync(Constants.Paths.Me)).StatusCode);
+		Assert.Equal(HttpStatusCode.OK, (await Replay(restarted).LoginAsync(TessynWebFactory.Email)).StatusCode);
+	}
+
+	[Fact]
 	public async Task Logout_in_one_instance_invalidates_the_cookie_after_a_restart()
 	{
 		using var first = new TessynWebFactory();
@@ -306,6 +322,8 @@ public sealed class AuthHardeningTests
 	public void Body_limits_per_path()
 	{
 		Assert.Equal(4 * 1024, Hosting.RequestBodyLimitMiddleware.LimitFor(Constants.Paths.Login));
+		foreach (var path in new[] { Constants.Paths.Register, Constants.Paths.Account, Constants.Paths.AccountDelete, "/api/admin/accounts/x/approve" })
+			Assert.Equal(4 * 1024, Hosting.RequestBodyLimitMiddleware.LimitFor(path));
 		Assert.Equal(1024 * 1024, Hosting.RequestBodyLimitMiddleware.LimitFor(Constants.Paths.Rpc));
 		Assert.Equal(4 * 1024 * 1024, Hosting.RequestBodyLimitMiddleware.LimitFor(Constants.Paths.LinkReply));
 		Assert.Equal(4 * 1024 * 1024, Hosting.RequestBodyLimitMiddleware.LimitFor(Constants.Paths.LinkEvents));
