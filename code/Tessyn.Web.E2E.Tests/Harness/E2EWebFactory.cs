@@ -43,7 +43,6 @@ public sealed class E2EWebFactory : WebApplicationFactory<PasswordHasher>
 		builder.UseSetting("TessynWeb:Auth:PasswordHash", HashPassword());
 		builder.UseSetting("TessynWeb:Link:TokenSha256", LinkTokenSha256());
 		builder.UseSetting("TessynWeb:DataProtectionKeysPath", Path.Combine(_root, "keys"));
-		builder.UseSetting("TessynWeb:Auth:EpochPath", Path.Combine(_root, "auth-epoch"));
 	}
 
 	protected override void Dispose(bool disposing)

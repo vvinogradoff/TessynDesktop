@@ -7,7 +7,7 @@ using Tessyn.Web.Options;
 namespace Tessyn.Web.Link;
 
 /// <summary>
-/// Singleton relay core: the one daemon link, pending request map, browser event fan-out and the resume ring buffer.
+/// Relay core of one account: its one daemon link, pending request map, browser event fan-out and the resume ring buffer.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class DaemonLinkHub
@@ -103,6 +103,17 @@ public sealed class DaemonLinkHub
 			_logger.LogInformation("Daemon link disconnected ({Daemon})", link.DaemonName);
 	}
 
+	/// <summary>Ends the current daemon link, if any. The daemon connects again, and is then checked again.</summary>
+	public void DropLink()
+	{
+		DaemonLink? link;
+		lock (_gate)
+			link = _current;
+
+		if (link is not null)
+			Disconnect(link);
+	}
+
 	/// <summary>Sends a request to the daemon and waits for its reply, honouring the per-method timeout.</summary>
 	public async Task<RpcOutcome> SendAsync(string method, JsonElement? paramsElement, CancellationToken cancellationToken, TimeSpan? timeout = null, string? requestId = null)
 	{
@@ -193,6 +204,20 @@ public sealed class DaemonLinkHub
 			_subscribers.Remove(subscription.Id);
 
 		subscription.Complete();
+	}
+
+	/// <summary>Ends every browser stream. The browsers connect again, and are then checked again.</summary>
+	public void EndSubscriptions()
+	{
+		List<EventSubscription> ended;
+		lock (_gate)
+		{
+			ended = [.. _subscribers.Values];
+			_subscribers.Clear();
+		}
+
+		foreach (var subscription in ended)
+			subscription.Complete();
 	}
 
 	private void AddResumeFramesLocked(List<BrowserFrame> initial, long lastEventId)

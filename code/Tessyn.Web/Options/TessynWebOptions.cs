@@ -9,4 +9,7 @@ public sealed class TessynWebOptions
 	public AttachmentOptions Attachments { get; set; } = new();
 	public PushOptions Push { get; set; } = new();
 	public string DataProtectionKeysPath { get; set; } = string.Empty;
+
+	/// <summary>Directory of the state files (accounts, VAPID keys, push subscriptions); empty = the parent of <see cref="DataProtectionKeysPath"/>, and nothing persists when that is empty too.</summary>
+	public string StatePath { get; set; } = string.Empty;
 }

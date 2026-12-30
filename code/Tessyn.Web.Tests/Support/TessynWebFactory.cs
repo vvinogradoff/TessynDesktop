@@ -4,12 +4,14 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Tessyn.Web.Accounts;
 using Tessyn.Web.Auth;
 using Tessyn.Web.Hosting;
+using Tessyn.Web.Link;
 
 namespace Tessyn.Web.Tests.Support;
 
-/// <summary>Test host with a known login, link token and tweakable settings.</summary>
+/// <summary>Test host with a known login, link token and tweakable settings. The login is the administrator's account; <see cref="AddAccount"/> makes others.</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class TessynWebFactory : WebApplicationFactory<Program>
 {
@@ -34,7 +36,6 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 		Set("TessynWeb:Auth:PasswordHash", PasswordHash);
 		Set("TessynWeb:Link:TokenSha256", LinkTokenSha256());
 		Set("TessynWeb:DataProtectionKeysPath", Path.Combine(_root, "keys"));
-		Set("TessynWeb:Auth:EpochPath", Path.Combine(_root, "auth-epoch"));
 	}
 
 	public IFileProvider? SpaFiles { get; set; }
@@ -48,11 +49,10 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 		return new PasswordHasher().Hash(password, TestIterations);
 	}
 
-	/// <summary>Points this host at another host's key ring and epoch file, as a restart (or a second instance) would.</summary>
+	/// <summary>Points this host at another host's key ring and state files, as a restart (or a second instance) would.</summary>
 	public TessynWebFactory SharingStateWith(TessynWebFactory other)
 	{
 		Set("TessynWeb:DataProtectionKeysPath", other._settings["TessynWeb:DataProtectionKeysPath"]);
-		Set("TessynWeb:Auth:EpochPath", other._settings["TessynWeb:Auth:EpochPath"]);
 		return this;
 	}
 
@@ -73,6 +73,41 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 		return this;
 	}
 
+	public AccountStore Accounts => Services.GetRequiredService<AccountStore>();
+
+	/// <summary>The account made from the configured login.</summary>
+	public Account Administrator => Accounts.GetAll().Single(a => a.IsAdmin);
+
+	public AccountRuntime AdministratorRuntime => RuntimeOf(Administrator.Id);
+
+	public AccountRuntime RuntimeOf(string accountId)
+	{
+		return Services.GetRequiredService<AccountRuntimes>().For(Accounts.Find(accountId) ?? throw new InvalidOperationException("No such account"));
+	}
+
+	/// <summary>Puts another account straight into the store, as if it had registered, confirmed and been decided on.</summary>
+	public TestAccount AddAccount(string email, AccountStatus status = AccountStatus.Approved, bool isAdmin = false)
+	{
+		var tokens = Services.GetRequiredService<SecretTokens>();
+		var account = new TestAccount(Guid.NewGuid().ToString("N"), email, "password of " + email, tokens.Create());
+		var now = Services.GetRequiredService<TimeProvider>().GetUtcNow();
+		var added = Accounts.TryAdd(new Account
+		{
+			Id = account.Id,
+			Email = email,
+			Name = "Test " + email,
+			Status = status,
+			IsAdmin = isAdmin,
+			PasswordHash = status == AccountStatus.Unconfirmed ? null : HashFor(account.Password),
+			Epoch = tokens.Create(),
+			LinkTokenSha256 = tokens.HashOf(account.LinkToken),
+			LinkTokenCreatedUtc = now,
+			CreatedUtc = now,
+			ConfirmedUtc = status == AccountStatus.Unconfirmed ? null : now,
+		});
+		return added ? account : throw new InvalidOperationException($"{email} already has an account");
+	}
+
 	/// <summary>An https client (the auth cookie is Secure) that keeps cookies and sends the CSRF header.</summary>
 	public HttpClient CreateBrowser()
 	{
@@ -85,10 +120,21 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 		return client;
 	}
 
-	public async Task<HttpClient> CreateLoggedInBrowserAsync()
+	/// <summary>A browser signed in as the administrator.</summary>
+	public Task<HttpClient> CreateLoggedInBrowserAsync()
+	{
+		return CreateLoggedInBrowserAsync(Email, Password);
+	}
+
+	public Task<HttpClient> CreateLoggedInBrowserAsync(TestAccount account)
+	{
+		return CreateLoggedInBrowserAsync(account.Email, account.Password);
+	}
+
+	private async Task<HttpClient> CreateLoggedInBrowserAsync(string email, string password)
 	{
 		var client = CreateBrowser();
-		var response = await client.PostAsJsonAsync(Constants.Paths.Login, new Models.LoginRequest(Email, Password));
+		var response = await client.PostAsJsonAsync(Constants.Paths.Login, new Models.LoginRequest(email, password));
 		response.EnsureSuccessStatusCode();
 		return client;
 	}

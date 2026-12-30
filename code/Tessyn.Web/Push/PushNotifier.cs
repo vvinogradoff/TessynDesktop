@@ -7,7 +7,7 @@ using Tessyn.Web.Options;
 namespace Tessyn.Web.Push;
 
 /// <summary>
-/// Turns the daemon's <c>attention.posted</c> into Web Pushes to every subscription. Only critical, alert, ask and todo push, and only while the daemon
+/// Turns the <c>attention.posted</c> of one account's daemon into Web Pushes to that account's subscriptions. Only critical, alert, ask and todo push, and only while the daemon
 /// stamped <c>desktopAway</c> (the desktop shows its screensaver or is closed; a missing stamp pushes as before). More than
 /// <see cref="PushOptions.BurstMaxIndividual"/> items inside <see cref="PushOptions.BurstWindowSeconds"/> are merged into one "N new Focus items".
 /// A failure never reaches the relay: <see cref="OnAttentionPosted"/> neither throws nor waits for the delivery.
@@ -15,6 +15,7 @@ namespace Tessyn.Web.Push;
 /// <remarks>Created by Claude</remarks>
 public sealed class PushNotifier : IDisposable
 {
+	private readonly string _accountId;
 	private readonly IPushSender _sender;
 	private readonly PushSubscriptionStore _store;
 	private readonly WireJson _json;
@@ -26,8 +27,9 @@ public sealed class PushNotifier : IDisposable
 	private readonly List<PushMessage> _merged = [];
 	private ITimer? _flush;
 
-	public PushNotifier(IPushSender sender, PushSubscriptionStore store, WireJson json, TimeProvider time, IOptions<TessynWebOptions> options, ILogger<PushNotifier> logger)
+	public PushNotifier(string accountId, IPushSender sender, PushSubscriptionStore store, WireJson json, TimeProvider time, IOptions<TessynWebOptions> options, ILogger<PushNotifier> logger)
 	{
+		_accountId = accountId;
 		_sender = sender;
 		_store = store;
 		_json = json;
@@ -125,11 +127,11 @@ public sealed class PushNotifier : IDisposable
 		{
 			try
 			{
-				foreach (var subscription in _store.GetAll())
+				foreach (var subscription in _store.GetAll(_accountId))
 				{
 					var outcome = await _sender.SendAsync(subscription, message, CancellationToken.None);
 					if (outcome == PushSendOutcome.Expired)
-						_store.Remove(subscription.Endpoint);
+						_store.Remove(_accountId, subscription.Endpoint);
 				}
 			}
 			catch (Exception ex)

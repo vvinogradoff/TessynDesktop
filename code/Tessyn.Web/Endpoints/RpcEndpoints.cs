@@ -4,7 +4,7 @@ using Tessyn.Web.Models;
 
 namespace Tessyn.Web.Endpoints;
 
-/// <summary>POST /api/rpc: validates one JSON-RPC request from the browser and relays it to the daemon.</summary>
+/// <summary>POST /api/rpc: validates one JSON-RPC request from the browser and relays it to the daemon of the signed-in account.</summary>
 /// <remarks>Created by Claude</remarks>
 public static class RpcEndpoints
 {
@@ -16,11 +16,11 @@ public static class RpcEndpoints
 
 	private static async Task<IResult> RelayAsync(
 		HttpContext context,
-		DaemonLinkHub hub,
+		AccountRuntimes runtimes,
 		RemoteMethodAllowlist allowlist,
-		RequestDeliveryService delivery,
 		WireJson json)
 	{
+		var runtime = runtimes.For(context.User);
 		JsonDocument document;
 		try
 		{
@@ -71,17 +71,17 @@ public static class RpcEndpoints
 				if (!RequestDeliveryService.IsValidRequestId(requestId))
 					return Reply(json.BuildResponseFrame(id, json.ErrorOutcome(Constants.JsonRpc.InvalidParams, Constants.Delivery.InvalidRequestIdMessage)));
 
-				return Results.Text(json.Serialize(delivery.Accept(requestId!, method, paramsElement)), Constants.ContentTypes.Json, null, StatusCodes.Status202Accepted);
+				return Results.Text(json.Serialize(runtime.Delivery.Accept(requestId!, method, paramsElement)), Constants.ContentTypes.Json, null, StatusCodes.Status202Accepted);
 			}
 
-			var outcome = await hub.SendAsync(method, paramsElement, context.RequestAborted);
+			var outcome = await runtime.Hub.SendAsync(method, paramsElement, context.RequestAborted);
 			return Reply(json.BuildResponseFrame(id, outcome));
 		}
 	}
 
-	private static IResult StatusAsync(string requestId, RequestDeliveryService delivery, WireJson json)
+	private static IResult StatusAsync(HttpContext context, string requestId, AccountRuntimes runtimes, WireJson json)
 	{
-		var progress = delivery.Find(requestId);
+		var progress = runtimes.For(context.User).Delivery.Find(requestId);
 		return progress is null
 			? Results.Text(json.Serialize(new ErrorResponse(Constants.Delivery.UnknownRequestMessage)), Constants.ContentTypes.Json, null, StatusCodes.Status404NotFound)
 			: Results.Text(json.Serialize(progress), Constants.ContentTypes.Json);

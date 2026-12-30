@@ -25,24 +25,24 @@ public static class AttachmentEndpoints
 
 	private static async Task<IResult> UploadAsync(
 		HttpContext context,
-		DaemonLinkHub hub,
+		AccountRuntimes runtimes,
 		BlobStore blobs,
-		UploadLimiter limiter,
 		WireJson json,
 		IOptions<TessynWebOptions> options,
 		ILoggerFactory loggers)
 	{
 		var logger = loggers.CreateLogger(typeof(AttachmentEndpoints));
 		var settings = options.Value.Attachments;
+		var runtime = runtimes.For(context.User);
 		var boundary = BoundaryOf(context.Request.ContentType);
 		if (boundary == null)
 			return Error(StatusCodes.Status400BadRequest, Constants.Attachments.NotMultipartMessage);
 
 		// The browser would otherwise push up to 200 MB before it learns that nothing can take the file.
-		if (!hub.IsOnline)
+		if (!runtime.Hub.IsOnline)
 			return Error(StatusCodes.Status503ServiceUnavailable, Constants.Attachments.DaemonOfflineMessage);
 
-		if (!limiter.TryEnter())
+		if (!runtime.Uploads.TryEnter())
 			return Error(StatusCodes.Status429TooManyRequests, Constants.Attachments.BusyMessage);
 
 		var cancellation = context.RequestAborted;
@@ -86,7 +86,7 @@ public static class AttachmentEndpoints
 
 			var request = JsonSerializer.SerializeToElement(
 				new FetchParams(blob.Id, nodeId, name ?? Constants.Attachments.FallbackName, blob.Size, blob.Sha256), json.Options);
-			var outcome = await hub.SendAsync(
+			var outcome = await runtime.Hub.SendAsync(
 				Constants.Remote.Methods.AttachmentFetch, request, cancellation, TimeSpan.FromSeconds(settings.FetchTimeoutSeconds));
 
 			return Reply(outcome, logger);
@@ -112,7 +112,7 @@ public static class AttachmentEndpoints
 		}
 		finally
 		{
-			limiter.Exit();
+			runtime.Uploads.Exit();
 			if (blob != null)
 				blobs.Delete(blob.Id);
 		}
@@ -144,7 +144,7 @@ public static class AttachmentEndpoints
 
 	private static async Task DownloadAsync(HttpContext context, string blobId, LinkTokenValidator tokens, BlobStore blobs)
 	{
-		if (!tokens.IsAuthorized(context.Request))
+		if (tokens.Authenticate(context.Request) is null)
 		{
 			context.Response.StatusCode = StatusCodes.Status401Unauthorized;
 			return;

@@ -17,8 +17,8 @@ public sealed class AuthTests
 		var response = await client.PostAsJsonAsync(Constants.Paths.Login, new LoginRequest(TessynWebFactory.Email, TessynWebFactory.Password));
 
 		Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-		var body = await response.Content.ReadFromJsonAsync<EmailResponse>();
-		Assert.Equal(TessynWebFactory.Email, body!.Email);
+		var body = await response.Content.ReadFromJsonAsync<AccountResponse>();
+		Assert.Equal(new AccountResponse(TessynWebFactory.Email, Constants.Accounts.AdministratorName, true, true), body);
 		var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith(Constants.Auth.CookieName + "=", StringComparison.Ordinal));
 		Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
 		Assert.Contains("secure", cookie, StringComparison.OrdinalIgnoreCase);
@@ -134,7 +134,7 @@ public sealed class AuthTests
 		await client.PostAsJsonAsync(Constants.Paths.Login, new LoginRequest(TessynWebFactory.Email, TessynWebFactory.Password));
 		var me = await client.GetAsync(Constants.Paths.Me);
 		Assert.Equal(HttpStatusCode.OK, me.StatusCode);
-		Assert.Equal(TessynWebFactory.Email, (await me.Content.ReadFromJsonAsync<EmailResponse>())!.Email);
+		Assert.Equal(TessynWebFactory.Email, (await me.Content.ReadFromJsonAsync<AccountResponse>())!.Email);
 
 		var logout = await client.PostAsync(Constants.Paths.Logout, null);
 		Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);

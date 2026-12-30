@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Tessyn.Web.Auth;
 using Tessyn.Web.Models;
 using Tessyn.Web.Push;
 
@@ -19,7 +21,7 @@ public static class PushEndpoints
 		return Results.Json(new PushKeyResponse(keys.Keys.PublicKey));
 	}
 
-	private static IResult Subscribe(PushSubscriptionRequest? request, PushSubscriptionStore store)
+	private static IResult Subscribe(ClaimsPrincipal user, PushSubscriptionRequest? request, PushSubscriptionStore store)
 	{
 		var endpoint = request?.Endpoint;
 		var p256dh = request?.Keys?.P256dh;
@@ -29,18 +31,18 @@ public static class PushEndpoints
 			|| string.IsNullOrWhiteSpace(auth) || auth.Length > Constants.Push.MaxKeyLength)
 			return Results.Json(new ErrorResponse(Constants.Push.InvalidSubscriptionMessage), statusCode: StatusCodes.Status400BadRequest);
 
-		if (!store.Add(endpoint!, p256dh, auth))
+		if (!store.Add(user.AccountId()!, endpoint!, p256dh, auth))
 			return Results.Json(new ErrorResponse(Constants.Push.TooManySubscriptionsMessage), statusCode: StatusCodes.Status409Conflict);
 
 		return Results.NoContent();
 	}
 
-	private static IResult Unsubscribe(PushUnsubscribeRequest? request, PushSubscriptionStore store)
+	private static IResult Unsubscribe(ClaimsPrincipal user, PushUnsubscribeRequest? request, PushSubscriptionStore store)
 	{
 		if (!IsValidEndpoint(request?.Endpoint))
 			return Results.Json(new ErrorResponse(Constants.Push.InvalidSubscriptionMessage), statusCode: StatusCodes.Status400BadRequest);
 
-		store.Remove(request!.Endpoint!);
+		store.Remove(user.AccountId()!, request!.Endpoint!);
 		return Results.NoContent();
 	}
 

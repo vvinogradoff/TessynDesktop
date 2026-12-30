@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Tessyn.Web.Auth;
 using Tessyn.Web.Hosting;
 using Tessyn.Web.Link;
 using Tessyn.Web.Options;
@@ -16,15 +17,24 @@ public static class EventsEndpoints
 
 	private static async Task StreamAsync(
 		HttpContext context,
-		DaemonLinkHub hub,
+		AccountRuntimes runtimes,
+		AuthSessionService sessions,
 		SseWriter sse,
 		IOptions<TessynWebOptions> options)
 	{
 		long? lastEventId = long.TryParse(context.Request.Headers[Constants.Headers.LastEventId].ToString(), out var parsed) ? parsed : null;
 		var cancellation = context.RequestAborted;
+		var hub = runtimes.For(context.User).Hub;
 		var subscription = hub.Subscribe(lastEventId);
 		try
 		{
+			// A sign-out between the cookie check and the subscription has not seen this stream, so ask once more.
+			if (sessions.Authenticate(context.User) is null)
+			{
+				context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+				return;
+			}
+
 			await sse.OpenAsync(context);
 			foreach (var frame in subscription.Initial)
 				await sse.WriteFrameAsync(context.Response, frame.Id, frame.Data, cancellation);

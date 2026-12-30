@@ -1,7 +1,7 @@
 namespace Tessyn.Web;
 
 /// <remarks>Created by Claude</remarks>
-public static class Constants
+public static partial class Constants
 {
 	public static class Config
 	{
@@ -81,15 +81,15 @@ public static class Constants
 		public const string CookieName = "__Host-Tessyn.Auth";
 		public const string DeviceCookieName = "__Host-Tessyn.Device";
 		public const string DeviceProtectorPurpose = "Tessyn.Web.TrustedDevice.v1";
-		public const string DevicePayloadVersion = "v1";
+		public const string DevicePayloadVersion = "v2";
 		public const char DevicePayloadSeparator = '|';
 		public const int DeviceCookieDays = 180;
 		public const string StampClaim = "tessyn:stamp";
 		public const string AbsoluteExpiryClaim = "tessyn:abs-exp";
-		public const string EpochFileName = "auth-epoch";
-		public const int EpochBytes = 16;
 		public const string CookieScheme = "TessynCookie";
 		public const string InvalidCredentialsMessage = "Invalid email or password";
+		public const string NotApprovedMessage = "Your account isn't approved yet. You'll get an email when it is.";
+		public const string SuspendedMessage = "This account is suspended.";
 		public const string ThrottledMessage = "Too many failed attempts";
 		public const string RetryAfterHeader = "Retry-After";
 		public const string MissingClientHeaderMessage = "Missing X-Tessyn-Client header";
@@ -107,6 +107,26 @@ public static class Constants
 		public const int MinIterations = 1;
 		public const int MaxIterations = 10_000_000;
 		public const int PartCount = 4;
+
+		/// <summary>Checked when there is no account, so that takes as long as a wrong password. All-zero salt and hash: no password matches it.</summary>
+		public const string DecoyHash = "pbkdf2-sha256$600000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+	}
+
+	public static class Accounts
+	{
+		public const string FileName = "accounts.json";
+		public const int FileVersion = 1;
+		public const string AdministratorName = "Administrator";
+		public const string UnreadableFileFormat = "The accounts file {0} cannot be read ({1}). Repair it or restore its .bak file; the server does not start without it, because it would shut every account out.";
+	}
+
+	/// <summary>Machine-readable part of an error answer (<see cref="Models.ErrorResponse"/>): what the web client decides on.</summary>
+	public static class ErrorCodes
+	{
+		public const string InvalidCredentials = "invalidCredentials";
+		public const string NotApproved = "notApproved";
+		public const string Suspended = "suspended";
+		public const string Throttled = "throttled";
 	}
 
 	public static class Defaults
@@ -155,6 +175,7 @@ public static class Constants
 		public const int SubscriberQueue = 2000;
 		public const int MaxBodyBytes = 4 * 1024 * 1024;
 		public const int LoginBodyBytes = 4 * 1024;
+		public const int MaxPasswordLength = 1024;
 		public const int RpcBodyBytes = 1024 * 1024;
 		public const int LinkBodyBytes = 4 * 1024 * 1024;
 		public const int IpV6PrefixBytes = 8;

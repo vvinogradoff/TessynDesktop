@@ -1,16 +1,21 @@
+using Tessyn.Web.Accounts;
 using Tessyn.Web.Auth;
 
 namespace Tessyn.Web.Options;
 
-/// <summary>Start-up validation of the TessynWeb config section; returns human-readable problems.</summary>
+/// <summary>Start-up validation of the TessynWeb config section and the accounts file; returns human-readable problems.</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class TessynWebOptionsValidator
 {
 	private readonly PasswordHasher _hasher;
+	private readonly SecretTokens _tokens;
+	private readonly AccountStore _accounts;
 
-	public TessynWebOptionsValidator(PasswordHasher hasher)
+	public TessynWebOptionsValidator(PasswordHasher hasher, SecretTokens tokens, AccountStore accounts)
 	{
 		_hasher = hasher;
+		_tokens = tokens;
+		_accounts = accounts;
 	}
 
 	public IReadOnlyList<string> Validate(TessynWebOptions options)
@@ -18,18 +23,10 @@ public sealed class TessynWebOptionsValidator
 		var errors = new List<string>();
 		var section = Constants.Config.Section;
 
-		if (string.IsNullOrWhiteSpace(options.Auth.Email))
-			errors.Add($"{section}:Auth:Email is not configured.");
-
-		if (string.IsNullOrWhiteSpace(options.Auth.PasswordHash))
-			errors.Add($"{section}:Auth:PasswordHash is not configured (generate one with '{Constants.Cli.HashPasswordVerb}').");
-		else if (!_hasher.IsValidFormat(options.Auth.PasswordHash))
-			errors.Add($"{section}:Auth:PasswordHash is not a valid {Constants.Pbkdf2.Prefix} hash.");
-
-		if (string.IsNullOrWhiteSpace(options.Link.TokenSha256))
-			errors.Add($"{section}:Link:TokenSha256 is not configured (generate a token with '{Constants.Cli.NewLinkTokenVerb}').");
-		else if (!IsSha256Hex(options.Link.TokenSha256))
-			errors.Add($"{section}:Link:TokenSha256 must be {Constants.Limits.Sha256HexLength} hex characters.");
+		if (_accounts.LoadProblem is { } problem)
+			errors.Add(problem);
+		else if (_accounts.IsEmpty)
+			ValidateAdministrator(options, errors);
 
 		if (options.Auth.CookieDays < 1)
 			errors.Add($"{section}:Auth:CookieDays must be at least 1.");
@@ -40,17 +37,22 @@ public sealed class TessynWebOptionsValidator
 		return errors;
 	}
 
-	private static bool IsSha256Hex(string value)
+	/// <summary>The configured login only matters while there are no accounts: it becomes the administrator's (<see cref="AdministratorSeed"/>).</summary>
+	private void ValidateAdministrator(TessynWebOptions options, List<string> errors)
 	{
-		if (value.Length != Constants.Limits.Sha256HexLength)
-			return false;
+		var section = Constants.Config.Section;
+		if (string.IsNullOrWhiteSpace(options.Auth.Email))
+			errors.Add($"{section}:Auth:Email is not configured.");
+		else if (EmailAddress.TryParse(options.Auth.Email) is null)
+			errors.Add($"{section}:Auth:Email is not a valid email address.");
 
-		foreach (var c in value)
-		{
-			if (!Uri.IsHexDigit(c))
-				return false;
-		}
+		if (string.IsNullOrWhiteSpace(options.Auth.PasswordHash))
+			errors.Add($"{section}:Auth:PasswordHash is not configured (generate one with '{Constants.Cli.HashPasswordVerb}').");
+		else if (!_hasher.IsValidFormat(options.Auth.PasswordHash))
+			errors.Add($"{section}:Auth:PasswordHash is not a valid {Constants.Pbkdf2.Prefix} hash.");
 
-		return true;
+		// Optional: the administrator can make a link token on the site.
+		if (!string.IsNullOrWhiteSpace(options.Link.TokenSha256) && !_tokens.IsHash(options.Link.TokenSha256))
+			errors.Add($"{section}:Link:TokenSha256 must be {Constants.Limits.Sha256HexLength} hex characters (generate a token with '{Constants.Cli.NewLinkTokenVerb}').");
 	}
 }

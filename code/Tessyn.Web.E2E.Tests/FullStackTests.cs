@@ -62,7 +62,6 @@ public sealed class FullStackTests(ITestOutputHelper output)
 		server.Environment["TessynWeb__Auth__PasswordHash"] = new PasswordHasher().Hash(Password, 1000);
 		server.Environment["TessynWeb__Link__TokenSha256"] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(LinkToken)));
 		server.Environment["TessynWeb__DataProtectionKeysPath"] = Path.Combine(temp, "keys");
-		server.Environment["TessynWeb__Auth__EpochPath"] = Path.Combine(temp, "auth-epoch");
 
 		using var process = Process.Start(server)!;
 		process.OutputDataReceived += (_, e) => { if (e.Data is not null) output.WriteLine("[web] " + e.Data); };

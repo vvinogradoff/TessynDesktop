@@ -3,70 +3,81 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
+using Tessyn.Web.Accounts;
 using Tessyn.Web.Options;
 
 namespace Tessyn.Web.Auth;
 
-/// <summary>Builds and validates the login ticket's claims: a security stamp (password hash + epoch) and an absolute expiry.</summary>
+/// <summary>Builds and checks the login ticket's claims: the account, a security stamp (password hash + the account's epoch) and an absolute expiry.</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AuthSessionService
 {
+	private readonly AccountStore _accounts;
+	private readonly IAccountConnections _connections;
+	private readonly SecretTokens _tokens;
 	private readonly IOptions<TessynWebOptions> _options;
-	private readonly AuthEpochStore _epoch;
 	private readonly TimeProvider _time;
 
-	public AuthSessionService(IOptions<TessynWebOptions> options, AuthEpochStore epoch, TimeProvider time)
+	public AuthSessionService(AccountStore accounts, IAccountConnections connections, SecretTokens tokens, IOptions<TessynWebOptions> options, TimeProvider time)
 	{
+		_accounts = accounts;
+		_connections = connections;
+		_tokens = tokens;
 		_options = options;
-		_epoch = epoch;
 		_time = time;
 	}
 
-	public ClaimsPrincipal CreatePrincipal(string email)
+	public ClaimsPrincipal CreatePrincipal(Account account)
 	{
-		var auth = _options.Value.Auth;
-		var absoluteExpiry = _time.GetUtcNow().AddDays(auth.AbsoluteDays).ToUnixTimeSeconds();
+		var absoluteExpiry = _time.GetUtcNow().AddDays(_options.Value.Auth.AbsoluteDays).ToUnixTimeSeconds();
 		var identity = new ClaimsIdentity(
 			[
-				new Claim(ClaimTypes.Name, email),
-				new Claim(ClaimTypes.Email, email),
-				new Claim(Constants.Auth.StampClaim, CurrentStamp()),
+				new Claim(ClaimTypes.NameIdentifier, account.Id),
+				new Claim(ClaimTypes.Name, account.Email),
+				new Claim(Constants.Auth.StampClaim, SessionStamp(account)),
 				new Claim(Constants.Auth.AbsoluteExpiryClaim, absoluteExpiry.ToString(CultureInfo.InvariantCulture)),
 			],
 			Constants.Auth.CookieScheme);
 		return new ClaimsPrincipal(identity);
 	}
 
-	/// <summary>False when the stamp no longer matches (logout / password change) or the absolute lifetime is over.</summary>
-	public bool IsValid(ClaimsPrincipal? principal)
+	/// <summary>
+	/// The account behind a sign-in as it is right now, or null when the sign-in no longer counts: the account is gone or not approved (any more),
+	/// it signed out, its password changed, or the absolute lifetime is over.
+	/// </summary>
+	public Account? Authenticate(ClaimsPrincipal? principal)
 	{
 		var stamp = principal?.FindFirstValue(Constants.Auth.StampClaim);
 		var expiry = principal?.FindFirstValue(Constants.Auth.AbsoluteExpiryClaim);
 		if (stamp is null || expiry is null)
-			return false;
+			return null;
 
 		if (!long.TryParse(expiry, NumberStyles.None, CultureInfo.InvariantCulture, out var expirySeconds)
 			|| _time.GetUtcNow().ToUnixTimeSeconds() >= expirySeconds)
-			return false;
+			return null;
 
-		return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(stamp), Encoding.UTF8.GetBytes(CurrentStamp()));
+		if (_accounts.Find(principal!.AccountId()) is not { Status: AccountStatus.Approved } account)
+			return null;
+
+		return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(stamp), Encoding.UTF8.GetBytes(SessionStamp(account))) ? account : null;
 	}
 
-	/// <summary>Invalidates every outstanding login.</summary>
-	public void RevokeAll()
+	/// <summary>Invalidates every sign-in of this account and ends its open browser streams. Other accounts are not touched.</summary>
+	public void SignOutEverywhere(string accountId)
 	{
-		_epoch.Bump();
+		_accounts.Update(accountId, account => account with { Epoch = _tokens.Create() });
+		_connections.DisconnectBrowsers(accountId);
 	}
 
-	/// <summary>Hash of the configured password hash, stable across logouts (used for the trusted-device cookie).</summary>
-	public string PasswordStamp()
+	/// <summary>Hash of the account's password hash, stable across logouts (used for the trusted-device cookie).</summary>
+	public string PasswordStamp(Account account)
 	{
-		return Hex(_options.Value.Auth.PasswordHash);
+		return Hex(account.PasswordHash ?? string.Empty);
 	}
 
-	private string CurrentStamp()
+	private static string SessionStamp(Account account)
 	{
-		return Hex(_options.Value.Auth.PasswordHash + "\n" + _epoch.Current);
+		return Hex(account.PasswordHash + "\n" + account.Epoch);
 	}
 
 	private static string Hex(string value)

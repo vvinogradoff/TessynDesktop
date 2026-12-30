@@ -230,7 +230,7 @@ public sealed class RpcRelayTests
 		using var failed = await pending;
 
 		Assert.Equal(-32001, failed.RootElement.GetProperty("error").GetProperty("code").GetInt32());
-		Assert.False(factory.Services.GetService(typeof(DaemonLinkHub)) is DaemonLinkHub { IsOnline: true });
+		Assert.False(factory.AdministratorRuntime.Hub.IsOnline);
 	}
 
 	[Fact]

@@ -70,7 +70,7 @@ public sealed class PushTests
 			var response = await browser.GetFromJsonAsync<PushKeyResponse>(Constants.Push.KeyPath);
 			key = response!.PublicKey;
 			Assert.False(string.IsNullOrWhiteSpace(key));
-			Assert.True(File.Exists(first.Services.GetRequiredService<PushStateDirectory>().FileFor(Constants.Push.VapidFileName)));
+			Assert.True(File.Exists(first.Services.GetRequiredService<Tessyn.Web.Hosting.StateDirectory>().FileFor(Constants.Push.VapidFileName)));
 
 			using var second = new TessynWebFactory { PushSender = new FakePushSender() }.SharingStateWith(first);
 			using var secondBrowser = await second.CreateLoggedInBrowserAsync();
@@ -254,7 +254,7 @@ public sealed class PushTests
 
 			await daemon.PostEventsAsync(Posted("ask", itemId: "A1"));
 			await sender.WaitForAsync(1);
-			await WaitUntilAsync(() => factory.Services.GetRequiredService<PushSubscriptionStore>().GetAll().Count == 0);
+			await WaitUntilAsync(() => factory.Services.GetRequiredService<PushSubscriptionStore>().GetAll(factory.Administrator.Id).Count == 0);
 			await daemon.PostEventsAsync(Posted("ask", itemId: "A2"));
 			var sent = await sender.WaitForAsync(2, TimeSpan.FromSeconds(1));
 

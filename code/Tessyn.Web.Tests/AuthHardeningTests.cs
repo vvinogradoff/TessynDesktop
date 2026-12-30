@@ -106,10 +106,10 @@ public sealed class AuthHardeningTests
 		var cookie = CookieValue(await browser.PostAsJsonAsync(Constants.Paths.Login, Good), Constants.Auth.CookieName);
 
 		using var restarted = new TessynWebFactory().SharingStateWith(first);
-		using var changed = new TessynWebFactory().SharingStateWith(first).Set("TessynWeb:Auth:PasswordHash", TessynWebFactory.HashFor("a brand new password"));
 
 		Assert.Equal(HttpStatusCode.OK, (await Replay(restarted, cookie).GetAsync(Constants.Paths.Me)).StatusCode);
-		Assert.Equal(HttpStatusCode.Unauthorized, (await Replay(changed, cookie).GetAsync(Constants.Paths.Me)).StatusCode);
+		restarted.Accounts.Update(restarted.Administrator.Id, a => a with { PasswordHash = TessynWebFactory.HashFor("a brand new password") });
+		Assert.Equal(HttpStatusCode.Unauthorized, (await Replay(restarted, cookie).GetAsync(Constants.Paths.Me)).StatusCode);
 	}
 
 	[Fact]
@@ -239,9 +239,9 @@ public sealed class AuthHardeningTests
 		var deviceCookie = CookieValue(await owner.PostAsJsonAsync(Constants.Paths.Login, Good), Constants.Auth.DeviceCookieName);
 
 		using var changed = new TessynWebFactory().SharingStateWith(first)
-			.Set("TessynWeb:Auth:PasswordHash", TessynWebFactory.HashFor("new password"))
 			.Set("TessynWeb:Auth:Throttle:PerIpFailures", "1000")
 			.Set("TessynWeb:Auth:Throttle:GlobalFailures", "2");
+		changed.Accounts.Update(changed.Administrator.Id, a => a with { PasswordHash = TessynWebFactory.HashFor("new password") });
 		using var client = Replay(changed, deviceCookie);
 		for (var i = 0; i < 2; i++)
 			await client.PostAsJsonAsync(Constants.Paths.Login, new LoginRequest(TessynWebFactory.Email, "guess" + i));
