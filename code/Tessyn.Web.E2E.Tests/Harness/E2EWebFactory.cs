@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Tessyn.Web.Accounts;
 using Tessyn.Web.Auth;
 
 namespace Tessyn.Web.E2E.Tests.Harness;
@@ -25,6 +27,28 @@ public sealed class E2EWebFactory : WebApplicationFactory<PasswordHasher>
 		Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(LinkToken)));
 
 	public static string HashPassword() => new PasswordHasher().Hash(Password, TestIterations);
+
+	/// <summary>Puts another approved account straight into the store, as if it had registered, confirmed and been approved.</summary>
+	public E2EAccount AddAccount(string email)
+	{
+		var tokens = Services.GetRequiredService<SecretTokens>();
+		var account = new E2EAccount(email, "password of " + email, tokens.Create());
+		var now = DateTimeOffset.UtcNow;
+		var added = Services.GetRequiredService<AccountStore>().TryAdd(new Account
+		{
+			Id = Guid.NewGuid().ToString("N"),
+			Email = email,
+			Name = "Test " + email,
+			Status = AccountStatus.Approved,
+			PasswordHash = new PasswordHasher().Hash(account.Password, TestIterations),
+			Epoch = tokens.Create(),
+			LinkTokenSha256 = tokens.HashOf(account.LinkToken),
+			LinkTokenCreatedUtc = now,
+			CreatedUtc = now,
+			ConfirmedUtc = now,
+		});
+		return added ? account : throw new InvalidOperationException($"{email} already has an account");
+	}
 
 	public HttpClient CreateBrowser()
 	{

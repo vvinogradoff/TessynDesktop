@@ -10,6 +10,7 @@ namespace Tessyn.Web.E2E.Tests.Harness;
 public sealed class WebStack : IAsyncDisposable
 {
 	private int _rpcId;
+	private readonly List<E2EDesktop> _others = new();
 
 	private WebStack(E2EWebFactory web, DaemonHarness daemon, RelayLink link)
 	{
@@ -32,13 +33,7 @@ public sealed class WebStack : IAsyncDisposable
 		var daemon = await DaemonHarness.CreateAsync(codex);
 		web.CreateClient().Dispose();
 
-		var link = new RelayLink(
-			dispatcher ?? daemon.Dispatcher,
-			daemon.Bus,
-			"http://localhost",
-			token ?? E2EWebFactory.LinkToken,
-			() => new HttpClient(web.Server.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan },
-			daemon.Get<RelayBlobGateway>());
+		var link = CreateLink(web, daemon, dispatcher ?? daemon.Dispatcher, token ?? E2EWebFactory.LinkToken);
 		var stack = new WebStack(web, daemon, link);
 		link.Start();
 		if (waitOnline)
@@ -47,10 +42,44 @@ public sealed class WebStack : IAsyncDisposable
 		return stack;
 	}
 
-	public async Task<HttpClient> LoginAsync()
+	/// <summary>Adds an account with a second real daemon of its own on the same server.</summary>
+	public async Task<E2EDesktop> AddDesktopAsync(string email)
+	{
+		var account = Web.AddAccount(email);
+		var daemon = await DaemonHarness.CreateAsync();
+		var link = CreateLink(Web, daemon, daemon.Dispatcher, account.LinkToken);
+		var desktop = new E2EDesktop(account, daemon, link);
+		_others.Add(desktop);
+		link.Start();
+		await link.WaitForStateAsync(RelayState.Connected);
+		return desktop;
+	}
+
+	private static RelayLink CreateLink(E2EWebFactory web, DaemonHarness daemon, TdcpDispatcher dispatcher, string token)
+	{
+		return new RelayLink(
+			dispatcher,
+			daemon.Bus,
+			"http://localhost",
+			token,
+			() => new HttpClient(web.Server.CreateHandler()) { Timeout = Timeout.InfiniteTimeSpan },
+			daemon.Get<RelayBlobGateway>());
+	}
+
+	public Task<HttpClient> LoginAsync()
+	{
+		return LoginAsync(E2EWebFactory.Email, E2EWebFactory.Password);
+	}
+
+	public Task<HttpClient> LoginAsync(E2EAccount account)
+	{
+		return LoginAsync(account.Email, account.Password);
+	}
+
+	private async Task<HttpClient> LoginAsync(string email, string password)
 	{
 		var browser = Web.CreateBrowser();
-		var response = await browser.PostAsJsonAsync("/api/auth/login", new { email = E2EWebFactory.Email, password = E2EWebFactory.Password });
+		var response = await browser.PostAsJsonAsync("/api/auth/login", new { email, password });
 		response.EnsureSuccessStatusCode();
 		return browser;
 	}
@@ -101,6 +130,12 @@ public sealed class WebStack : IAsyncDisposable
 
 	public async ValueTask DisposeAsync()
 	{
+		foreach (var other in _others)
+		{
+			other.Link.Dispose();
+			other.Daemon.Dispose();
+		}
+
 		Link.Dispose();
 		Daemon.Dispose();
 		Web.Dispose();

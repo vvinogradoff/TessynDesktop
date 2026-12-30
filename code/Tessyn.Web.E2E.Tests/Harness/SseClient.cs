@@ -12,6 +12,7 @@ public sealed class SseClient : IAsyncDisposable
 	private readonly CancellationTokenSource _lifetime = new();
 	private readonly object _gate = new();
 	private readonly List<SseFrame> _frames = new();
+	private readonly List<SseFrame> _history = new();
 	private HttpResponseMessage? _response;
 	private Task _pump = Task.CompletedTask;
 
@@ -29,6 +30,16 @@ public sealed class SseClient : IAsyncDisposable
 		var reader = new StreamReader(await client._response.Content.ReadAsStreamAsync(client._lifetime.Token));
 		client._pump = Task.Run(() => client.PumpAsync(reader));
 		return client;
+	}
+
+	/// <summary>Every frame received so far, including those a wait has consumed.</summary>
+	public IReadOnlyList<SseFrame> History
+	{
+		get
+		{
+			lock (_gate)
+				return [.. _history];
+		}
 	}
 
 	/// <summary>Waits for a data frame satisfying <paramref name="match"/> and consumes it; non-matching frames stay buffered.</summary>
@@ -90,7 +101,12 @@ public sealed class SseClient : IAsyncDisposable
 				else if (line.Length == 0 && data is not null)
 				{
 					lock (_gate)
-						_frames.Add(new SseFrame(id, data, false));
+					{
+						var frame = new SseFrame(id, data, false);
+						_frames.Add(frame);
+						_history.Add(frame);
+					}
+
 					id = null;
 					data = null;
 				}
