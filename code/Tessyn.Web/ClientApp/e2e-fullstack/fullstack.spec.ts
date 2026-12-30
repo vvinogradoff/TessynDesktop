@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import { expandDir, openPanel, row } from './tree';
 
 // One long flow against the REAL stack (Tessyn.Web + RelayConnectorService + Core daemon seeded by DaemonHarness).
 // Seed names come from Tessyn.Web.E2E.Tests/Harness/SeedModel.cs.
@@ -10,19 +11,6 @@ const PASSWORD = process.env.TESSYN_PASSWORD ?? '';
 const SHOTS = 'screenshots';
 mkdirSync(SHOTS, { recursive: true });
 const shot = (page: Page, name: string) => page.screenshot({ path: `${SHOTS}/fullstack-${name}.png` });
-
-const openPanel = async (page: Page) => {
-	if (await page.getByTestId('tree-tab').isVisible().catch(() => false)) return;
-	await page.getByRole('button', { name: 'Sessions', exact: true }).click();
-};
-const row = (page: Page, text: string) => page.locator('.tab.active .srow', { hasText: text }).first();
-
-// The daemon seeds directories collapsed (desktop default), so a directory is expanded by tapping it (this also selects it).
-const expandDir = async (page: Page, dir: string, sample: string) => {
-	if (await row(page, sample).waitFor({ state: 'visible', timeout: 1500 }).then(() => true, () => false)) return;
-	await page.locator('.dir-row', { hasText: dir }).first().click();
-	await expect(row(page, sample)).toBeVisible();
-};
 
 test('full stack: the SPA against the real relay, daemon and fake claude', async ({ page }) => {
 	// Any page or console error after sign-in is a failure (the 401 of the anonymous session probe on first load is expected).
