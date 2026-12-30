@@ -15,6 +15,8 @@ public sealed class WebPushSender : IPushSender
 {
 	private readonly WebPushClient _client = new(new HttpClient(new SocketsHttpHandler
 	{
+		// A redirect would send the post somewhere the address was not checked for.
+		AllowAutoRedirect           = false,
 		PooledConnectionIdleTimeout = Constants.Push.ConnectionIdleTimeout,
 		PooledConnectionLifetime    = Constants.Push.ConnectionLifetime,
 		ConnectTimeout              = Constants.Push.ConnectTimeout,
@@ -70,7 +72,8 @@ public sealed class WebPushSender : IPushSender
 		}
 		catch (Exception ex)
 		{
-			_logger.LogWarning(ex, "A push could not be delivered");
+			// Not the exception itself: its text can hold the subscription address, which is a secret.
+			_logger.LogWarning("A push could not be delivered ({Error}, {Status})", ex.GetType().Name, (ex as WebPushException)?.StatusCode);
 			return PushSendOutcome.Failed;
 		}
 	}

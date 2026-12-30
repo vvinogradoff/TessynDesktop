@@ -33,7 +33,8 @@ public static class AttachmentEndpoints
 	{
 		var logger = loggers.CreateLogger(typeof(AttachmentEndpoints));
 		var settings = options.Value.Attachments;
-		var runtime = runtimes.For(context.User);
+		using var lease = runtimes.Lease(context.User);
+		var runtime = lease.Runtime;
 		var boundary = BoundaryOf(context.Request.ContentType);
 		if (boundary == null)
 			return Error(StatusCodes.Status400BadRequest, Constants.Attachments.NotMultipartMessage);
@@ -76,7 +77,7 @@ public static class AttachmentEndpoints
 						return Error(StatusCodes.Status400BadRequest, Constants.Attachments.MissingNodeIdMessage);
 
 					name = FileNameOf(disposition);
-					blob = await blobs.SaveAsync(section.Body, settings.MaxUploadBytes, cancellation);
+					blob = await blobs.SaveAsync(runtime.AccountId, section.Body, settings.MaxUploadBytes, cancellation);
 					break;
 				}
 			}
@@ -114,7 +115,7 @@ public static class AttachmentEndpoints
 		{
 			runtime.Uploads.Exit();
 			if (blob != null)
-				blobs.Delete(blob.Id);
+				blobs.Delete(runtime.AccountId, blob.Id);
 		}
 	}
 
@@ -135,6 +136,7 @@ public static class AttachmentEndpoints
 
 		return error?.Code switch
 		{
+			Constants.JsonRpc.TooManyRequests => Error(StatusCodes.Status429TooManyRequests, Constants.JsonRpc.TooManyRequestsMessage),
 			Constants.JsonRpc.DaemonOffline => Error(StatusCodes.Status503ServiceUnavailable, Constants.Attachments.DaemonOfflineMessage),
 			Constants.JsonRpc.DaemonTimeout => Error(StatusCodes.Status504GatewayTimeout, Constants.Attachments.DaemonTimeoutMessage),
 			null => Error(StatusCodes.Status502BadGateway, Constants.Attachments.BadReplyMessage),
@@ -144,13 +146,14 @@ public static class AttachmentEndpoints
 
 	private static async Task DownloadAsync(HttpContext context, string blobId, LinkTokenValidator tokens, BlobStore blobs)
 	{
-		if (tokens.Authenticate(context.Request) is null)
+		if (tokens.Authenticate(context.Request) is not { } account)
 		{
 			context.Response.StatusCode = StatusCodes.Status401Unauthorized;
 			return;
 		}
 
-		if (!blobs.TryClaim(blobId, out var blob))
+		// Another account's blob answers like an unknown one and stays claimable for its owner.
+		if (!blobs.TryClaim(account.Id, blobId, out var blob))
 		{
 			context.Response.StatusCode = StatusCodes.Status404NotFound;
 			return;
@@ -173,7 +176,7 @@ public static class AttachmentEndpoints
 		}
 		finally
 		{
-			blobs.Delete(blobId);
+			blobs.Delete(account.Id, blobId);
 		}
 	}
 

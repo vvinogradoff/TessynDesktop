@@ -24,7 +24,10 @@ public sealed class PushNotifier : IDisposable
 	private readonly ILogger<PushNotifier> _logger;
 	private readonly object _gate = new();
 	private readonly Queue<DateTimeOffset> _recent = new();
-	private readonly List<PushMessage> _merged = [];
+	// Only the first held-back message and the number are kept: a flood must not pile up.
+	private PushMessage? _merged;
+	private int _mergedCount;
+	private bool _mergedUrgent;
 	private ITimer? _flush;
 
 	public PushNotifier(string accountId, IPushSender sender, PushSubscriptionStore store, WireJson json, TimeProvider time, IOptions<TessynWebOptions> options, ILogger<PushNotifier> logger)
@@ -63,6 +66,16 @@ public sealed class PushNotifier : IDisposable
 		}
 	}
 
+	/// <summary>No held-back messages wait to be sent.</summary>
+	public bool IsIdle
+	{
+		get
+		{
+			lock (_gate)
+				return _flush is null;
+		}
+	}
+
 	public void Dispose()
 	{
 		lock (_gate)
@@ -77,7 +90,12 @@ public sealed class PushNotifier : IDisposable
 		var name = posted.SessionName?.Trim() ?? string.Empty;
 		var heading = kind.ToUpperInvariant() + (name.Length == 0 ? string.Empty : Constants.Push.TitleSeparator + name);
 		var tag = (posted.NodeId ?? string.Empty) + "/" + posted.ItemId;
-		return new PushMessage(heading, posted.Title ?? string.Empty, tag, posted.NodeId, posted.ItemId, Constants.Push.HighUrgencyKinds.Contains(kind));
+		return new PushMessage(Shorten(heading), Shorten(posted.Title ?? string.Empty), tag, posted.NodeId, posted.ItemId, Constants.Push.HighUrgencyKinds.Contains(kind));
+	}
+
+	private static string Shorten(string text)
+	{
+		return text.Length <= Constants.Push.MaxTextLength ? text : text[..Constants.Push.MaxTextLength];
 	}
 
 	private void Enqueue(PushMessage message)
@@ -91,7 +109,9 @@ public sealed class PushNotifier : IDisposable
 
 			if (_recent.Count >= _options.BurstMaxIndividual)
 			{
-				_merged.Add(message);
+				_merged ??= message;
+				_mergedCount++;
+				_mergedUrgent |= message.IsUrgent;
 				_flush ??= _time.CreateTimer(_ => Flush(), null, window, Timeout.InfiniteTimeSpan);
 				return;
 			}
@@ -109,13 +129,15 @@ public sealed class PushNotifier : IDisposable
 		{
 			_flush?.Dispose();
 			_flush = null;
-			if (_merged.Count == 0)
+			if (_merged is null)
 				return;
 
-			message = _merged.Count == 1
-				? _merged[0]
-				: new PushMessage(Constants.Push.BatchTitle, string.Format(Constants.Push.BatchBodyFormat, _merged.Count), Constants.Push.BatchTag, null, null, _merged.Any(m => m.IsUrgent));
-			_merged.Clear();
+			message = _mergedCount == 1
+				? _merged
+				: new PushMessage(Constants.Push.BatchTitle, string.Format(Constants.Push.BatchBodyFormat, _mergedCount), Constants.Push.BatchTag, null, null, _mergedUrgent);
+			_merged = null;
+			_mergedCount = 0;
+			_mergedUrgent = false;
 		}
 
 		Deliver(message);

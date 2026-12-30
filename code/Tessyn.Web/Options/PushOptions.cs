@@ -11,4 +11,10 @@ public sealed class PushOptions
 	public double BurstWindowSeconds { get; set; } = 10;
 
 	public int BurstMaxIndividual { get; set; } = 5;
+
+	/// <summary>
+	/// Hosts a notification address may point to, exact or <c>*.domain</c>. Set, it replaces <see cref="Constants.Push.AllowedHosts"/>;
+	/// it is empty rather than pre-filled because the configuration binder appends to an existing array.
+	/// </summary>
+	public string[] AllowedHosts { get; set; } = [];
 }

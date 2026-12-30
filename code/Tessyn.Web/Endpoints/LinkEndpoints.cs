@@ -40,7 +40,8 @@ public static class LinkEndpoints
 		}
 
 		var cancellation = context.RequestAborted;
-		var hub = runtimes.For(account).Hub;
+		using var lease = runtimes.Lease(account);
+		var hub = lease.Runtime.Hub;
 		var link = hub.Connect(context.Request.Headers[Constants.Headers.Daemon].ToString());
 		try
 		{
@@ -78,7 +79,6 @@ public static class LinkEndpoints
 		if (tokens.Authenticate(context.Request) is not { } account)
 			return Results.Unauthorized();
 
-		var hub = runtimes.For(account).Hub;
 		JsonDocument document;
 		try
 		{
@@ -94,6 +94,8 @@ public static class LinkEndpoints
 			if (document.RootElement.ValueKind != JsonValueKind.Array)
 				return Results.BadRequest();
 
+			// Taken after the body has arrived, so a slow sender holds nothing.
+			using var lease = runtimes.Lease(account);
 			foreach (var response in document.RootElement.EnumerateArray())
 			{
 				if (response.ValueKind != JsonValueKind.Object
@@ -109,7 +111,7 @@ public static class LinkEndpoints
 				else
 					outcome = new RpcOutcome("null", null);
 
-				hub.CompleteReply(id.GetString()!, outcome);
+				lease.Runtime.Hub.CompleteReply(id.GetString()!, outcome);
 			}
 		}
 
@@ -121,7 +123,6 @@ public static class LinkEndpoints
 		if (tokens.Authenticate(context.Request) is not { } account)
 			return Results.Unauthorized();
 
-		var runtime = runtimes.For(account);
 		LinkEventBatch? batch;
 		try
 		{
@@ -132,6 +133,8 @@ public static class LinkEndpoints
 			return Results.BadRequest();
 		}
 
+		using var lease = runtimes.Lease(account);
+		var runtime = lease.Runtime;
 		foreach (var item in batch?.Events ?? [])
 		{
 			var method = item.Method;

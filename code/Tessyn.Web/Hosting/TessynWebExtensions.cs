@@ -45,6 +45,8 @@ public static class TessynWebExtensions
 		services.AddSingleton<AccountRuntimes>();
 		services.AddSingleton<IAccountConnections>(sp => sp.GetRequiredService<AccountRuntimes>());
 		services.AddSingleton<BlobStore>();
+		services.AddSingleton<RelayHousekeeping>();
+		services.AddHostedService(sp => sp.GetRequiredService<RelayHousekeeping>());
 		services.AddSingleton<SseWriter>();
 		services.AddSingleton<PasswordHasher>();
 		services.AddSingleton<LoginThrottle>();
@@ -68,6 +70,7 @@ public static class TessynWebExtensions
 		services.AddSingleton<VapidKeyStore>();
 		services.AddSingleton<PushSubscriptionStore>();
 		services.AddSingleton<IPushSender, WebPushSender>();
+		services.AddSingleton<PushEndpointPolicy>();
 		services.AddSingleton<TessynWebOptionsValidator>();
 		services.AddSingleton(sp => new SpaFiles(sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
 

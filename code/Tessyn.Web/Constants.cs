@@ -367,6 +367,18 @@ public static partial class Constants
 		public const int CopyBufferBytes = 81920;
 		public const int MaxConcurrentUploads = 2;
 		public const long MaxBlobDirectoryBytes = 1024L * 1024 * 1024;
+
+		// What one account may make the server hold (FR.37.22). Sizes of JSON text are counted in characters, which is close enough to bytes.
+		public const long MaxBlobBytesPerAccount = 400L * 1024 * 1024;
+		public const int MaxBrowserStreams = 20;
+		public const int MaxCallsInFlight = 64;
+		public const int DaemonQueue = 256;
+		public const int MaxEventChars = 1024 * 1024;
+		public const int RingBufferChars = 8 * 1024 * 1024;
+		public const int SubscriberQueueChars = 8 * 1024 * 1024;
+		public const int MaxRememberedRequests = 200;
+		public const int RememberedResultChars = 8 * 1024 * 1024;
+		public const double HousekeepingMinutes = 1;
 		public const int DiskFullWin = 0x70;
 		public const int HandleDiskFullWin = 0x27;
 		public const int DiskFullUnix = 28;
@@ -382,12 +394,14 @@ public static partial class Constants
 		public const int InvalidParams = -32602;
 		public const int DaemonOffline = -32001;
 		public const int DaemonTimeout = -32002;
+		public const int TooManyRequests = -32003;
 		public const string ParseErrorMessage = "Parse error";
 		public const string InvalidRequestMessage = "Invalid request";
 		public const string MethodNotFoundMessage = "Method not found";
 		public const string InvalidParamsMessage = "Invalid params";
 		public const string DaemonOfflineMessage = "Daemon offline";
 		public const string DaemonTimeoutMessage = "Daemon timeout";
+		public const string TooManyRequestsMessage = "Too many requests at once";
 	}
 
 	public static class Attachments
@@ -435,6 +449,9 @@ public static partial class Constants
 		public const int MaxKeyLength = 256;
 		public const int MaxSubscriptions = 20;
 
+		/// <summary>Longest title or text of a notification; a push payload is limited to about 4 KB anyway.</summary>
+		public const int MaxTextLength = 500;
+
 		// Outbound push connection: pushes are hours apart and push services drop idle connections silently, so a pooled
 		// connection must not outlive a short idle period; one send never waits long and is retried once on a fresh connection.
 		public static readonly TimeSpan ConnectionIdleTimeout = TimeSpan.FromSeconds(30);
@@ -456,6 +473,10 @@ public static partial class Constants
 		public const string BatchBodyFormat = "{0} new Focus items";
 		public const string InvalidSubscriptionMessage = "Invalid push subscription";
 		public const string TooManySubscriptionsMessage = "Too many push subscriptions";
+		public const string AnySubdomainPrefix = "*.";
+
+		/// <summary>The push services of the browsers. The server posts to whatever a subscription names, so only these are accepted.</summary>
+		public static readonly IReadOnlyList<string> AllowedHosts = ["fcm.googleapis.com", "*.push.apple.com", "*.push.services.mozilla.com", "*.notify.windows.com"];
 
 		public const string KindCritical = "critical";
 		public const string KindAlert = "alert";
