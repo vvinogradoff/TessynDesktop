@@ -7,7 +7,7 @@ public sealed class RelayConfigModel
 	/// <summary>Whether the desktop dials out to the web server at all.</summary>
 	public bool Enabled { get; set; }
 
-	/// <summary>Base URL of the web server, e.g. https://tessyn.vvinogradoff.com.</summary>
+	/// <summary>Base URL of the web server, e.g. https://tessyn.pro.</summary>
 	public string Url { get; set; } = string.Empty;
 
 	/// <summary>The link token presented as the Bearer credential.</summary>

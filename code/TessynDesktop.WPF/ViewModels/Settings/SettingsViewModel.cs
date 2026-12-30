@@ -49,7 +49,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 		PreviewGroupMatcher? previewMatcher = null,
 		IBrowserDataCleaner? browserDataCleaner = null,
 		IDaemonModeControl? daemonMode = null,
-		IFilePicker? filePicker = null)
+		IFilePicker? filePicker = null,
+		ISystemUrlLauncher? urlLauncher = null)
 	{
 		_client = client;
 		_dialogs = dialogs;
@@ -59,7 +60,7 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 		General = new GeneralSectionViewModel(client, loggers.CreateLogger<GeneralSectionViewModel>(), filePicker);
 		Notifications = new NotificationsSectionViewModel(client, loggers.CreateLogger<NotificationsSectionViewModel>());
 		Telegram = new TelegramSectionViewModel(client, dialogs, loggers.CreateLogger<TelegramSectionViewModel>());
-		WebAccess = new WebAccessSectionViewModel(client, loggers.CreateLogger<WebAccessSectionViewModel>());
+		WebAccess = new WebAccessSectionViewModel(client, loggers.CreateLogger<WebAccessSectionViewModel>(), urlLauncher);
 		Mcp = new McpSectionViewModel(client, dialogs, editorPresenter, loggers.CreateLogger<McpSectionViewModel>());
 		ModelsProfiles = new ModelsProfilesSectionViewModel(client, profiles, loggers.CreateLogger<ModelsProfilesSectionViewModel>());
 		ApiModels = new ApiModelsSectionViewModel(client, dialogs, loggers.CreateLogger<ApiModelsSectionViewModel>());

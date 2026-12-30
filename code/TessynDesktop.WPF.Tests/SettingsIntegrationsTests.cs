@@ -539,6 +539,7 @@ public sealed class SettingsIntegrationsTests
 		var web = NewWeb();
 		await web.InitializeAsync();
 		web.Enabled = true;
+		web.Url = string.Empty;   // the offered address cleared by the user
 		await web.SaveAsync();
 		Assert.Contains("URL", web.ErrorText);
 
@@ -596,6 +597,87 @@ public sealed class SettingsIntegrationsTests
 		_client.RelayStatus = new RelayStatusDto(false, RelayStateDto.Disabled, "https://old.example.com", HasToken: true, DateTimeOffset.UnixEpoch);
 		await web.RefreshAsync();   // a status from outside: the typed address survives a refresh
 		Assert.Equal("https://other.example.com", web.Url);
+	}
+
+	// ---- Web access: the public site (FR.37.33)
+
+	[Fact]
+	public async Task Web_FR3733_WithNothingConfigured_OffersThePublicSite_WhichAloneIsNothingToSave()
+	{
+		var web = NewWeb();
+
+		await web.InitializeAsync();
+		await web.SaveAsync();
+
+		Assert.Equal("https://tessyn.pro", web.Url);
+		Assert.Equal(Constants.Settings.NothingToSave, web.StatusText);
+		Assert.DoesNotContain("relay.configure", _client.Calls);
+	}
+
+	[Theory]
+	[InlineData("https://tessyn.example.com", false)]
+	[InlineData("https://tessyn.example.com", true)]
+	[InlineData(null, true)]
+	public async Task Web_FR3733_WithAnAddressOrATokenStored_OffersNothing(string? storedUrl, bool hasToken)
+	{
+		_client.RelayStatus = new RelayStatusDto(false, RelayStateDto.Disabled, storedUrl, hasToken, DateTimeOffset.UnixEpoch);
+		var web = NewWeb();
+
+		await web.InitializeAsync();
+
+		Assert.Equal(storedUrl ?? string.Empty, web.Url);
+	}
+
+	[Fact]
+	public async Task Web_FR3733_ARefresh_DoesNotTakeTheOfferedAddressForTyping()
+	{
+		var web = NewWeb();
+		await web.InitializeAsync();
+		_client.RelayStatus = new RelayStatusDto(true, RelayStateDto.Connected, "https://tessyn.example.com", HasToken: true, DateTimeOffset.UtcNow);
+
+		await web.RefreshAsync();
+
+		Assert.True(web.Enabled);
+		Assert.Equal("https://tessyn.example.com", web.Url);
+	}
+
+	[Fact]
+	public async Task Web_FR3733_ATypedToken_SavesTheOfferedAddressWithIt()
+	{
+		var web = NewWeb();
+		await web.InitializeAsync();
+		web.LinkTokenInput = "link-token-abc";
+
+		await web.SaveAsync();
+
+		Assert.Equal("https://tessyn.pro", _client.RelayStatus.Url);
+		Assert.Equal(["link-token-abc"], _client.RelayTokensReceived);
+		Assert.False(_client.RelayStatus.Enabled);
+	}
+
+	[Fact]
+	public async Task Web_FR3733_SwitchingOnWithATypedToken_SavesTheOfferedAddress()
+	{
+		var web = NewWeb();
+		await web.InitializeAsync();
+		web.Enabled = true;
+		web.LinkTokenInput = "link-token-abc";
+
+		await web.SaveAsync();
+
+		Assert.Equal((true, "https://tessyn.pro", true), (_client.RelayStatus.Enabled, _client.RelayStatus.Url, _client.RelayStatus.HasToken));
+	}
+
+	[Fact]
+	public void Web_FR3733_TheLink_OpensTheRegistrationPageInTheBrowser()
+	{
+		var browser = new FakeSystemUrlLauncher();
+		var web = new WebAccessSectionViewModel(_client, NullLogger<WebAccessSectionViewModel>.Instance, browser);
+
+		web.OpenSiteCommand.Execute(null);
+
+		Assert.Equal("https://tessyn.pro", web.SiteUrl);
+		Assert.Equal(["https://tessyn.pro/#/register"], browser.Opened);
 	}
 
 	[Fact]
