@@ -11,7 +11,7 @@ Sessions have no record that the user has seen an ask, so they re-raise it: in t
 | `Critical` | Something the user must know immediately. Posting one always notifies the user (FR.23.9). | DarkRed `#8B0000`, white number |
 | `Ask` | The session needs the user's answer, decision or approval. | Goldenrod `#DAA520`, black number |
 | `Todo` | Something only the user can do: rotate a password, add a DNS record, merge a PR. | Background = the theme's foreground colour; number in the theme's background colour |
-| `Alert` | Worth knowing; no reply needed. | Transparent background; number in the normal foreground colour |
+| `Alert` | Worth knowing; no reply needed. | Outlined: transparent background with a 1 px border in the normal foreground colour, and the number in that colour. Applies to every badge and to the card chip, in WPF and on Tessyn Web (Architect, A6, 2026-12-16: a bare number before the session name didn't read as a badge). |
 | `Decided` | A call the session made for the user so work isn't blocked; the user may override it. | Not counted in the Focus badge. Counted in the session-row badge (FR.23.17): grey `#707070`, white number, when it is the only open kind |
 
 **FR.23.2 — Item fields, ids and statuses:**
@@ -321,6 +321,7 @@ Why: a project rule such as CLAUDE.md's "ask in plain text" was written to avoid
 
 **FR.23.29 — References on expanded closed items (WPF).** (Amends FR.23.14, FR.23.18 and the Closed list of FR.23.23.)
 - An **expanded** closed card (Closed list; the body is shown after a click on the header) shows its references **exactly like an open card**, below the text, and they act the same: *entry* jumps to the entry and highlights the quote; *file* opens the preview pane or the group's preview window (FR.29.4); *url* opens as a link (FR.29.4 or the system browser). Links in its text work as in an open card. A **collapsed** closed card shows no references. This holds whether the item was answered, dismissed or decided.
+- **No time limit.** A *file* reference of a closed item keeps opening as long as the item is in the ledger and the file exists, on this PC and on Tessyn Web alike (Architect, A11, 2026-12-30). Until then it failed with `Unknown file handle` 10 minutes after the item closed (security rule F7). The other file rules still apply (types, sizes, credential files).
 - A preview opened from a closed item's reference is **not tied to that item**: Auto-close rule 2 (FR.29.9) cannot apply to an item that is already closed, so the preview counts as opened from the session (rule 1 only); it carries no Focus item id.
 - Use case UC.FC.04 ([UC.FC.01](/docs/usecases/UC.FC.01-Focus-Closed-and-Send-Answers.md)); test cases TC.FC.11 onwards ([TC.FC.01](/docs/testcases/TC.FC.01-Focus-Closed-and-Send-Answers.md)).
 
@@ -529,3 +530,30 @@ WPF unit tests: the grouping, the moves between groups, and Send answers not cou
 - **Applies to** the option buttons and the recommendation button (whose text is `Accepted your recommendation: <text>`). Questionnaire fields have no answer buttons that fill text (their Reset returns the recommendation by design) and are unchanged.
 - **Reply drafts** keep surviving refreshes (FR.23.19); the remembered button text lives in the client for as long as the card is shown.
 - The rule is one pure function per client: web `applyButtonAnswer` (`FocusView.tsx`), desktop `FocusButtonAnswer.Apply`.
+
+**FR.23.45 — "I'm ready to send answers" on cards that could be sent untouched.** (Amends FR.23.15, FR.23.21, FR.23.22 and FR.23.35; desktop and web. Architect, 2026-12-19.)
+
+**Why.** With several cards open, the User filled in three of eight and pressed "Send answers". That also sent every questionnaire card they hadn't reviewed yet, because a questionnaire is pre-filled with the recommendations and can be sent with an empty note (FR.23.35).
+
+- **Which cards.** Every open card that could be sent with no input from the User, i.e. every card with a questionnaire (FR.23.33). A card that can only be sent after the User types or clicks an answer (a plain ask, todo, alert or critical with a reply box, options or a recommendation button) doesn't get the checkbox and works as before.
+- **The checkbox.** Below the note box, above Reply: **I'm ready to send answers** (UI Automation name `I'm ready to send answers`).
+  - It is **unticked** when the card first shows, after a restart or reload, and after the item is re-posted with new questions.
+  - Changing answers, typing in the note or pressing Reset never ticks it.
+  - Only the User ticks it. Unticking it is always possible.
+  - The state is not stored with the draft (FR.23.37), so every new view of the card needs a fresh confirmation.
+- **While unticked:**
+  - the card's **Reply** is disabled, with the tooltip `Tick "I'm ready to send answers" first`;
+  - "Send answers (n)" (FR.23.21) **leaves the card out**: it is not counted in n and not sent;
+  - Ctrl+Enter (FR.23.22) in the card's boxes does nothing;
+  - Ctrl+Enter elsewhere sends only the ready cards.
+- **While ticked,** the card works as before.
+- **Unchanged.** The daemon and the Remote API are unchanged: the guard is in the clients.
+- **Tests.**
+  - WPF and SPA unit tests:
+    - unticked by default;
+    - Reply disabled while unticked;
+    - Send answers counts and sends only ready questionnaire cards and the other non-empty cards;
+    - Ctrl+Enter is blocked on an unticked card;
+    - a re-post resets the checkbox;
+    - plain cards have no checkbox.
+  - One WPF E2E step and one Playwright step: with two questionnaire cards and one ticked, Send answers sends one.
