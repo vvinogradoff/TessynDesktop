@@ -3,7 +3,7 @@ import type { AttentionAnswer, AttentionItemDto, AttentionKind, ReplyDraftResult
 import { actionKeys } from '../lib/delivery';
 import { APPROVE_ON_PC, elevatedRunOf, isInProgress, outcomeLine, runningItems } from '../lib/elevated';
 import { formatSmartTime } from '../lib/format';
-import { canReplyCard, fromDaemonDraft, isTicked, needsReadyTick, NOT_READY_TOOLTIP, pruneTicks, READY_LABEL, recommendedValues, restoreValues, sendableCards, setTick, toAnswers } from '../lib/questionnaire';
+import { canReplyCard, fromDaemonDraft, isTicked, needsReadyTick, NOT_READY_TOOLTIP, pruneTicks, READY_LABEL, recommendedValues, restoreValues, sendableCards, setTick, signature, toAnswers } from '../lib/questionnaire';
 import type { QuestionnaireDraft, QuestionValue, QuestionValues, ReadyTicks } from '../lib/questionnaire';
 import { readJson, readText, removeKey, writeJson, writeText } from '../lib/storage';
 import { nowMs } from '../state/appState';
@@ -170,7 +170,7 @@ export function FocusView() {
 	const [texts, setTexts] = useState<Record<string, string>>({});
 	const [showDecisions, setShowDecisions] = useState(false);
 	const [showClosed, setShowClosed] = useState(false);
-	const [qvals, setQvals] = useState<Record<string, QuestionValues>>({});
+	const [qvals, setQvals] = useState<Record<string, { sig: string; values: QuestionValues }>>({});
 	// Never persisted (FR.23.45): every new view of a card starts unticked.
 	const [ticks, setTicks] = useState<ReadyTicks>({});
 	const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -185,19 +185,23 @@ export function FocusView() {
 		writeText(`reply.${nodeId}.${id}`, v);
 	};
 
-	const storedValues = (i: AttentionItemDto): QuestionValues | null =>
-		restoreValues(i.questions ?? [], readJson<QuestionnaireDraft | null>(draftKey(nodeId, i.id), null));
+	// Edits and drafts count only for the questions they were made for: a re-post with other questions starts again from the recommendations (FR.23.37).
+	const editedValues = (i: AttentionItemDto): QuestionValues | null => (qvals[i.id]?.sig === signature(i) ? qvals[i.id].values : null);
+	const storedValues = (i: AttentionItemDto): QuestionValues | null => {
+		const draft = readJson<QuestionnaireDraft | null>(draftKey(nodeId, i.id), null);
+		return draft?.sig !== undefined && draft.sig !== signature(i) ? null : restoreValues(i.questions ?? [], draft);
+	};
 
 	/** Current values of a questionnaire: the in-memory edit, else the stored draft, else the daemon's (each only if it still fits, FR.23.37), else the recommendations. */
 	const valuesOf = (i: AttentionItemDto): QuestionValues | undefined => {
 		if (!i.questions || i.questions.length === 0) return undefined;
-		return qvals[i.id] ?? storedValues(i) ?? restoreValues(i.questions, fromDaemonDraft(i.questions, remoteOf(i.id)?.questions)) ?? recommendedValues(i.questions);
+		return editedValues(i) ?? storedValues(i) ?? restoreValues(i.questions, fromDaemonDraft(i.questions, remoteOf(i.id)?.questions)) ?? recommendedValues(i.questions);
 	};
 	const setQuestion = (i: AttentionItemDto, number: number, value: QuestionValue) => {
 		const next = { ...valuesOf(i), [number]: value };
-		setQvals((q) => ({ ...q, [i.id]: next }));
+		setQvals((q) => ({ ...q, [i.id]: { sig: signature(i), values: next } }));
 		clearTimeout(saveTimers.current[i.id]);
-		saveTimers.current[i.id] = setTimeout(() => writeJson(draftKey(nodeId, i.id), { questions: toAnswers(i.questions ?? [], next) }), SAVE_DEBOUNCE_MS);
+		saveTimers.current[i.id] = setTimeout(() => writeJson(draftKey(nodeId, i.id), { questions: toAnswers(i.questions ?? [], next), sig: signature(i) }), SAVE_DEBOUNCE_MS);
 	};
 	const dropDraft = (i: AttentionItemDto) => {
 		clearTimeout(saveTimers.current[i.id]);
@@ -239,7 +243,7 @@ export function FocusView() {
 		for (const i of items) {
 			if (i.status !== 'open' || i.queuedAhead !== undefined || elevatedRunOf(i)) continue;
 			const hasText = texts[i.id] !== undefined || readText(`reply.${nodeId}.${i.id}`) !== '';
-			const hasValues = !i.questions?.length || qvals[i.id] !== undefined || storedValues(i) !== null;
+			const hasValues = !i.questions?.length || editedValues(i) !== null || storedValues(i) !== null;
 			if (hasText && hasValues) continue;
 			void actions.replyDraft(i.id).then((draft) => {
 				if (stale || !draft) return;
@@ -291,11 +295,9 @@ export function FocusView() {
 					{showClosed && closed.map((i) => <ClosedCard key={i.id} item={i} nodeId={nodeId} />)}
 				</>
 			)}
-			{sendable.length > 0 && (
-				<div className="send-all">
-					<ActionButton actionKey={actionKeys.reply(nodeId)} label={`Send answers (${sendable.length})`} className="btn primary" onClick={() => void send(sendable)} />
-				</div>
-			)}
+			<div className="send-all">
+				<ActionButton actionKey={actionKeys.reply(nodeId)} label={`Send answers (${sendable.length})`} disabled={sendable.length === 0} className="btn primary" onClick={() => void send(sendable)} />
+			</div>
 		</div>
 	);
 }
