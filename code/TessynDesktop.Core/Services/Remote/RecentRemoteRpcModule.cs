@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
 using TessynDesktop.Models;
 using TessynDesktop.Models.Remote;
 
@@ -46,14 +48,15 @@ public sealed class RecentRemoteRpcModule : IRemoteRpcModule
 	/// <inheritdoc />
 	public void Register(TdcpMethodRegistry registry)
 	{
-		registry.AddSync(Constants.Remote.Methods.RecentList, List,  remoteCallable: true);
-		registry.AddSync(Constants.Remote.Methods.RecentHide, Hide,  remoteCallable: true);
+		registry.Add    (Constants.Remote.Methods.RecentList, ListAsync, remoteCallable: true);
+		registry.AddSync(Constants.Remote.Methods.RecentHide, Hide,      remoteCallable: true);
 	}
 
-	private object? List(JsonNode? @params)
+	private async Task<object?> ListAsync(JsonNode? @params, CancellationToken ct)
 	{
 		var now      = DateTimeOffset.UtcNow;
 		var snapshot = _reader.Snapshot();
+		await _activity.WarmAsync(snapshot.TopLevelSessions().Select(s => s.Node), ct);
 		var scheduled = ScheduledNodeIds();
 
 		var labelByDirectory = snapshot.Directories.ToDictionary(d => d.Id, d => _labels.GetLabel(d.Path), StringComparer.Ordinal);
