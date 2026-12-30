@@ -303,6 +303,25 @@ public sealed class PushTests
 	}
 
 	[Fact]
+	public async Task TC_WA_40_A_phone_that_subscribed_before_there_were_accounts_belongs_to_the_administrator()
+	{
+		var sender = new FakePushSender();
+		using var factory = new TessynWebFactory { PushSender = sender };
+		var state = Directory.CreateDirectory(Path.GetDirectoryName(factory.PickupDirectory)!).FullName;
+		await File.WriteAllTextAsync(
+			Path.Combine(state, Constants.Push.SubscriptionsFileName),
+			$$"""[{"endpoint":"{{Endpoint}}","p256dh":"BPublicKeyValue","auth":"authSecret","createdUtc":"2026-11-26T09:26:00+00:00"}]""");
+
+		await using var daemon = await FakeDaemon.ConnectAsync(factory);
+		await daemon.PostEventsAsync(Posted("ask"));
+		var sent = await sender.WaitForAsync(1);
+
+		var phone = Assert.Single(sent).Subscription;
+		Assert.Equal(Endpoint, phone.Endpoint);
+		Assert.Equal(factory.Administrator.Id, phone.AccountId);
+	}
+
+	[Fact]
 	public async Task A_failing_push_service_does_not_disturb_the_relay()
 	{
 		var (factory, sender, browser) = await StartAsync();
