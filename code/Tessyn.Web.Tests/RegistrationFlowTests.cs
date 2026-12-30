@@ -303,7 +303,7 @@ public sealed class RegistrationFlowTests : IDisposable
 		var account = _factory.AddAccount(Email);
 		using var signedIn = await _factory.CreateLoggedInBrowserAsync(account);
 		Assert.Equal(HttpStatusCode.NoContent, (await signedIn.PostAsJsonAsync(Constants.Push.SubscribePath,
-			new { endpoint = "https://fcm.googleapis.com/fcm/send/one", keys = new { p256dh = "key", auth = "secret" } })).StatusCode);
+			new { endpoint = $"https://{TessynWebFactory.PushHost}/one", keys = new { p256dh = "key", auth = "secret" } })).StatusCode);
 		var subscriptions = _factory.Services.GetRequiredService<PushSubscriptionStore>();
 		Assert.Single(subscriptions.GetAll(account.Id));
 		await using var events = await SseClient.OpenAsync(signedIn, Constants.Paths.Events);

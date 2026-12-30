@@ -24,11 +24,11 @@ public sealed class SteppedTimeProvider : TimeProvider
 		return alarm;
 	}
 
-	/// <summary>True while some wait of exactly this length is pending.</summary>
-	public bool HasTimer(TimeSpan dueTime)
+	/// <summary>True while something waits once for exactly this long. A timer that repeats, such as the housekeeping's, does not count.</summary>
+	public bool IsWaiting(TimeSpan length)
 	{
 		lock (_lock)
-			return _alarms.Any(a => a.Due is not null && a.Length == dueTime);
+			return _alarms.Any(a => a.Due is not null && a.Length == length && a.Period == Timeout.InfiniteTimeSpan);
 	}
 
 	public void Advance(TimeSpan by)
@@ -39,7 +39,7 @@ public sealed class SteppedTimeProvider : TimeProvider
 			_now += by;
 			due = _alarms.Where(a => a.Due <= _now).ToList();
 			foreach (var alarm in due)
-				alarm.Due = null;
+				alarm.Due = alarm.Period == Timeout.InfiniteTimeSpan ? null : _now + alarm.Period;
 		}
 
 		foreach (var alarm in due)
@@ -61,6 +61,7 @@ public sealed class SteppedTimeProvider : TimeProvider
 
 		public DateTimeOffset? Due { get; set; }
 		public TimeSpan Length { get; private set; }
+		public TimeSpan Period { get; private set; }
 
 		public void Fire()
 		{
@@ -72,6 +73,7 @@ public sealed class SteppedTimeProvider : TimeProvider
 			lock (_owner._lock)
 			{
 				Length = dueTime;
+				Period = period;
 				Due = dueTime == Timeout.InfiniteTimeSpan ? null : _owner._now + dueTime;
 			}
 

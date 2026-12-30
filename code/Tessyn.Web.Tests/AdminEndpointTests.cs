@@ -161,8 +161,8 @@ public sealed class AdminEndpointTests : IAsyncLifetime
 	{
 		var account = _factory.AddAccount("suspended@example.test");
 		using var browser = await _factory.CreateLoggedInBrowserAsync(account);
-		await browser.PostAsJsonAsync(Constants.Push.SubscribePath,
-			new { endpoint = "https://fcm.googleapis.com/fcm/send/one", keys = new { p256dh = "key", auth = "secret" } });
+		Assert.Equal(HttpStatusCode.NoContent, (await browser.PostAsJsonAsync(Constants.Push.SubscribePath,
+			new { endpoint = $"https://{TessynWebFactory.PushHost}/one", keys = new { p256dh = "key", auth = "secret" } })).StatusCode);
 		await using var events = await SseClient.OpenAsync(browser, Constants.Paths.Events);
 		await using var desktop = await FakeDaemon.ConnectAsync(_factory, account.LinkToken);
 

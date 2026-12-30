@@ -49,6 +49,7 @@ public sealed class WebServerProcess : IDisposable
 		info.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
 		info.Environment["ASPNETCORE_URLS"] = url;
 		info.Environment["TessynWeb__DataProtectionKeysPath"] = Path.Combine(state, "keys");
+		info.Environment["TessynWeb__Attachments__BlobDirectory"] = Path.Combine(state, "blobs");
 		foreach (var (key, value) in settings(state))
 			info.Environment[key] = value;
 

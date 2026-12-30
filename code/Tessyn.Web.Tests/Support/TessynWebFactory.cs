@@ -43,6 +43,8 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 		Set("TessynWeb:Auth:PasswordHash", PasswordHash);
 		Set("TessynWeb:Link:TokenSha256", LinkTokenSha256());
 		Set("TessynWeb:DataProtectionKeysPath", Path.Combine(_root, "keys"));
+		// The default folder is shared by every host on this PC, and one whose clock was moved forward sweeps the uploads of the others.
+		Set("TessynWeb:Attachments:BlobDirectory", Path.Combine(_root, "blobs"));
 		Set("TessynWeb:Push:AllowedHosts:0", PushHost);
 	}
 

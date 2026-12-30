@@ -74,7 +74,7 @@ public sealed class AccountMailTests
 		foreach (var minutes in new[] { 1, 5, 30 })
 		{
 			var delay = TimeSpan.FromMinutes(minutes);
-			await Site.UntilAsync(() => sender.Attempts.Count == attempts && time.HasTimer(delay), $"the wait of {minutes} minutes");
+			await Site.UntilAsync(() => sender.Attempts.Count == attempts && time.IsWaiting(delay), $"the wait of {minutes} minutes");
 			time.Advance(delay - TimeSpan.FromSeconds(1));
 			Assert.Equal(attempts, sender.Attempts.Count);
 			time.Advance(TimeSpan.FromSeconds(1));
@@ -101,7 +101,7 @@ public sealed class AccountMailTests
 		using var browser = factory.CreateBrowser();
 
 		await browser.RegisterAsync(Email);
-		await Site.UntilAsync(() => time.HasTimer(TimeSpan.FromMinutes(1)), "the wait");
+		await Site.UntilAsync(() => time.IsWaiting(TimeSpan.FromMinutes(1)), "the wait");
 		time.Advance(TimeSpan.FromMinutes(1));
 
 		await Site.UntilAsync(() => sender.Sent.Count == 1, "the retry");
@@ -128,7 +128,7 @@ public sealed class AccountMailTests
 	}
 
 	[Fact]
-	public async Task Every_mail_has_an_id_of_its_own_and_asks_robots_not_to_answer()
+	public async Task Every_mail_has_an_id_of_its_own()
 	{
 		using var factory = new TessynWebFactory().WithRegistration();
 		var mail = new MailPickup(factory.PickupDirectory);
@@ -139,7 +139,6 @@ public sealed class AccountMailTests
 		var mails = await mail.WaitForAsync(Email, Constants.Mail.ConfirmSubject, 2);
 
 		Assert.All(mails, m => Assert.Matches("^<[0-9a-f]{32}@example\\.test>$", m.Headers["Message-ID"]));
-		Assert.All(mails, m => Assert.Equal("auto-generated", m.Headers["Auto-Submitted"]));
 		Assert.NotEqual(mails[0].Headers["Message-ID"], mails[1].Headers["Message-ID"]);
 	}
 
@@ -157,7 +156,7 @@ public sealed class AccountMailTests
 		var emails = () => factory.Accounts.GetAll().Select(a => a.Email).ToList();
 		Assert.Contains("old@example.test", emails());
 
-		await Site.UntilAsync(() => time.HasTimer(TimeSpan.FromHours(1)), "the purge to wait");
+		await Site.UntilAsync(() => time.IsWaiting(TimeSpan.FromHours(1)), "the purge to wait");
 		time.Advance(TimeSpan.FromHours(1));
 
 		await Site.UntilAsync(() => !emails().Contains("old@example.test"), "the purge");

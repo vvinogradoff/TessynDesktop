@@ -1,4 +1,6 @@
 using System.Net;
+using Tessyn.Web.Accounts;
+using Tessyn.Web.Auth;
 using Tessyn.Web.Models;
 using Tessyn.Web.Tests.Support;
 
@@ -126,6 +128,34 @@ public sealed class AuthHardeningTests
 		using var restarted = new TessynWebFactory().SharingStateWith(first);
 		Assert.Equal(HttpStatusCode.Unauthorized, (await Replay(restarted, cookie).GetAsync(Constants.Paths.Me)).StatusCode);
 		Assert.Equal(HttpStatusCode.OK, (await Replay(restarted).LoginAsync(TessynWebFactory.Email)).StatusCode);
+	}
+
+	[Theory]
+	[InlineData("password")]
+	[InlineData("suspended")]
+	[InlineData("deleted")]
+	public async Task TC_WA_06_a_sign_in_whose_account_changes_during_the_password_check_does_not_count(string change)
+	{
+		var clock = new HookTimeProvider();
+		using var factory = new TessynWebFactory { Time = clock };
+		using var browser = factory.CreateBrowser();
+		var person = factory.AddAccount("person@example.test");
+		clock.RunInside(typeof(AuthSessionService), nameof(AuthSessionService.RecordSignIn), () =>
+		{
+			if (change == "deleted")
+				factory.Accounts.Remove(person.Id);
+			else if (change == "suspended")
+				factory.Accounts.Update(person.Id, a => a with { Status = AccountStatus.Suspended });
+			else
+				factory.Accounts.Update(person.Id, a => a with { PasswordHash = TessynWebFactory.HashFor("chosen in the meantime") });
+		});
+
+		var response = await browser.PostAsJsonAsync(Constants.Paths.Login, new LoginRequest(person.Email, person.Password));
+
+		Assert.True(clock.Fired);
+		Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+		Assert.False(response.Headers.Contains("Set-Cookie"));
+		Assert.Null(factory.Accounts.Find(person.Id)?.LastSignInUtc);
 	}
 
 	[Fact]
