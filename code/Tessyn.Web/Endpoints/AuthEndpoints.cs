@@ -12,6 +12,7 @@ namespace Tessyn.Web.Endpoints;
 public static class AuthEndpoints
 {
 	private const string MailRequestKeyPrefix = "mail-request:";
+	private const string MailRequestDayKeyPrefix = "mail-request-day:";
 	private const string SetPasswordKeyPrefix = "set-password:";
 	private const string RegistrationBudgetKey = "registration-mails";
 
@@ -165,15 +166,25 @@ public static class AuthEndpoints
 		SetPasswordRequest? request,
 		IOptions<TessynWebOptions> options,
 		SlidingWindowLimiter limiter,
-		PasswordSetter setter)
+		PasswordSetter setter,
+		LoginThrottle loginThrottle,
+		TrustedDevice device)
 	{
 		var throttle = options.Value.Auth.Throttle;
-		var key = SetPasswordKeyPrefix + LoginThrottle.KeyFor(ClientIp(context));
+		var ip = ClientIp(context);
+		var key = SetPasswordKeyPrefix + LoginThrottle.KeyFor(ip);
 		if (!limiter.TryTake(key, throttle.SetPasswordPerIp, TimeSpan.FromMinutes(throttle.SetPasswordWindowMinutes), out var retryAfter))
 			return ErrorResults.Throttled(context.Response, retryAfter, Constants.Auth.TooManyAttemptsMessage);
 
-		var outcome = await setter.SetAsync(request?.Token ?? string.Empty, request?.Password ?? string.Empty, context.RequestAborted);
-		return outcome switch
+		var result = await setter.SetAsync(request?.Token ?? string.Empty, request?.Password ?? string.Empty, context.RequestAborted);
+		if (result.Account is { } account)
+		{
+			// Whoever can open the mailed link owns the address. This is their way back in while somebody else uses up its sign-in limits.
+			loginThrottle.Forgive(ip, EmailAddress.KeyOf(account.Email));
+			device.Issue(context.Response, account);
+		}
+
+		return result.Outcome switch
 		{
 			SetPasswordOutcome.Approved => Results.Json(new StatusResponse(Constants.Auth.ApprovedStatus)),
 			SetPasswordOutcome.Pending => Results.Json(new StatusResponse(Constants.Auth.PendingStatus)),
@@ -192,10 +203,10 @@ public static class AuthEndpoints
 	private static IResult? ThrottleMailRequest(HttpContext context, SlidingWindowLimiter limiter, TessynWebOptions options)
 	{
 		var throttle = options.Auth.Throttle;
-		var key = MailRequestKeyPrefix + LoginThrottle.KeyFor(ClientIp(context));
-		return limiter.TryTake(key, throttle.MailRequestsPerIp, TimeSpan.FromMinutes(throttle.MailRequestWindowMinutes), out var retryAfter)
-			? null
-			: ErrorResults.Throttled(context.Response, retryAfter, Constants.Auth.TooManyAttemptsMessage);
+		var ipKey = LoginThrottle.KeyFor(ClientIp(context));
+		var allowed = limiter.TryTake(MailRequestKeyPrefix + ipKey, throttle.MailRequestsPerIp, TimeSpan.FromMinutes(throttle.MailRequestWindowMinutes), out var retryAfter)
+			&& limiter.TryTake(MailRequestDayKeyPrefix + ipKey, throttle.MailRequestsPerIpPerDay, TimeSpan.FromDays(1), out retryAfter);
+		return allowed ? null : ErrorResults.Throttled(context.Response, retryAfter, Constants.Auth.TooManyAttemptsMessage);
 	}
 
 	/// <summary>1 to 80 characters that can be shown on one line.</summary>

@@ -75,6 +75,16 @@ public sealed class AuthSessionService
 		return CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(stamp), Encoding.UTF8.GetBytes(SessionStamp(account))) ? account : null;
 	}
 
+	/// <summary>How long this sign-in can last at the very most; zero when that is over.</summary>
+	public TimeSpan RemainingLifetime(ClaimsPrincipal principal)
+	{
+		if (!long.TryParse(principal.FindFirstValue(Constants.Auth.AbsoluteExpiryClaim), NumberStyles.None, CultureInfo.InvariantCulture, out var expirySeconds))
+			return TimeSpan.Zero;
+
+		var left = TimeSpan.FromSeconds(expirySeconds) - (_time.GetUtcNow() - DateTimeOffset.UnixEpoch);
+		return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+	}
+
 	/// <summary>Invalidates every sign-in of this account and ends its open browser streams. Other accounts are not touched.</summary>
 	public void SignOutEverywhere(string accountId)
 	{

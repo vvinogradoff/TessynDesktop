@@ -30,6 +30,13 @@ public sealed class AccountStore
 			return;
 		}
 
+		// Never the case after a change that went through: a first file has no backup, and the file itself is only ever replaced.
+		if (path is not null && File.Exists(StateDirectory.BackupOf(path)))
+		{
+			LoadProblem = string.Format(Constants.Accounts.MissingFileFormat, path);
+			return;
+		}
+
 		if (seed.Create() is not { } administrator)
 			return;
 

@@ -14,6 +14,7 @@ public sealed class AccountRequestService
 {
 	private const string AddressKeyPrefix = "address:";
 	private const string ResetBudgetKey = "reset-mails";
+	private const string NotApprovedBudgetKey = "reset-mails-not-approved";
 
 	private readonly AccountStore _accounts;
 	private readonly SecretTokens _tokens;
@@ -98,7 +99,9 @@ public sealed class AccountRequestService
 		if (_accounts.FindByEmail(email) is not { } account || !TryTakeAddressSlot(email))
 			return;
 
-		if (!_limiter.TryTake(ResetBudgetKey, _options.ResetMailsPerDay, TimeSpan.FromHours(Constants.Limits.MailBudgetHours), out _))
+		// Anyone can register addresses of their own and ask for mails to them, so those must not use up what the approved people need.
+		var budget = account.Status == AccountStatus.Approved ? ResetBudgetKey : NotApprovedBudgetKey;
+		if (!_limiter.TryTake(budget, _options.ResetMailsPerDay, TimeSpan.FromHours(Constants.Limits.MailBudgetHours), out _))
 		{
 			_limiter.Return(AddressKeyPrefix + email.Key);
 			_logger.LogWarning("A password mail for account {AccountId} was dropped: the daily limit is reached", account.Id);

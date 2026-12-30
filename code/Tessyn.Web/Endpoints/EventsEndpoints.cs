@@ -20,14 +20,17 @@ public static class EventsEndpoints
 		AccountRuntimes runtimes,
 		AuthSessionService sessions,
 		SseWriter sse,
+		TimeProvider time,
 		IOptions<TessynWebOptions> options)
 	{
 		long? lastEventId = long.TryParse(context.Request.Headers[Constants.Headers.LastEventId].ToString(), out var parsed) ? parsed : null;
 		using var lease = runtimes.Lease(context.User);
 		var hub = lease.Runtime.Hub;
 		var subscription = hub.Subscribe(lastEventId);
+		// The absolute lifetime of the sign-in ends the streams that were opened during it, too.
+		using var lifetime = new CancellationTokenSource(Shorter(sessions.RemainingLifetime(context.User), Constants.Limits.MaxStreamLifetime), time);
 		// Ends when the browser goes away or when the server ends the stream (sign-out, suspension, too many streams, too slow).
-		using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, subscription.Ended);
+		using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, subscription.Ended, lifetime.Token);
 		var cancellation = stop.Token;
 		try
 		{
@@ -65,5 +68,10 @@ public static class EventsEndpoints
 		{
 			hub.Unsubscribe(subscription);
 		}
+	}
+
+	private static TimeSpan Shorter(TimeSpan first, TimeSpan second)
+	{
+		return first < second ? first : second;
 	}
 }

@@ -36,19 +36,19 @@ public sealed class PasswordSetter
 		_time = time;
 	}
 
-	public async Task<SetPasswordOutcome> SetAsync(string token, string password, CancellationToken cancellation)
+	public async Task<SetPasswordResult> SetAsync(string token, string password, CancellationToken cancellation)
 	{
 		if (token.Length == 0 || _accounts.FindByMailToken(token) is not { } account || !IsOpen(account, _tokens.HashOf(token)))
-			return SetPasswordOutcome.LinkExpired;
+			return new SetPasswordResult(SetPasswordOutcome.LinkExpired);
 
 		if (!IsAcceptable(password, account.Email))
-			return SetPasswordOutcome.WeakPassword;
+			return new SetPasswordResult(SetPasswordOutcome.WeakPassword);
 
 		string passwordHash;
 		using (var slot = await _gate.TryEnterAsync(cancellation))
 		{
 			if (slot is null)
-				return SetPasswordOutcome.Busy;
+				return new SetPasswordResult(SetPasswordOutcome.Busy);
 
 			passwordHash = _hasher.Hash(password);
 		}
@@ -68,7 +68,7 @@ public sealed class PasswordSetter
 	}
 
 	/// <summary>One step under the store's lock, so of two requests with the same link exactly one gets through.</summary>
-	private SetPasswordOutcome Apply(string accountId, string tokenHash, string passwordHash)
+	private SetPasswordResult Apply(string accountId, string tokenHash, string passwordHash)
 	{
 		var epoch = _tokens.Create();
 		MailTokenPurpose? used = null;
@@ -92,18 +92,18 @@ public sealed class PasswordSetter
 		});
 
 		if (updated is null || used is null)
-			return SetPasswordOutcome.LinkExpired;
+			return new SetPasswordResult(SetPasswordOutcome.LinkExpired);
 
 		if (used == MailTokenPurpose.ConfirmEmail)
 		{
 			if (_texts.Admin(updated) is { } notice)
 				_mails.Enqueue(notice);
 
-			return SetPasswordOutcome.Pending;
+			return new SetPasswordResult(SetPasswordOutcome.Pending, updated);
 		}
 
 		_connections.DisconnectBrowsers(accountId);
 		_mails.Enqueue(_texts.PasswordChanged(updated));
-		return updated.Status == AccountStatus.Approved ? SetPasswordOutcome.Approved : SetPasswordOutcome.Pending;
+		return new SetPasswordResult(updated.Status == AccountStatus.Approved ? SetPasswordOutcome.Approved : SetPasswordOutcome.Pending, updated);
 	}
 }

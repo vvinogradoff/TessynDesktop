@@ -191,6 +191,21 @@ public sealed class AccountStoreTests : IDisposable
 		Assert.Equal(content, File.ReadAllText(AccountsPath));
 	}
 
+	[Fact]
+	public void TC_WA_41_A_missing_file_next_to_its_backup_is_reported_and_no_new_one_is_made()
+	{
+		Create().TryAdd(NewAccount("someone@example.test"));
+		File.Delete(AccountsPath);
+
+		var store = Create();
+
+		Assert.Contains(AccountsPath, store.LoadProblem, StringComparison.Ordinal);
+		Assert.Empty(store.GetAll());
+		Assert.False(File.Exists(AccountsPath));
+		File.Move(AccountsPath + ".bak", AccountsPath);
+		Assert.Null(Create().LoadProblem);
+	}
+
 	[Theory]
 	[InlineData("a@b.co", true)]
 	[InlineData(" First.Last+tag@sub-domain.example.org ", true)]

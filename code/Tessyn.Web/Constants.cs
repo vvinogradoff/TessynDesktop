@@ -147,11 +147,14 @@ public static partial class Constants
 		public const int MinPasswordLength = 12;
 		public const int MaxNameLength = 80;
 		public const double ConfirmLinkHours = 24;
-		public const double ResetLinkHours = 1;
+
+		/// <summary>As long as the window of <see cref="Defaults.MailsPerAddressPerDay"/>: a stranger who uses up an address's mails then always leaves its owner a link that works.</summary>
+		public const double ResetLinkHours = Limits.MailBudgetHours;
 		public const double PurgeHours = 1;
 		public const int JobQueueCapacity = 200;
 		public const string AdministratorName = "Administrator";
 		public const string UnreadableFileFormat = "The accounts file {0} cannot be read ({1}). Repair it or restore its .bak file; the server does not start without it, because it would shut every account out.";
+		public const string MissingFileFormat = "The accounts file {0} is missing, but its .bak file is there. Restore it from that; only to start over without any of its accounts, remove the .bak file.";
 	}
 
 	/// <summary>Machine-readable part of an error answer (<see cref="Models.ErrorResponse"/>): what the web client decides on.</summary>
@@ -244,7 +247,7 @@ public static partial class Constants
 
 			someone (hopefully you) asked for a new password for your Tessyn Web account.
 
-			To choose one, open this link within 1 hour:
+			To choose one, open this link within 24 hours:
 
 			{0}/#/set-password/{1}
 
@@ -260,6 +263,7 @@ public static partial class Constants
 			the password of your Tessyn Web account was just changed, and all your devices were signed out.
 
 			If this wasn't you, choose a new password right away: {0}/#/forgot
+			If someone else may have been in your account, make a new desktop link token as well: {0}/#/account
 
 			Tessyn
 			""";
@@ -305,12 +309,14 @@ public static partial class Constants
 		public const double RingBufferMinutes = 10;
 		public const int PerIpFailures = 5;
 		public const double PerIpWindowMinutes = 15;
+		public const int PerIpFailuresPerDay = 30;
 		public const int GlobalFailures = 300;
 		public const double GlobalWindowMinutes = 60;
 		public const int AddressFailures = 20;
 		public const double AddressWindowMinutes = 60;
 		public const int MailRequestsPerIp = 5;
 		public const double MailRequestWindowMinutes = 60;
+		public const int MailRequestsPerIpPerDay = 10;
 		public const int SetPasswordPerIp = 20;
 		public const double SetPasswordWindowMinutes = 60;
 		public const int ConcurrentPasswordChecks = 2;
@@ -346,6 +352,9 @@ public static partial class Constants
 	public static class Limits
 	{
 		public const int SubscriberQueue = 2000;
+
+		/// <summary>The longest wait a timer accepts is about 49 days. The browser opens a new stream by itself when this ends one.</summary>
+		public static readonly TimeSpan MaxStreamLifetime = TimeSpan.FromDays(30);
 		public const int MaxBodyBytes = 4 * 1024 * 1024;
 		public const int LoginBodyBytes = 4 * 1024;
 		public const double MailBudgetHours = 24;

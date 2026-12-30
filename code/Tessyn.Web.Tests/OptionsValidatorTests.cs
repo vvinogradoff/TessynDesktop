@@ -26,7 +26,9 @@ public sealed class OptionsValidatorTests
 		var options = Microsoft.Extensions.Options.Options.Create(value);
 		var tokens = new SecretTokens();
 		var seed = new AdministratorSeed(options, _hasher, tokens, TimeProvider.System);
-		var accounts = new AccountStore(new StateDirectory(options), new WireJson(), tokens, seed, NullLogger<AccountStore>.Instance);
+		// In memory: only what the options say is looked at here, and nothing may be written.
+		var state = new StateDirectory(Microsoft.Extensions.Options.Options.Create(new TessynWebOptions()));
+		var accounts = new AccountStore(state, new WireJson(), tokens, seed, NullLogger<AccountStore>.Instance);
 		return new TessynWebOptionsValidator(_hasher, tokens, accounts).Validate(value);
 	}
 
@@ -53,7 +55,22 @@ public sealed class OptionsValidatorTests
 		options.Registration.AdminEmail = "admin@example.test";
 		options.Smtp.Host = "mail.example.test";
 		options.Smtp.From = "noreply@example.test";
+		options.StatePath = "state";
 		return options;
+	}
+
+	[Fact]
+	public void TC_WA_41_Registration_needs_a_place_to_keep_the_accounts()
+	{
+		var options = WithRegistration();
+		options.StatePath = string.Empty;
+
+		Assert.Contains("StatePath", Assert.Single(Validate(options)), StringComparison.Ordinal);
+		options.DataProtectionKeysPath = "keys";
+		Assert.Empty(Validate(options));
+		options.DataProtectionKeysPath = string.Empty;
+		options.Registration.Enabled = false;
+		Assert.Empty(Validate(options));
 	}
 
 	[Theory]

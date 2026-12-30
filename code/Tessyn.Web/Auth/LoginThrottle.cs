@@ -12,6 +12,8 @@ namespace Tessyn.Web.Auth;
 /// </remarks>
 public sealed class LoginThrottle
 {
+	private static readonly TimeSpan Day = TimeSpan.FromDays(1);
+
 	private readonly IOptions<TessynWebOptions> _options;
 	private readonly TimeProvider _time;
 	private readonly object _lock = new();
@@ -64,7 +66,7 @@ public sealed class LoginThrottle
 
 	/// <summary>
 	/// Checks the limits and, when allowed, records an attempt atomically.
-	/// A trusted device is exempt from the address and overall limits (the per-IP limit still applies).
+	/// A trusted device is exempt from the address, overall and daily limits (the short per-IP limit still applies).
 	/// </summary>
 	public Decision Begin(string ip, string? addressKey, bool trustedDevice)
 	{
@@ -75,9 +77,12 @@ public sealed class LoginThrottle
 			var now = _time.GetUtcNow();
 			Sweep(now, throttle);
 
-			var wait = WaitFor(_perIp.GetValueOrDefault(ipKey), now, throttle.PerIpFailures, TimeSpan.FromMinutes(throttle.PerIpWindowMinutes));
+			var fromIp = _perIp.GetValueOrDefault(ipKey);
+			var wait = WaitFor(fromIp, now, throttle.PerIpFailures, TimeSpan.FromMinutes(throttle.PerIpWindowMinutes));
 			if (!trustedDevice)
 			{
+				// Without this, one computer could use up an address's limit hour after hour and so keep its owner out.
+				wait = Longer(wait, WaitFor(fromIp, now, throttle.PerIpFailuresPerDay, Day));
 				if (addressKey is not null)
 					wait = Longer(wait, WaitFor(_perAddress.GetValueOrDefault(addressKey), now, throttle.AddressFailures, TimeSpan.FromMinutes(throttle.AddressWindowMinutes)));
 
@@ -102,6 +107,14 @@ public sealed class LoginThrottle
 	{
 		lock (_lock)
 			Forget(a => a == attempt || (a.IpKey == attempt.IpKey && a.AddressKey == attempt.AddressKey));
+	}
+
+	/// <summary>The owner of the address has proved it in another way (a mailed link): this IP's failures for the address no longer count.</summary>
+	public void Forgive(string ip, string addressKey)
+	{
+		var ipKey = KeyFor(ip);
+		lock (_lock)
+			Forget(a => a.IpKey == ipKey && a.AddressKey == addressKey);
 	}
 
 	/// <summary>The password was never looked at (the server was busy): the attempt does not count.</summary>
@@ -135,9 +148,14 @@ public sealed class LoginThrottle
 
 		_lastSweep = now;
 		var ipWindow = TimeSpan.FromMinutes(throttle.PerIpWindowMinutes);
+		if (ipWindow < Day)
+			ipWindow = Day;
+
 		var addressWindow = TimeSpan.FromMinutes(throttle.AddressWindowMinutes);
+		var globalWindow = TimeSpan.FromMinutes(throttle.GlobalWindowMinutes);
 		Prune(_perIp, a => now - a.At >= ipWindow);
 		Prune(_perAddress, a => now - a.At >= addressWindow);
+		_global.RemoveAll(a => now - a.At >= globalWindow);
 	}
 
 	private static void Add(Dictionary<string, List<Attempt>> buckets, string key, Attempt attempt)
@@ -166,17 +184,13 @@ public sealed class LoginThrottle
 		return second > first ? second : first;
 	}
 
+	/// <summary>How long until there is room again, or null. The attempts are in the order of their time, so the one that is <paramref name="limit"/> back decides.</summary>
 	private static TimeSpan? WaitFor(List<Attempt>? attempts, DateTimeOffset now, int limit, TimeSpan window)
 	{
-		if (attempts is null)
+		if (attempts is null || attempts.Count < limit)
 			return null;
 
-		attempts.RemoveAll(a => now - a.At >= window);
-		if (attempts.Count < limit)
-			return null;
-
-		var blocking = attempts[attempts.Count - limit];
-		var wait = blocking.At + window - now;
-		return wait > TimeSpan.Zero ? wait : TimeSpan.FromSeconds(1);
+		var wait = attempts[^limit].At + window - now;
+		return wait > TimeSpan.Zero ? wait : null;
 	}
 }

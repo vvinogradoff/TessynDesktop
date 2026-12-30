@@ -49,6 +49,9 @@ public sealed class TessynWebOptionsValidator
 		if (PublicSite.TryNormalize(options.Registration.PublicBaseUrl) is null)
 			errors.Add($"{section}:Registration:PublicBaseUrl must be an https address without a path (http only for localhost).");
 
+		if (string.IsNullOrWhiteSpace(options.StatePath) && string.IsNullOrWhiteSpace(options.DataProtectionKeysPath))
+			errors.Add($"{section}:StatePath (or DataProtectionKeysPath) is needed while registration is enabled: without it a restart loses every account.");
+
 		if (EmailAddress.TryParse(options.Registration.AdminEmail) is null)
 			errors.Add($"{section}:Registration:AdminEmail is not a valid email address.");
 

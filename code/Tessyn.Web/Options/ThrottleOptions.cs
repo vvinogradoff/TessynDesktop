@@ -6,6 +6,9 @@ public sealed class ThrottleOptions
 {
 	public int PerIpFailures { get; set; } = Constants.Defaults.PerIpFailures;
 	public double PerIpWindowMinutes { get; set; } = Constants.Defaults.PerIpWindowMinutes;
+
+	/// <summary>Failures of one IP per day, so that one computer cannot keep an address at its limit all day. A browser its owner has used before is exempt.</summary>
+	public int PerIpFailuresPerDay { get; set; } = Constants.Defaults.PerIpFailuresPerDay;
 	public int AddressFailures { get; set; } = Constants.Defaults.AddressFailures;
 	public double AddressWindowMinutes { get; set; } = Constants.Defaults.AddressWindowMinutes;
 	public int GlobalFailures { get; set; } = Constants.Defaults.GlobalFailures;
@@ -14,6 +17,9 @@ public sealed class ThrottleOptions
 	/// <summary>Registrations and password requests of one IP, counted together.</summary>
 	public int MailRequestsPerIp { get; set; } = Constants.Defaults.MailRequestsPerIp;
 	public double MailRequestWindowMinutes { get; set; } = Constants.Defaults.MailRequestWindowMinutes;
+
+	/// <summary>The same per day, so that one computer cannot use up the mails the site sends per day.</summary>
+	public int MailRequestsPerIpPerDay { get; set; } = Constants.Defaults.MailRequestsPerIpPerDay;
 	public int SetPasswordPerIp { get; set; } = Constants.Defaults.SetPasswordPerIp;
 	public double SetPasswordWindowMinutes { get; set; } = Constants.Defaults.SetPasswordWindowMinutes;
 

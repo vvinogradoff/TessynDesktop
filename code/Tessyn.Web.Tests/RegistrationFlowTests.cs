@@ -311,7 +311,7 @@ public sealed class RegistrationFlowTests : IDisposable
 		using var browser = _factory.CreateBrowser();
 		Assert.Equal(HttpStatusCode.Accepted, (await browser.ForgotAsync(Email)).StatusCode);
 		var reset = (await _mail.WaitForAsync(Email, "Choose a new password for Tessyn Web"))[0];
-		Assert.Contains("within 1 hour", reset.Body, StringComparison.Ordinal);
+		Assert.Contains("within 24 hours", reset.Body, StringComparison.Ordinal);
 
 		// Asking changes nothing: the old password and the open sign-in still work.
 		using (var other = _factory.CreateBrowser())
@@ -324,23 +324,24 @@ public sealed class RegistrationFlowTests : IDisposable
 		Assert.True(await events.EndsAsync());
 		Assert.Equal(HttpStatusCode.Unauthorized, (await signedIn.GetAsync(Constants.Paths.Me)).StatusCode);
 		Assert.Empty(subscriptions.GetAll(account.Id));
-		await _mail.WaitForAsync(Email, "Your Tessyn Web password was changed");
+		var changed = (await _mail.WaitForAsync(Email, "Your Tessyn Web password was changed"))[0];
+		Assert.Contains($"make a new desktop link token as well: {TessynWebFactory.PublicBaseUrl}/#/account", changed.Body, StringComparison.Ordinal);
 		Assert.Equal(HttpStatusCode.Unauthorized, (await browser.LoginAsync(Email, account.Password)).StatusCode);
 		Assert.Equal(HttpStatusCode.OK, (await browser.LoginAsync(Email)).StatusCode);
 		Assert.Equal(HttpStatusCode.Gone, (await browser.SetPasswordAsync(reset.LinkToken)).StatusCode);
 	}
 
 	[Theory]
-	[InlineData(59, HttpStatusCode.OK)]
-	[InlineData(60, HttpStatusCode.Gone)]
-	public async Task TC_WA_06_a_reset_link_lasts_one_hour(int minutes, HttpStatusCode expected)
+	[InlineData(23, HttpStatusCode.OK)]
+	[InlineData(24, HttpStatusCode.Gone)]
+	public async Task TC_WA_06_a_reset_link_lasts_24_hours(int hours, HttpStatusCode expected)
 	{
 		_factory.AddAccount(Email);
 		using var browser = _factory.CreateBrowser();
 		await browser.ForgotAsync(Email);
 		var token = (await _mail.WaitForAsync(Email, Constants.Mail.ResetSubject))[0].LinkToken;
 
-		_time.Advance(TimeSpan.FromMinutes(minutes));
+		_time.Advance(TimeSpan.FromHours(hours));
 
 		Assert.Equal(expected, (await browser.SetPasswordAsync(token)).StatusCode);
 	}

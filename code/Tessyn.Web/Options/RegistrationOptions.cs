@@ -23,6 +23,7 @@ public sealed class RegistrationOptions
 
 	public int RegistrationMailsPerDay { get; set; } = Constants.Defaults.RegistrationMailsPerDay;
 
+	/// <summary>Password mails to approved accounts per day. The accounts that are not approved share a second budget of the same size.</summary>
 	public int ResetMailsPerDay { get; set; } = Constants.Defaults.ResetMailsPerDay;
 
 	/// <summary>Accounts that may wait for their confirmation at the same time.</summary>

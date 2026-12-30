@@ -137,9 +137,61 @@ public sealed class LoginThrottleTests
 			Assert.NotNull(throttle.Begin("10.0.0." + i, "a@example.test", false).RetryAfter);
 		Assert.Equal(2, throttle.TrackedIpCount);
 
-		_time.Advance(TimeSpan.FromMinutes(61));
+		_time.Advance(TimeSpan.FromHours(24));
 		throttle.Begin("5.5.5.5", "a@example.test", false);
 
 		Assert.Equal(1, throttle.TrackedIpCount);
+	}
+
+	[Fact]
+	public void TC_WA_14_one_computer_cannot_keep_an_address_at_its_limit_all_day()
+	{
+		var throttle = Create();
+		var lockedMinutes = 0;
+		for (var minute = 0; minute < 24 * 60; minute++)
+		{
+			while (throttle.Begin("198.51.100.66", "a@example.test", false).Attempt is not null)
+			{
+				// As many wrong passwords as it is allowed.
+			}
+
+			if (throttle.Begin("203.0.113.7", "a@example.test", false).Attempt is { } owner)
+				throttle.Cancel(owner);
+			else
+				lockedMinutes++;
+
+			_time.Advance(TimeSpan.FromMinutes(1));
+		}
+
+		Assert.InRange(lockedMinutes, 1, 60);
+	}
+
+	[Fact]
+	public void The_daily_limit_of_an_ip_covers_every_address_and_spares_trusted_devices()
+	{
+		var throttle = Create(o => o.PerIpFailuresPerDay = 2);
+		throttle.Begin("1.1.1.1", "a@example.test", false);
+		_time.Advance(TimeSpan.FromHours(1));
+		throttle.Begin("1.1.1.1", "b@example.test", false);
+
+		Assert.Equal(TimeSpan.FromHours(23), throttle.Begin("1.1.1.1", "c@example.test", false).RetryAfter);
+		Assert.Null(throttle.Begin("1.1.1.1", "c@example.test", true).RetryAfter);
+		Assert.Null(throttle.Begin("2.2.2.2", "c@example.test", false).RetryAfter);
+	}
+
+	[Fact]
+	public void Forgiving_covers_one_ip_and_one_address()
+	{
+		var throttle = Create(o => { o.PerIpFailures = 2; o.AddressFailures = 2; });
+		throttle.Begin("1.1.1.1", "own@example.test", false);
+		throttle.Begin("1.1.1.1", "other@example.test", false);
+		throttle.Begin("2.2.2.2", "own@example.test", false);
+
+		throttle.Forgive("1.1.1.1", "own@example.test");
+
+		Assert.Null(throttle.Begin("1.1.1.1", "own@example.test", false).RetryAfter);
+		// The failure for the other address and the one from the other IP still count.
+		Assert.Equal(TimeSpan.FromMinutes(15), throttle.Begin("1.1.1.1", "third@example.test", true).RetryAfter);
+		Assert.Equal(TimeSpan.FromMinutes(60), throttle.Begin("3.3.3.3", "own@example.test", false).RetryAfter);
 	}
 }

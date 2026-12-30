@@ -51,6 +51,24 @@ public sealed class RelayRevocationTests
 		await using var bob = await TwoAccounts.EventsAsync(two.BobBrowser);
 	}
 
+	[Fact]
+	public async Task TC_WA_36_A_stream_ends_with_the_absolute_lifetime_of_its_sign_in()
+	{
+		var clock = new SteppedTimeProvider();
+		using var factory = new TessynWebFactory { Time = clock };
+		await using var daemon = await FakeDaemon.ConnectAsync(factory);
+		using var browser = await factory.CreateLoggedInBrowserAsync();
+		await using var events = await TwoAccounts.EventsAsync(browser);
+
+		clock.Advance(TimeSpan.FromDays(29));
+		await daemon.PostEventsAsync("[{\"method\":\"session.changed\",\"params\":{\"day\":29}}]");
+		Assert.Contains("29", (await events.NextDataAsync()).Data, StringComparison.Ordinal);
+
+		clock.Advance(TimeSpan.FromDays(1));
+		Assert.True(await events.EndsAsync());
+		Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync(Constants.Paths.Me)).StatusCode);
+	}
+
 	[Theory]
 	[InlineData("token")]
 	[InlineData("suspend")]
