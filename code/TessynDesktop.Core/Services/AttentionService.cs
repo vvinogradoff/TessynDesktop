@@ -340,7 +340,7 @@ public sealed class AttentionService : IAttentionService
 		}
 	}
 
-	public (string NodeId, AttentionRefModel Ref)? FindFileRef(string refId)
+	public (string NodeId, AttentionRefModel Ref)? FindFileRef(string refId, bool includeClosed)
 	{
 		lock (_lock)
 		{
@@ -362,12 +362,16 @@ public sealed class AttentionService : IAttentionService
 			var now = _time.GetUtcNow();
 			var holder = LoadLocked(owner).Items.FirstOrDefault(i =>
 				i.Refs.Any(r => string.Equals(r.RefId, refId, StringComparison.Ordinal)));
-			if (holder == null || !GrantsAccess(holder, now))
+			if (holder == null)
 			{
-				// The item is gone or closed for good: the handle is dead, so the index forgets it.
+				// The item is gone, or was re-posted without this file: the handle is dead, so the index forgets it.
 				_fileRefIndex.Remove(refId);
 				return null;
 			}
+
+			// A closed item keeps its index entry: the relay's grace period ends, a client on this PC still opens the file (FR.23.29).
+			if (!includeClosed && !GrantsAccess(holder, now))
+				return null;
 
 			var found = holder.Refs.First(r => string.Equals(r.RefId, refId, StringComparison.Ordinal));
 			return (owner, CopyRef(found));
