@@ -10,6 +10,7 @@ using Microsoft.Extensions.Options;
 using Tessyn.Web.Accounts;
 using Tessyn.Web.Auth;
 using Tessyn.Web.Link;
+using Tessyn.Web.Mail;
 using Tessyn.Web.Options;
 using Tessyn.Web.Push;
 
@@ -50,6 +51,20 @@ public static class TessynWebExtensions
 		services.AddSingleton<AuthSessionService>();
 		services.AddSingleton<TrustedDevice>();
 		services.AddSingleton<LinkTokenValidator>();
+		services.AddSingleton<PasswordGate>();
+		services.AddSingleton<SlidingWindowLimiter>();
+		services.AddSingleton<PublicSite>();
+		services.AddSingleton<IMailSender, SmtpMailSender>();
+		services.AddSingleton<MailTexts>();
+		services.AddSingleton<MailQueue>();
+		services.AddHostedService(sp => sp.GetRequiredService<MailQueue>());
+		services.AddSingleton<AccountRequestService>();
+		services.AddSingleton<AccountJobQueue>();
+		services.AddHostedService(sp => sp.GetRequiredService<AccountJobQueue>());
+		services.AddSingleton<AccountMaintenance>();
+		services.AddHostedService(sp => sp.GetRequiredService<AccountMaintenance>());
+		services.AddSingleton<PasswordSetter>();
+		services.AddSingleton<AccountAdministration>();
 		services.AddSingleton<VapidKeyStore>();
 		services.AddSingleton<PushSubscriptionStore>();
 		services.AddSingleton<IPushSender, WebPushSender>();

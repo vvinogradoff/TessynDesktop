@@ -28,6 +28,20 @@ public static partial class Constants
 		public const string Login = "/api/auth/login";
 		public const string Logout = "/api/auth/logout";
 		public const string Me = "/api/auth/me";
+		public const string AuthPrefix = "/api/auth";
+		public const string Register = "/api/auth/register";
+		public const string Forgot = "/api/auth/forgot";
+		public const string SetPassword = "/api/auth/set-password";
+		public const string Site = "/api/site";
+		public const string Account = "/api/account";
+		public const string AccountLinkToken = "/api/account/link-token";
+		public const string AccountDelete = "/api/account/delete";
+		public const string AdminPrefix = "/api/admin";
+		public const string AdminAccounts = "/api/admin/accounts";
+		public const string AdminApprove = "/api/admin/accounts/{id}/approve";
+		public const string AdminReject = "/api/admin/accounts/{id}/reject";
+		public const string AdminSuspend = "/api/admin/accounts/{id}/suspend";
+		public const string AdminDelete = "/api/admin/accounts/{id}/delete";
 		public const string Rpc = "/api/rpc";
 		public const string Requests = "/api/requests/{requestId}";
 		public const string Events = "/api/events";
@@ -95,6 +109,20 @@ public static partial class Constants
 		public const string MissingClientHeaderMessage = "Missing X-Tessyn-Client header";
 		public const string UnknownClientIp = "unknown";
 		public const string PayloadTooLargeMessage = "Request body too large";
+		public const string TooManyAttemptsMessage = "Too many attempts. Try again later.";
+		public const string InvalidEmailMessage = "Enter a valid email address.";
+		public const string InvalidNameMessage = "Enter your name (up to 80 characters).";
+		public const string RegistrationClosedMessage = "Registration is closed at the moment.";
+		public const string BusyMessage = "This isn't possible right now. Try again later.";
+		public const string WeakPasswordMessage = "Use at least 12 characters, and not your email address.";
+		public const string LinkExpiredMessage = "This link is no longer valid. Ask for a new one.";
+		public const string AdminAccountMessage = "The administrator's account can't be deleted.";
+		public const string OwnAccountMessage = "You can't do this to this account.";
+		public const string InvalidStateMessage = "This account has changed in the meantime. Reload the list.";
+		public const string NotFoundMessage = "There is no such account.";
+		public const string SentStatus = "sent";
+		public const string ApprovedStatus = "approved";
+		public const string PendingStatus = "pending";
 	}
 
 	public static class Pbkdf2
@@ -116,6 +144,12 @@ public static partial class Constants
 	{
 		public const string FileName = "accounts.json";
 		public const int FileVersion = 1;
+		public const int MinPasswordLength = 12;
+		public const int MaxNameLength = 80;
+		public const double ConfirmLinkHours = 24;
+		public const double ResetLinkHours = 1;
+		public const double PurgeHours = 1;
+		public const int JobQueueCapacity = 200;
 		public const string AdministratorName = "Administrator";
 		public const string UnreadableFileFormat = "The accounts file {0} cannot be read ({1}). Repair it or restore its .bak file; the server does not start without it, because it would shut every account out.";
 	}
@@ -127,6 +161,132 @@ public static partial class Constants
 		public const string NotApproved = "notApproved";
 		public const string Suspended = "suspended";
 		public const string Throttled = "throttled";
+		public const string InvalidEmail = "invalidEmail";
+		public const string InvalidName = "invalidName";
+		public const string RegistrationClosed = "registrationClosed";
+		public const string Busy = "busy";
+		public const string WeakPassword = "weakPassword";
+		public const string LinkExpired = "linkExpired";
+		public const string AdminAccount = "adminAccount";
+		public const string OwnAccount = "ownAccount";
+		public const string InvalidState = "invalidState";
+		public const string NotFound = "notFound";
+	}
+
+	public static class Mail
+	{
+		public const int DefaultPort = 587;
+		public const int ImplicitTlsPort = 465;
+		public const string DefaultFromName = "Tessyn";
+
+		/// <summary>Sender of mails written to the pickup folder when no From is configured.</summary>
+		public const string PickupFrom = "tessyn@localhost";
+
+		public const int QueueCapacity = 1000;
+		public static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(30);
+
+		/// <summary>Waits before the second, third and fourth attempt; after that the mail is dropped.</summary>
+		public static readonly IReadOnlyList<TimeSpan> RetryDelays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(30)];
+
+		public const string AutoSubmittedHeader = "Auto-Submitted";
+		public const string AutoSubmittedValue = "auto-generated";
+		public const string SuppressHeader = "X-Auto-Response-Suppress";
+		public const string SuppressValue = "All";
+		public const string ImplicitTlsProblem = "port 465 (implicit TLS) is not supported, use 587 (STARTTLS)";
+		public const string CannotSendWarning = "Mail is not configured: registration notices and password links cannot be sent";
+
+		public const string QuestionsFormat = "\n\nQuestions: {0}";
+
+		public const string ConfirmSubject = "Confirm your email for Tessyn Web";
+		public const string ConfirmBodyFormat = """
+			Hello,
+
+			someone (hopefully you) registered this address for Tessyn Web at {0}.
+
+			To confirm the address and choose your password, open this link within 24 hours:
+
+			{0}/#/set-password/{1}
+
+			After that, your account waits for approval. You'll get another email when it's ready.
+
+			If this wasn't you, ignore this email. Nothing happens without the link.
+
+			Tessyn
+			""";
+
+		public const string WaitingSubject = "Your Tessyn Web account is waiting for approval";
+		public const string WaitingBody = """
+			Hello,
+
+			this address is already registered for Tessyn Web, and the account is waiting for approval. You don't need to do anything. You'll get an email when it's ready.
+
+			Tessyn
+			""";
+
+		public const string AlreadyRegisteredSubject = "You already have a Tessyn Web account";
+		public const string AlreadyRegisteredBodyFormat = """
+			Hello,
+
+			someone (hopefully you) tried to register this address for Tessyn Web, but it already has an account.
+
+			Sign in: {0}/#/login
+			Forgot your password? {0}/#/forgot
+
+			If this wasn't you, you can ignore this email.
+
+			Tessyn
+			""";
+
+		public const string ResetSubject = "Choose a new password for Tessyn Web";
+		public const string ResetBodyFormat = """
+			Hello,
+
+			someone (hopefully you) asked for a new password for your Tessyn Web account.
+
+			To choose one, open this link within 1 hour:
+
+			{0}/#/set-password/{1}
+
+			This signs you out on all your devices. If this wasn't you, ignore this email. Your password stays as it is.
+
+			Tessyn
+			""";
+
+		public const string PasswordChangedSubject = "Your Tessyn Web password was changed";
+		public const string PasswordChangedBodyFormat = """
+			Hello,
+
+			the password of your Tessyn Web account was just changed, and all your devices were signed out.
+
+			If this wasn't you, choose a new password right away: {0}/#/forgot
+
+			Tessyn
+			""";
+
+		public const string ApprovedSubject = "Your Tessyn Web account is ready";
+		public const string ApprovedBodyFormat = """
+			Hello,
+
+			your Tessyn Web account was approved.
+
+			Sign in: {0}/#/login
+
+			The first page shows how to connect your desktop: you copy a link token into Tessyn on your PC (Settings, Web access).
+
+			Tessyn
+			""";
+
+		public const string AdminSubjectFormat = "New Tessyn Web registration: {0}";
+		public const string AdminBodyFormat = """
+			A new person registered for Tessyn Web and confirmed their email address.
+
+			Name:  {0}
+			Email: {1}
+			Registered: {2} UTC
+
+			Approve or reject: {3}/#/admin
+			""";
+		public const string AdminDateFormat = "yyyy-MM-dd HH:mm";
 	}
 
 	public static class Defaults
@@ -144,8 +304,20 @@ public static partial class Constants
 		public const double RingBufferMinutes = 10;
 		public const int PerIpFailures = 5;
 		public const double PerIpWindowMinutes = 15;
-		public const int GlobalFailures = 20;
+		public const int GlobalFailures = 300;
 		public const double GlobalWindowMinutes = 60;
+		public const int AddressFailures = 20;
+		public const double AddressWindowMinutes = 60;
+		public const int MailRequestsPerIp = 5;
+		public const double MailRequestWindowMinutes = 60;
+		public const int SetPasswordPerIp = 20;
+		public const double SetPasswordWindowMinutes = 60;
+		public const int ConcurrentPasswordChecks = 2;
+		public const double PasswordCheckWaitSeconds = 5;
+		public const int MailsPerAddressPerDay = 5;
+		public const int RegistrationMailsPerDay = 50;
+		public const int ResetMailsPerDay = 50;
+		public const int MaxUnconfirmedAccounts = 500;
 	}
 
 	/// <summary>Two-phase delivery of mutating browser calls (accepted at once, delivered to the desktop in the background with retries).</summary>
@@ -175,6 +347,8 @@ public static partial class Constants
 		public const int SubscriberQueue = 2000;
 		public const int MaxBodyBytes = 4 * 1024 * 1024;
 		public const int LoginBodyBytes = 4 * 1024;
+		public const double MailBudgetHours = 24;
+		public const int BusyPasswordRetrySeconds = 5;
 		public const int MaxPasswordLength = 1024;
 		public const int RpcBodyBytes = 1024 * 1024;
 		public const int LinkBodyBytes = 4 * 1024 * 1024;
