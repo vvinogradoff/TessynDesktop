@@ -174,7 +174,7 @@ internal sealed class FakeAttentionService : IAttentionService
 
 	public void NotifyChanged(string nodeId) => Touched.Add(nodeId);
 
-	public (string NodeId, AttentionRefModel Ref)? FindFileRef(string refId) => null;
+	public (string NodeId, AttentionRefModel Ref)? FindFileRef(string refId, bool includeClosed) => null;
 
 	public IReadOnlyList<AttentionRefModel> GetActiveFileRefs(string nodeId) => [];
 
