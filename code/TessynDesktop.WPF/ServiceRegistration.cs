@@ -187,7 +187,7 @@ public sealed class ServiceRegistration
 			sp.GetRequiredService<IFolderPicker>(), sp.GetRequiredService<IMcpServerEditorPresenter>(), sp.GetRequiredService<ProfileViewModel>(),
 			sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<ILoggerFactory>(), sp.GetRequiredService<IAppearanceService>(),
 			sp.GetRequiredService<IPreviewSettingsService>(), sp.GetRequiredService<PreviewGroupMatcher>(), sp.GetRequiredService<IBrowserDataCleaner>(),
-			sp.GetRequiredService<ConnectionViewModel>(), sp.GetRequiredService<IFilePicker>()));
+			sp.GetRequiredService<ConnectionViewModel>(), sp.GetRequiredService<IFilePicker>(), sp.GetRequiredService<ISystemUrlLauncher>()));
 		services.AddSingleton<SettingsHost>();
 		services.AddSingleton<IShellModule, SettingsShellModule>();
 

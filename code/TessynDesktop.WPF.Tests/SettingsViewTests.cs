@@ -193,6 +193,26 @@ public sealed class SettingsViewTests
 	}
 
 	[Fact]
+	public async Task FR3733_TheWebAccessTab_NamesTheSiteAboveTheAddress_WithALink_AndOffersIt()
+	{
+		var settings = await LoadedSettingsAsync(new FakeTessynClient().AnnouncingSettings());
+
+		WithoutBindingErrors(() =>
+		{
+			var view = new WebAccessSettingsView { DataContext = settings.WebAccess };
+			Layout(view);
+
+			var blocks = FindAll<TextBlock>(view);
+			var hint = blocks.Single(b => b.Inlines.OfType<System.Windows.Documents.Hyperlink>().Any());
+			var text = new System.Windows.Documents.TextRange(hint.ContentStart, hint.ContentEnd).Text;
+			Assert.Equal("Tessyn Web shows your sessions on your phone: https://tessyn.pro. Create an account there, then copy the link token from the site into the field below.", text);
+			Assert.True(blocks.IndexOf(hint) < blocks.FindIndex(b => b.Text == "Web server URL"));
+			Assert.Same(settings.WebAccess.OpenSiteCommand, hint.Inlines.OfType<System.Windows.Documents.Hyperlink>().Single().Command);
+			Assert.Equal("https://tessyn.pro", FindAll<TextBox>(view).Single().Text);
+		});
+	}
+
+	[Fact]
 	public async Task ASectionWithoutItsCapability_ShowsTheNote_AndHidesTheControls()
 	{
 		var client = new FakeTessynClient().AnnouncingSettings(RemoteProtocol.ProfilesAdmin.Capability);
