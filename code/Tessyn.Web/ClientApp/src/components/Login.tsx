@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { ApiError } from '../api/rpc';
 import { useApp } from '../state/AppContext';
 import { ErrorNote } from './site/ErrorNote';
 import { errorText } from './site/errorText';
 import { Page } from './site/Page';
 import { useSite } from './site/useSite';
+
+/** Shorter waits are over before anybody has chosen a new password. */
+const LONG_WAIT_SECONDS = 60;
 
 export function Login() {
 	const { actions } = useApp();
@@ -12,6 +16,7 @@ export function Login() {
 	const [email, setEmail] = useState('');
 	const [password, setPassword] = useState('');
 	const [error, setError] = useState<string | null>(null);
+	const [locked, setLocked] = useState(false);
 	const [busy, setBusy] = useState(false);
 
 	const submit = async (e: FormEvent) => {
@@ -22,6 +27,7 @@ export function Login() {
 			await actions.login(email.trim(), password);
 		} catch (err) {
 			setError(errorText(err));
+			setLocked(err instanceof ApiError && err.status === 429 && (err.retryAfterSeconds ?? 0) > LONG_WAIT_SECONDS);
 		} finally {
 			setBusy(false);
 		}
@@ -37,6 +43,7 @@ export function Login() {
 					<input type="password" name="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
 				</label>
 				<ErrorNote text={error} />
+				{error !== null && locked && <p className="hint">You don't have to wait: choose a new password with “Forgot password?” below, then you can sign in.</p>}
 				<button type="submit" className="btn primary" disabled={busy || !email || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
 			</form>
 			<p><a href="#/forgot">Forgot password?</a></p>

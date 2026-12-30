@@ -10,7 +10,7 @@ import { Page } from './Page';
 
 /** The page a mailed link opens; `token` is null after a reload, since it is only kept in memory. */
 export function SetPasswordPage({ token }: { token: string | null }) {
-	const { actions } = useApp();
+	const { state, actions } = useApp();
 	const [password, setPassword] = useState('');
 	const [show, setShow] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -59,7 +59,8 @@ export function SetPasswordPage({ token }: { token: string | null }) {
 			<Page title="Choose a password">
 				<p className="notice">{expired ?? 'Open the link from your email again, or ask for a new one.'}</p>
 				<p>A link works once and only for a limited time.</p>
-				<div className="site-actions"><a className="btn primary" href="#/forgot">Ask for a new link</a></div>
+				{/* The page for a forgotten password is for signed-out people; signed in, the account page sends the link. */}
+				<div className="site-actions"><a className="btn primary" href={state.auth === 'in' ? '#/account' : '#/forgot'}>Ask for a new link</a></div>
 			</Page>
 		);
 	}

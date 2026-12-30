@@ -28,7 +28,7 @@ export function PrivacyPage() {
 					<li><strong>Notifications:</strong> they go through your browser maker's push service (Apple, Google, Mozilla or Microsoft). Their content is encrypted for your browser.</li>
 				</ul>
 				<h2>Cookies</h2>
-				<p>Two cookies, both needed for signing in: one keeps you signed in, the other recognises a browser you have signed in with before. Your settings and unsent drafts are kept in your browser. There is no tracking, no advertising and no analytics.</p>
+				<p>Two cookies, both needed for signing in: one keeps you signed in, the other recognises a browser you have used for your account before. Your settings and unsent drafts are kept in your browser. There is no tracking, no advertising and no analytics.</p>
 				<h2>Your choices</h2>
 				<ul>
 					<li><strong>Delete your account</strong> at any time under Account → Delete account. This removes your account data and notification addresses at once. The logs expire as described above.</li>

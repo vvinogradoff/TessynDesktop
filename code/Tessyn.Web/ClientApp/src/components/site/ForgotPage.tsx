@@ -29,7 +29,7 @@ export function ForgotPage() {
 		return (
 			<Page title="Check your mail">
 				<p>If this address has an account, a link is on its way.</p>
-				<p>Look in your spam folder too.</p>
+				<p>The link is valid for 24 hours. If the email doesn't show up, look in your spam folder.</p>
 				<p><a href="#/login">Back to sign in</a></p>
 			</Page>
 		);

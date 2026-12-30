@@ -105,6 +105,16 @@ test('TC.WA.61 an expired link leads to a new one', async ({ page }) => {
 	await fits(page, 'forgot, sent');
 });
 
+test('TC.WA.61 signed in, an expired link leads to the account page, which sends a new one', async ({ page }) => {
+	await openApp(page, 'vera@example.test');
+	await page.evaluate(() => { window.location.hash = '#/set-password/expired-token'; });
+	await page.getByLabel('Password', { exact: true }).fill('correct-horse-battery');
+	await page.getByRole('button', { name: 'Set password' }).click();
+	await page.getByRole('link', { name: 'Ask for a new link' }).click();
+	await expect(heading(page, 'Account')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Change password' })).toBeVisible();
+});
+
 test('TC.WA.62 sign in: not approved, suspended, wrong password', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.getByRole('link', { name: 'Forgot password?' })).toBeVisible();
@@ -117,7 +127,11 @@ test('TC.WA.62 sign in: not approved, suspended, wrong password', async ({ page 
 	await expect(page.getByRole('alert')).toHaveText('Invalid email or password');
 	await signIn(page, 'vera@example.test', 'throttle');
 	await expect(page.getByRole('alert')).toHaveText('Too many failed attempts. Try again in 2 minutes.');
+	await expect(page.getByText('choose a new password with “Forgot password?” below')).toBeVisible();
 	await fits(page, 'sign in with an error');
+	await signIn(page, 'vera@example.test', 'wrong');
+	await expect(page.getByRole('alert')).toHaveText('Invalid email or password');
+	await expect(page.getByText('choose a new password with')).toHaveCount(0);
 });
 
 test('TC.WA.62 the wanted route opens after signing in', async ({ page }) => {

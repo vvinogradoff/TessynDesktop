@@ -14,7 +14,8 @@ export const STATUS_LABELS: Record<AccountStatus, string> = {
 export function adminActions(account: AdminAccount, own: boolean): AdminAction[] {
 	const actions: AdminAction[] = [];
 	if (account.status === 'pendingApproval') actions.push({ change: 'approve', label: 'Approve' }, { change: 'reject', label: 'Reject' });
-	if (account.status === 'rejected' || account.status === 'suspended') actions.push({ change: 'approve', label: 'Approve again' });
+	if (account.status === 'rejected') actions.push({ change: 'approve', label: 'Approve' });
+	if (account.status === 'suspended') actions.push({ change: 'approve', label: 'Approve again' });
 	if (account.status === 'approved' && !own) actions.push({ change: 'suspend', label: 'Suspend' });
 	if (!own && !account.isAdmin) actions.push({ change: 'delete', label: 'Delete' });
 	return actions;

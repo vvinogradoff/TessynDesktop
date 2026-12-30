@@ -128,6 +128,11 @@ describe('administration', () => {
 		expect(changes(account('approved', true))).toEqual(['suspend']);
 	});
 
+	it('TC.WA.65 only somebody who was approved before is approved "again"', () => {
+		const label = (status: Parameters<typeof account>[0]) => adminActions(account(status), false).find((a) => a.change === 'approve')?.label;
+		expect([label('pendingApproval'), label('rejected'), label('suspended')]).toEqual(['Approve', 'Approve', 'Approve again']);
+	});
+
 	it('TC.WA.65 waiting first, and each question names the person', () => {
 		const list = [account('approved'), account('pendingApproval')];
 		expect(splitAccounts(list).waiting.map((a) => a.id)).toEqual(['pendingApproval']);
@@ -159,6 +164,8 @@ describe('account calls', () => {
 	it('TC.WA.62 a throttled call keeps the sentence of the server and says how long to wait', () => {
 		expect(errorText(new ApiError(429, 'throttled', 'Too many failed attempts', 90))).toBe('Too many failed attempts. Try again in 90 seconds.');
 		expect(errorText(new ApiError(429, 'throttled', 'Too many attempts. Try again later.', 120))).toBe('Too many attempts. Try again in 2 minutes.');
+		expect(errorText(new ApiError(429, 'throttled', 'Too many attempts. Try again later.', 7199))).toBe('Too many attempts. Try again in 120 minutes.');
+		expect(errorText(new ApiError(429, 'throttled', 'Too many attempts. Try again later.', 79_000))).toBe('Too many attempts. Try again in 22 hours.');
 		expect(errorText(new ApiError(429, 'throttled', 'Too many failed attempts'))).toBe('Too many failed attempts');
 	});
 
