@@ -1,6 +1,7 @@
-import { LoginError, newRequestId, notifyUnauthorized, RpcError, UploadError } from './rpc';
-import type { LoginResult, Transport, EventSourceHandlers, EventSourceHandle, UploadHandle } from './rpc';
+import { ApiError, newRequestId, notifyUnauthorized, RpcError, UploadError } from './rpc';
+import type { Transport, EventSourceHandlers, EventSourceHandle, UploadHandle } from './rpc';
 import type { RequestProgress } from '../lib/delivery';
+import type { AccountDetails, AccountResponse, AdminAccount, LinkTokenResult, PasswordResult, SiteInfo } from './accounts';
 import type { AttachmentResult, EventFrame } from './types';
 
 interface RpcEnvelope { result?: unknown; error?: { code: number; message: string } }
@@ -13,6 +14,29 @@ const SUBMIT_RETRY_MS = 1500;
 
 /** CSRF defence: the server rejects every state-changing /api request without this header. Use it for ALL mutating fetches. */
 export const CLIENT_HEADERS = { 'X-Tessyn-Client': 'web' } as const;
+
+/** A call to the account API. `signedIn`: a 401 there means the sign-in has ended (a wrong password has its own code). */
+async function call<T>(path: string, options: { body?: unknown; post?: boolean; signedIn?: boolean } = {}): Promise<T> {
+	const post = options.post === true || options.body !== undefined;
+	let res: Response;
+	try {
+		res = await fetch(path, {
+			method: post ? 'POST' : 'GET',
+			credentials: 'same-origin',
+			headers: post ? { 'Content-Type': 'application/json', ...CLIENT_HEADERS } : {},
+			body: options.body === undefined ? undefined : JSON.stringify(options.body),
+		});
+	} catch {
+		throw new ApiError(0, 'network', 'Network error - check your connection');
+	}
+	if (res.ok) return (res.status === 204 ? undefined : await res.json()) as T;
+	let body: { error?: string; code?: string } = {};
+	try { body = (await res.json()) as typeof body; } catch { /* not JSON */ }
+	const code = body.code ?? '';
+	if (res.status === 401 && options.signedIn && code !== 'invalidCredentials') notifyUnauthorized();
+	const retry = Number(res.headers.get('Retry-After'));
+	throw new ApiError(res.status, code, body.error ?? `Server error (${res.status})`, Number.isFinite(retry) && retry > 0 ? retry : undefined);
+}
 
 export const httpTransport: Transport = {
 	async rpc(method, params) {
@@ -81,22 +105,7 @@ export const httpTransport: Transport = {
 		return (await res.json()) as RequestProgress;
 	},
 
-	async login(email, password): Promise<LoginResult> {
-		const res = await fetch('/api/auth/login', {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', ...CLIENT_HEADERS },
-			body: JSON.stringify({ email, password }),
-		});
-		if (res.ok) return (await res.json()) as LoginResult;
-		if (res.status === 429) {
-			const retry = Number(res.headers.get('Retry-After'));
-			throw new LoginError(429, 'Too many attempts', Number.isFinite(retry) && retry > 0 ? retry : undefined);
-		}
-		let message = 'Login failed';
-		try { message = ((await res.json()) as { error?: string }).error ?? message; } catch { /* ignore */ }
-		throw new LoginError(res.status, message);
-	},
+	login: (email, password) => call<AccountResponse>('/api/auth/login', { body: { email, password } }),
 
 	async logout() {
 		let res: Response;
@@ -112,8 +121,18 @@ export const httpTransport: Transport = {
 		const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
 		if (res.status === 401) return null;
 		if (!res.ok) throw new Error(`me failed (${res.status})`);
-		return (await res.json()) as LoginResult;
+		return (await res.json()) as AccountResponse;
 	},
+
+	site: () => call<SiteInfo>('/api/site'),
+	register: (email, name) => call<void>('/api/auth/register', { body: { email, name } }),
+	forgot: (email) => call<void>('/api/auth/forgot', { body: { email } }),
+	setPassword: async (token, password) => (await call<{ status: PasswordResult }>('/api/auth/set-password', { body: { token, password } })).status,
+	account: () => call<AccountDetails>('/api/account', { signedIn: true }),
+	createLinkToken: () => call<LinkTokenResult>('/api/account/link-token', { post: true, signedIn: true }),
+	deleteAccount: (password) => call<void>('/api/account/delete', { body: { password }, signedIn: true }),
+	adminAccounts: async () => (await call<{ accounts: AdminAccount[] }>('/api/admin/accounts', { signedIn: true })).accounts,
+	adminChange: async (id, change) => { await call(`/api/admin/accounts/${encodeURIComponent(id)}/${change}`, { post: true, signedIn: true }); },
 
 	upload(nodeId, file, onProgress): UploadHandle {
 		// XMLHttpRequest, not fetch: only XHR reports upload progress.

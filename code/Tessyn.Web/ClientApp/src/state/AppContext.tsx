@@ -3,6 +3,12 @@ import type { ReactNode } from 'react';
 import { EventStream } from '../api/events';
 import { BusyError, deliver, setDeliveryWarning } from '../api/delivery';
 import { getTransport, RpcError, rpc, setUnauthorizedHandler } from '../api/rpc';
+import type { AccountResponse } from '../api/accounts';
+import { getPushBackend } from '../api/push';
+import { claimStorage, forgetStorage, OWNER_KEY, ownerOf } from '../lib/accountStorage';
+import { clearNotificationsAndBadge } from '../lib/badge';
+import { navigate } from '../lib/navigate';
+import { landingAfterSignIn, parseRoute } from '../lib/routes';
 import type {
 	AttentionAnswer, AttentionChangedParams, AttentionListResult, AttentionReplyResult, ReplyDraftResult, CatalogResult, CreateSessionResult,
 	EventFrame, HelloResult, LinkStatusParams, SessionAppendedParams, SessionChangedParams, SessionDetailDto,
@@ -38,6 +44,10 @@ interface NavTarget { at: number; nodeId: string; tab: SessionTab; entryId?: str
 export interface Actions {
 	login(email: string, password: string): Promise<void>;
 	logout(): Promise<void>;
+	/** Asks the server again who is signed in (a new password ends the sign-in; an administrator can lose the flag). */
+	recheckAccount(): Promise<void>;
+	/** After the account was deleted: nothing of it stays in the browser or in memory. */
+	accountDeleted(): void;
 	openSession(id: string): void;
 	closeSession(): void;
 	setPanel(open: boolean): void;
@@ -373,6 +383,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
 	// ---- lifecycle -------------------------------------------------------------------------------------------
 	const syncFromHash = useCallback(() => {
+		// Account pages lie over the app: the open session stays as it was.
+		const page = parseRoute(window.location.hash).page;
+		if (page !== 'home' && page !== 'session') return;
 		const id = hashSessionId();
 		const cur = openId();
 		// A hash change that is not one of our own jumps (browser back, a link) starts a fresh navigation history.
@@ -389,6 +402,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		} catch { /* ignore */ }
 		void rpc<CatalogResult>('catalog.get', {}).then((c) => dispatch({ type: 'catalog', catalog: c })).catch(() => {});
 		void refreshTree();
+		// Quietly: without it the menu says "on" and nothing arrives.
+		void getPushBackend().resend().catch(() => {});
 		streamRef.current?.stop();
 		const stream = new EventStream({ onEvent, onResync: () => void resync() });
 		streamRef.current = stream;
@@ -407,17 +422,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		streamRef.current = null;
 	}, []);
 
+	/** A sign-in that just happened, or one found at start. False when the page reloads because another account was here before. */
+	const enter = useCallback((account: AccountResponse): boolean => {
+		const switched = claimStorage(account.email);
+		// A session in the address belongs to whoever was here before.
+		if (switched && parseRoute(window.location.hash).page === 'session') navigate('', true);
+		const landing = landingAfterSignIn(parseRoute(window.location.hash), account.hasLinkToken);
+		if (landing !== null) navigate(landing, true);
+		if (switched) {
+			window.location.reload();
+			return false;
+		}
+		dispatch({ type: 'auth', auth: 'in', account });
+		return true;
+	}, []);
+
+	/** The server says nobody is signed in any more. */
+	const signedOut = useCallback(() => {
+		stopSession();
+		dispatch({ type: 'close' });
+		dispatch({ type: 'auth', auth: 'out' });
+		void clearNotificationsAndBadge();
+		if (parseRoute(window.location.hash).page === 'home') navigate('#/login', true);
+	}, [stopSession]);
+
+	// Another tab signed in as somebody else: what this one holds belongs to the previous account.
 	useEffect(() => {
-		setUnauthorizedHandler(() => {
-			stopSession();
-			dispatch({ type: 'auth', auth: 'out' });
-		});
+		const onStorage = (e: StorageEvent) => {
+			const account = stateRef.current.account;
+			if (e.key === OWNER_KEY && e.newValue && account && e.newValue !== ownerOf(account.email)) window.location.reload();
+		};
+		window.addEventListener('storage', onStorage);
+		return () => window.removeEventListener('storage', onStorage);
+	}, []);
+
+	useEffect(() => {
+		setUnauthorizedHandler(signedOut);
 		let cancelled = false;
 		void getTransport().me().then((me) => {
 			if (cancelled) return;
 			if (me) {
-				dispatch({ type: 'auth', auth: 'in', email: me.email });
-				void startSession();
+				if (enter(me)) void startSession();
 			} else dispatch({ type: 'auth', auth: 'out' });
 		}).catch(() => { if (!cancelled) dispatch({ type: 'auth', auth: 'out' }); });
 		const onHash = () => { if (stateRef.current.auth === 'in') syncFromHash(); };
@@ -452,6 +497,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 	/** Opens `t.nodeId` on the right tab and (optionally) centred on an entry. Crossing sessions goes through the URL hash. */
 	const goTo = useCallback((t: Omit<NavTarget, 'at'>) => {
 		if (openId() === t.nodeId) {
+			if (hashSessionId() !== t.nodeId) navigate(HASH_PREFIX + encodeURIComponent(t.nodeId));
 			dispatch({ type: 'sessionTab', tab: t.tab });
 			if (t.tab === 'focus') void fetchAttention(t.nodeId);
 			if (t.entryId) void loadAround(t.nodeId, { entryId: t.entryId, offset: t.offset, length: t.length, mark: t.mark });
@@ -490,9 +536,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 		dispatch,
 		toast,
 		async login(email, password) {
-			const r = await getTransport().login(email, password);
-			dispatch({ type: 'auth', auth: 'in', email: r.email });
-			await startSession();
+			const account = await getTransport().login(email, password);
+			if (enter(account)) await startSession();
 		},
 		async logout() {
 			try {
@@ -506,7 +551,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
 			stopSession();
 			dispatch({ type: 'close' });
 			dispatch({ type: 'auth', auth: 'out' });
-			window.location.hash = '';
+			navigate('#/login', true);
+			await clearNotificationsAndBadge();
+		},
+		async recheckAccount() {
+			try {
+				const me = await getTransport().me();
+				if (me) dispatch({ type: 'auth', auth: 'in', account: me });
+				else if (stateRef.current.auth === 'in') signedOut();
+			} catch { /* offline: keep what is known */ }
+		},
+		accountDeleted() {
+			stopSession();
+			forgetStorage();
+			void clearNotificationsAndBadge().finally(() => {
+				navigate('', true);
+				window.location.reload();
+			});
 		},
 		openSession(id) {
 			dispatch({ type: 'navClear' });
@@ -723,7 +784,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 				dispatch({ type: 'bumpLists' });
 			} catch (e) { fail(e); }
 		},
-	}), [captureFrame, fail, fetchAfter, fetchAttention, fetchQueue, queueAction, goTo, holdWorkers, loadSession, loadWorkers, refreshTree, reloadEntries, resync, startSession, stopSession, toast]);
+	}), [captureFrame, enter, signedOut, fail, fetchAfter, fetchAttention, fetchQueue, queueAction, goTo, holdWorkers, loadSession, loadWorkers, refreshTree, reloadEntries, resync, startSession, stopSession, toast]);
 
 	return <AppCtx.Provider value={{ state, actions }}>{children}</AppCtx.Provider>;
 }

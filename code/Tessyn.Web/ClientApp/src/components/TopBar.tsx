@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { getPushBackend } from '../api/push';
+import { getTransport } from '../api/rpc';
 import { canTogglePush, pushMenuLabel } from '../lib/push';
 import type { PushState } from '../lib/push';
+import { navigate } from '../lib/navigate';
 import { useApp } from '../state/AppContext';
 
 export function TopBar({ onSettings, onCompact, onBrowserLinks }: { onSettings: () => void; onCompact: () => void; onBrowserLinks: () => void }) {
@@ -10,6 +12,21 @@ export function TopBar({ onSettings, onCompact, onBrowserLinks }: { onSettings: 
 	const [push, setPush] = useState<PushState>('unsupported');
 	const ref = useRef<HTMLDivElement>(null);
 	const open = state.session;
+	const isAdmin = state.account?.isAdmin === true;
+	const [waiting, setWaiting] = useState(0);
+
+	// Nothing announces a new registration to the app, so the number is read when the menu opens.
+	useEffect(() => {
+		if (!menu || !isAdmin) return;
+		let cancelled = false;
+		getTransport().adminAccounts().then(
+			(accounts) => { if (!cancelled) setWaiting(accounts.filter((a) => a.status === 'pendingApproval').length); },
+			() => {},
+		);
+		return () => { cancelled = true; };
+	}, [menu, isAdmin]);
+
+	const show = (hash: string) => { setMenu(false); navigate(hash); };
 
 	useEffect(() => {
 		if (!menu) return;
@@ -56,6 +73,8 @@ export function TopBar({ onSettings, onCompact, onBrowserLinks }: { onSettings: 
 						{open?.detail && <button type="button" role="menuitem" onClick={() => { setMenu(false); onCompact(); }}>Compact session…</button>}
 						<button type="button" role="menuitem" disabled={!canTogglePush(push)} onClick={togglePush}>{pushMenuLabel(push)}</button>
 						<button type="button" role="menuitem" onClick={() => { setMenu(false); onBrowserLinks(); }}>Open in browser…</button>
+						<button type="button" role="menuitem" onClick={() => show('#/account')}>Account</button>
+						{isAdmin && <button type="button" role="menuitem" onClick={() => show('#/admin')}>Accounts{waiting > 0 && <span className="pill kind-ask">{waiting}</span>}</button>}
 						<button type="button" role="menuitem" onClick={() => { setMenu(false); void actions.logout(); }}>Log out</button>
 					</div>
 				)}
