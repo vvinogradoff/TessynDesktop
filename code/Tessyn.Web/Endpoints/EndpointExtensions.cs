@@ -8,6 +8,9 @@ public static class EndpointExtensions
 	{
 		app.MapHealthEndpoints();
 		app.MapAuthEndpoints();
+		app.MapSiteEndpoints();
+		app.MapAccountEndpoints();
+		app.MapAdminEndpoints();
 		app.MapRpcEndpoints();
 		app.MapEventsEndpoints();
 		app.MapLinkEndpoints();

@@ -107,9 +107,15 @@ public sealed class AccountStore
 
 	public bool Remove(string id)
 	{
+		return Remove(id, _ => true);
+	}
+
+	/// <summary>Removes the account only if the condition still holds for it; checked and removed as one step. The condition must not call the store.</summary>
+	public bool Remove(string id, Func<Account, bool> condition)
+	{
 		lock (_gate)
 		{
-			if (_index.ById(id) is null)
+			if (_index.ById(id) is not { } current || !condition(current))
 				return false;
 
 			// Written twice: the first write keeps the previous file as the backup, and that one still holds the removed person's data.

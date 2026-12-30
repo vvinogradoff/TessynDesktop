@@ -1,5 +1,7 @@
+using System.Net.Mail;
 using Tessyn.Web.Accounts;
 using Tessyn.Web.Auth;
+using Tessyn.Web.Hosting;
 
 namespace Tessyn.Web.Options;
 
@@ -34,7 +36,28 @@ public sealed class TessynWebOptionsValidator
 		if (options.Auth.AbsoluteDays < 1)
 			errors.Add($"{section}:Auth:AbsoluteDays must be at least 1.");
 
+		if (options.Registration.Enabled)
+			ValidateRegistration(options, errors);
+
 		return errors;
+	}
+
+	/// <summary>Registration without a way to send correct links would accept people who can never confirm.</summary>
+	private static void ValidateRegistration(TessynWebOptions options, List<string> errors)
+	{
+		var section = Constants.Config.Section;
+		if (PublicSite.TryNormalize(options.Registration.PublicBaseUrl) is null)
+			errors.Add($"{section}:Registration:PublicBaseUrl must be an https address without a path (http only for localhost).");
+
+		if (EmailAddress.TryParse(options.Registration.AdminEmail) is null)
+			errors.Add($"{section}:Registration:AdminEmail is not a valid email address.");
+
+		if (!PublicSite.IsMailConfigured(options.Smtp))
+			errors.Add($"{section}:Smtp needs Host and From (or PickupDirectory) while registration is enabled.");
+		else if (PublicSite.IsImplicitTls(options.Smtp))
+			errors.Add($"{section}:Smtp:Port: {Constants.Mail.ImplicitTlsProblem}.");
+		else if (!string.IsNullOrWhiteSpace(options.Smtp.From) && !MailAddress.TryCreate(options.Smtp.From, out _))
+			errors.Add($"{section}:Smtp:From is not a valid email address.");
 	}
 
 	/// <summary>The configured login only matters while there are no accounts: it becomes the administrator's (<see cref="AdministratorSeed"/>).</summary>

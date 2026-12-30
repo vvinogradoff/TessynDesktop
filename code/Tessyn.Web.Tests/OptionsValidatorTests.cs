@@ -45,6 +45,77 @@ public sealed class OptionsValidatorTests
 		Assert.Empty(Validate(options));
 	}
 
+	private TessynWebOptions WithRegistration()
+	{
+		var options = Valid();
+		options.Registration.Enabled = true;
+		options.Registration.PublicBaseUrl = "https://tessyn.example";
+		options.Registration.AdminEmail = "admin@example.test";
+		options.Smtp.Host = "mail.example.test";
+		options.Smtp.From = "noreply@example.test";
+		return options;
+	}
+
+	[Theory]
+	[InlineData("https://tessyn.example")]
+	[InlineData("https://tessyn.example/")]
+	[InlineData("http://localhost:5000")]
+	public void Registration_with_a_proper_address_is_accepted(string url)
+	{
+		var options = WithRegistration();
+		options.Registration.PublicBaseUrl = url;
+
+		Assert.Empty(Validate(options));
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData("http://tessyn.example")]
+	[InlineData("https://tessyn.example/app")]
+	[InlineData("tessyn.example")]
+	[InlineData("https://tessyn.example/?a=1")]
+	public void Registration_needs_a_public_https_address_without_a_path(string url)
+	{
+		var options = WithRegistration();
+		options.Registration.PublicBaseUrl = url;
+
+		Assert.Contains("Registration:PublicBaseUrl", Assert.Single(Validate(options)), StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public void Registration_needs_an_administrator_address_and_mail()
+	{
+		var options = WithRegistration();
+		options.Registration.AdminEmail = "nobody";
+		options.Smtp.Host = string.Empty;
+
+		var problems = Validate(options);
+
+		Assert.Equal(2, problems.Count);
+		options.Smtp.PickupDirectory = "mail";
+		Assert.Single(Validate(options));
+	}
+
+	[Fact]
+	public void The_implicit_TLS_port_is_refused_with_a_hint()
+	{
+		var options = WithRegistration();
+		options.Smtp.Port = 465;
+
+		Assert.Contains("587", Assert.Single(Validate(options)), StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public void Closed_registration_checks_none_of_it()
+	{
+		var options = WithRegistration();
+		options.Registration.Enabled = false;
+		options.Registration.PublicBaseUrl = "nonsense";
+		options.Smtp.Port = 465;
+
+		Assert.Empty(Validate(options));
+	}
+
 	[Fact]
 	public void Missing_values_are_reported_clearly()
 	{

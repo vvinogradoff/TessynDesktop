@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging;
 using Tessyn.Web.Accounts;
 using Tessyn.Web.Auth;
 using Tessyn.Web.Hosting;
@@ -24,6 +25,9 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 	/// <summary>Test-only header: the host copies it into Connection.RemoteIpAddress (TestServer has no real peer address).</summary>
 	public const string RemoteIpHeader = "X-Test-Remote-Ip";
 
+	public const string PublicBaseUrl = "https://tessyn.example";
+	public const string AdminMailbox = "admin@example.test";
+
 	private const int TestIterations = 1000;
 	private static readonly string PasswordHash = new PasswordHasher().Hash(Password, TestIterations);
 
@@ -43,6 +47,24 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 
 	/// <summary>Replaces the Web Push sender (the tests never reach a real push service).</summary>
 	public Push.IPushSender? PushSender { get; set; }
+
+	/// <summary>Replaces the mail server; without it mails go to <see cref="PickupDirectory"/> when registration is set up.</summary>
+	public Mail.IMailSender? MailSender { get; set; }
+
+	/// <summary>Also receives everything the server logs.</summary>
+	public ILoggerProvider? Logs { get; set; }
+
+	public string PickupDirectory => Path.Combine(_root, "mail");
+
+	/// <summary>Opens registration and writes the mails as files into <see cref="PickupDirectory"/>.</summary>
+	public TessynWebFactory WithRegistration()
+	{
+		Set("TessynWeb:Registration:Enabled", "true");
+		Set("TessynWeb:Registration:PublicBaseUrl", PublicBaseUrl);
+		Set("TessynWeb:Registration:AdminEmail", AdminMailbox);
+		Set("TessynWeb:Smtp:From", "noreply@example.test");
+		return Set("TessynWeb:Smtp:PickupDirectory", PickupDirectory);
+	}
 
 	public static string HashFor(string password)
 	{
@@ -158,6 +180,10 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 				services.AddSingleton(Time);
 			if (PushSender is not null)
 				services.AddSingleton(PushSender);
+			if (MailSender is not null)
+				services.AddSingleton(MailSender);
+			if (Logs is not null)
+				services.AddSingleton(Logs);
 		});
 	}
 

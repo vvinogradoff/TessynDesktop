@@ -118,7 +118,7 @@ public sealed class AuthTests
 		for (var i = 0; i < 3; i++)
 			await client.PostAsJsonAsync(Constants.Paths.Login, new LoginRequest(TessynWebFactory.Email, "wrong"));
 
-		var response = await client.PostAsJsonAsync(Constants.Paths.Login, new LoginRequest(TessynWebFactory.Email, TessynWebFactory.Password));
+		var response = await client.LoginAsync(TessynWebFactory.Email, TessynWebFactory.Password, "203.0.113.77");
 
 		Assert.Equal((HttpStatusCode)429, response.StatusCode);
 	}

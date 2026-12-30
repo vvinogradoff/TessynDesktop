@@ -6,7 +6,7 @@ using Tessyn.Web.Options;
 
 namespace Tessyn.Web.Hosting;
 
-/// <summary>Per-endpoint request body limits: tiny for login, modest for rpc, larger for the daemon link.</summary>
+/// <summary>Per-endpoint request body limits: tiny for sign-in and account requests, modest for rpc, larger for the daemon link.</summary>
 /// <remarks>Kestrel enforces the limit while reading (also for chunked bodies); a declared Content-Length over the limit is refused up front. Created by Claude</remarks>
 public sealed class RequestBodyLimitMiddleware
 {
@@ -45,7 +45,9 @@ public sealed class RequestBodyLimitMiddleware
 	{
 		if (path.Equals(Constants.Paths.Attachments, StringComparison.OrdinalIgnoreCase))
 			return uploadLimit;
-		if (path.Equals(Constants.Paths.Login, StringComparison.OrdinalIgnoreCase))
+		if (path.StartsWithSegments(Constants.Paths.AuthPrefix)
+			|| path.StartsWithSegments(Constants.Paths.Account)
+			|| path.StartsWithSegments(Constants.Paths.AdminPrefix))
 			return Constants.Limits.LoginBodyBytes;
 		if (path.Equals(Constants.Paths.Rpc, StringComparison.OrdinalIgnoreCase))
 			return Constants.Limits.RpcBodyBytes;
