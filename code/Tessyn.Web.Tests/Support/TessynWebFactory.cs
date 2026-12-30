@@ -86,7 +86,10 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 
 	public AccountRuntime RuntimeOf(string accountId)
 	{
-		return Services.GetRequiredService<AccountRuntimes>().For(Accounts.Find(accountId) ?? throw new InvalidOperationException("No such account"));
+		var account = Accounts.Find(accountId) ?? throw new InvalidOperationException("No such account");
+		// Given back at once: a test drives the relay between requests, and runs the housekeeping itself.
+		using var lease = Services.GetRequiredService<AccountRuntimes>().Lease(account);
+		return lease.Runtime;
 	}
 
 	/// <summary>Puts another account straight into the store, as if it had registered, confirmed and been decided on.</summary>
@@ -113,12 +116,14 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 	}
 
 	/// <summary>An https client (the auth cookie is Secure) that keeps cookies and sends the CSRF header.</summary>
-	public HttpClient CreateBrowser()
+	/// <param name="followRedirects">Off for a request body that is sent in pieces: following redirects reads the whole body before sending.</param>
+	public HttpClient CreateBrowser(bool followRedirects = true)
 	{
 		var client = CreateClient(new WebApplicationFactoryClientOptions
 		{
 			BaseAddress = new Uri("https://localhost"),
 			HandleCookies = true,
+			AllowAutoRedirect = followRedirects,
 		});
 		client.DefaultRequestHeaders.Add(ClientHeader, Constants.Headers.ClientValue);
 		return client;

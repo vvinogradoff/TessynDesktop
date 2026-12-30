@@ -13,12 +13,15 @@ public sealed class DeliveryEntry
 	private JsonElement? _result;
 	private JsonRpcErrorBody? _error;
 	private DateTimeOffset? _finishedAt;
+	private int _paramsChars;
+	private int _outcomeChars;
 
 	public DeliveryEntry(string requestId, string method, JsonElement? requestParams, int maxAttempts)
 	{
 		RequestId = requestId;
 		Method = method;
 		Params = requestParams;
+		_paramsChars = requestParams?.GetRawText().Length ?? 0;
 		MaxAttempts = maxAttempts;
 	}
 
@@ -37,13 +40,23 @@ public sealed class DeliveryEntry
 		}
 	}
 
+	/// <summary>Size of the params held; 0 once the entry is finished.</summary>
+	public int ParamsChars
+	{
+		get
+		{
+			lock (_gate)
+				return _paramsChars;
+		}
+	}
+
 	/// <summary>Size of the remembered outcome.</summary>
 	public int OutcomeChars
 	{
 		get
 		{
 			lock (_gate)
-				return (_result?.GetRawText().Length ?? 0) + (_error?.Message.Length ?? 0);
+				return _outcomeChars;
 		}
 	}
 
@@ -69,6 +82,8 @@ public sealed class DeliveryEntry
 			{
 				_finishedAt = now;
 				Params = null;
+				_paramsChars = 0;
+				_outcomeChars = (result?.GetRawText().Length ?? 0) + (error?.Message.Length ?? 0);
 			}
 
 			return new RequestProgress(RequestId, _state, _attempt, MaxAttempts, _result, _error);

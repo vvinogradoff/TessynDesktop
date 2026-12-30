@@ -54,13 +54,6 @@ public sealed class AccountRuntimes : IAccountConnections, IDisposable
 	/// <summary>Number of relays held now.</summary>
 	public int Count => Snapshot().Count;
 
-	/// <summary>The relay as it is now. A request that goes on to use it takes a <see cref="Lease(Account)"/> instead.</summary>
-	public AccountRuntime For(Account account)
-	{
-		lock (_gate)
-			return GetOrCreateLocked(account.Id);
-	}
-
 	public RuntimeLease Lease(Account account)
 	{
 		return Lease(account.Id);

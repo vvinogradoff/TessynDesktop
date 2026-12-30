@@ -66,9 +66,8 @@ public static class AttachmentEndpoints
 				var field = HeaderUtilities.RemoveQuotes(disposition.Name).Value;
 				if (field == Constants.Attachments.NodeIdField)
 				{
-					using var text = new StreamReader(section.Body);
-					nodeId = (await text.ReadToEndAsync(cancellation)).Trim();
-					if (nodeId.Length == 0 || nodeId.Length > Constants.Limits.NodeIdMaxLength)
+					nodeId = await ReadNodeIdAsync(section.Body, cancellation);
+					if (nodeId == null)
 						return Error(StatusCodes.Status400BadRequest, Constants.Attachments.MissingNodeIdMessage);
 				}
 				else if (field == Constants.Attachments.FileField)
@@ -117,6 +116,19 @@ public static class AttachmentEndpoints
 			if (blob != null)
 				blobs.Delete(runtime.AccountId, blob.Id);
 		}
+	}
+
+	/// <summary>The trimmed id, or null when it is empty or too long. Never reads more than the field may hold.</summary>
+	private static async Task<string?> ReadNodeIdAsync(Stream body, CancellationToken cancellationToken)
+	{
+		using var text = new StreamReader(body);
+		var buffer = new char[Constants.Limits.NodeIdFieldMaxChars + 1];
+		var read = await text.ReadBlockAsync(buffer, cancellationToken);
+		if (read > Constants.Limits.NodeIdFieldMaxChars)
+			return null;
+
+		var nodeId = new string(buffer, 0, read).Trim();
+		return nodeId.Length is > 0 and <= Constants.Limits.NodeIdMaxLength ? nodeId : null;
 	}
 
 	private static IResult Reply(RpcOutcome outcome, ILogger logger)

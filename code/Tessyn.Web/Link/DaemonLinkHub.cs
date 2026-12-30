@@ -8,8 +8,9 @@ namespace Tessyn.Web.Link;
 
 /// <summary>
 /// Relay core of one account: its one daemon link, pending request map, browser event fan-out and the resume ring buffer.
-/// Everything it holds is limited (FR.37.22). Event ids start at the current time in milliseconds, so those of a fresh relay (after a restart, or
-/// after an idle one was removed) are above every earlier one, and a browser that comes back with an earlier id is told to load again.
+/// Everything it holds is limited (FR.37.22). Event and request ids start at the current time in milliseconds, so those of a fresh relay (after a
+/// restart, or after an idle one was removed) are above every earlier one: a browser that comes back with an earlier id is told to load again,
+/// and a late reply of the desktop matches no call.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class DaemonLinkHub
@@ -49,6 +50,7 @@ public sealed class DaemonLinkHub
 		_logger = logger;
 		_statusSince = time.GetUtcNow();
 		_latestSeq = _statusSince.ToUnixTimeMilliseconds();
+		_nextRequestId = _latestSeq;
 	}
 
 	public bool IsOnline
@@ -144,16 +146,17 @@ public sealed class DaemonLinkHub
 	}
 
 	/// <summary>Sends a request to the daemon and waits for its reply, honouring the per-method timeout.</summary>
-	public async Task<RpcOutcome> SendAsync(string method, JsonElement? paramsElement, CancellationToken cancellationToken, TimeSpan? timeout = null, string? requestId = null)
+	/// <remarks>The request is queued before this returns, and the returned task does not hold on to the params.</remarks>
+	public Task<RpcOutcome> SendAsync(string method, JsonElement? paramsElement, CancellationToken cancellationToken, TimeSpan? timeout = null, string? requestId = null)
 	{
 		PendingRequest pending;
 		lock (_gate)
 		{
 			if (_current is null)
-				return _json.ErrorOutcome(Constants.JsonRpc.DaemonOffline, Constants.JsonRpc.DaemonOfflineMessage);
+				return Task.FromResult(_json.ErrorOutcome(Constants.JsonRpc.DaemonOffline, Constants.JsonRpc.DaemonOfflineMessage));
 
 			if (_pending.Count >= Constants.Limits.MaxCallsInFlight)
-				return _json.ErrorOutcome(Constants.JsonRpc.TooManyRequests, Constants.JsonRpc.TooManyRequestsMessage);
+				return Task.FromResult(_json.ErrorOutcome(Constants.JsonRpc.TooManyRequests, Constants.JsonRpc.TooManyRequestsMessage));
 
 			var id = "r-" + Interlocked.Increment(ref _nextRequestId);
 			pending = new PendingRequest(id, _current);
@@ -162,10 +165,15 @@ public sealed class DaemonLinkHub
 			if (!_current.TryEnqueue(frame))
 			{
 				_pending.TryRemove(id, out _);
-				return _json.ErrorOutcome(Constants.JsonRpc.DaemonOffline, Constants.JsonRpc.DaemonOfflineMessage);
+				return Task.FromResult(_json.ErrorOutcome(Constants.JsonRpc.DaemonOffline, Constants.JsonRpc.DaemonOfflineMessage));
 			}
 		}
 
+		return AwaitReplyAsync(pending, method, timeout, cancellationToken);
+	}
+
+	private async Task<RpcOutcome> AwaitReplyAsync(PendingRequest pending, string method, TimeSpan? timeout, CancellationToken cancellationToken)
+	{
 		var link = _options.Value.Link;
 		var seconds = _allowlist.IsLong(method) ? link.LongRequestTimeoutSeconds : link.RequestTimeoutSeconds;
 		try

@@ -188,6 +188,9 @@ public static partial class Constants
 		/// <summary>Room for the multipart boundaries and the nodeId field around a file of the maximum size.</summary>
 		public const int MultipartOverheadBytes = 1024 * 1024;
 		public const int NodeIdMaxLength = 128;
+
+		/// <summary>Most characters of the nodeId field that are read: the id plus some white space around it.</summary>
+		public const int NodeIdFieldMaxChars = NodeIdMaxLength + 64;
 		public const int BlobIdHexLength = 32;
 		public const int CopyBufferBytes = 81920;
 		public const int MaxConcurrentUploads = 2;
@@ -198,6 +201,10 @@ public static partial class Constants
 		public const int MaxBrowserStreams = 20;
 		public const int MaxCallsInFlight = 64;
 		public const int DaemonQueue = 256;
+		public const int DaemonQueueChars = 16 * 1024 * 1024;
+		public const int UnfinishedParamsChars = 16 * 1024 * 1024;
+		public const int LinkBodiesAtOnce = 8;
+		public const int RpcBodiesAtOnce = 16;
 		public const int MaxEventChars = 1024 * 1024;
 		public const int RingBufferChars = 8 * 1024 * 1024;
 		public const int SubscriberQueueChars = 8 * 1024 * 1024;

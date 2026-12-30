@@ -56,22 +56,25 @@ public sealed class RequestDeliveryService : IDisposable
 
 	/// <summary>
 	/// Takes a request for delivery and returns at once. A request id seen before returns its current state and is not delivered again.
-	/// Null when as many requests as allowed are still unfinished.
+	/// Null when as many requests as allowed are still unfinished, or their params together would get too large.
 	/// </summary>
 	public RequestProgress? Accept(string requestId, string method, JsonElement? requestParams)
 	{
 		Sweep();
+		var maxAttempts = Math.Max(1, _options.Value.Delivery.MaxAttempts);
 		DeliveryEntry entry;
 		lock (_gate)
 		{
 			if (_entries.TryGetValue(requestId, out var known))
 				return known.Snapshot();
 
+			entry = new DeliveryEntry(requestId, method, requestParams?.Clone(), maxAttempts);
+			if (_entries.Values.Sum(e => (long)e.ParamsChars) + entry.ParamsChars > Constants.Limits.UnfinishedParamsChars)
+				return null;
+
 			if (_entries.Count >= Constants.Limits.MaxRememberedRequests && !DropOldestFinished())
 				return null;
 
-			var maxAttempts = Math.Max(1, _options.Value.Delivery.MaxAttempts);
-			entry = new DeliveryEntry(requestId, method, requestParams?.Clone(), maxAttempts);
 			_entries[requestId] = entry;
 		}
 

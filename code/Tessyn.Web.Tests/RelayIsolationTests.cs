@@ -47,7 +47,7 @@ public sealed class RelayIsolationTests
 	[Fact]
 	public async Task TC_WA_32_A_request_of_the_other_account_is_unknown_and_equal_request_ids_do_not_mix()
 	{
-		await using var two = await TwoAccounts.StartAsync();
+		await using var two = await TwoAccounts.StartAsync(new TessynWebFactory { Time = new ManualTimeProvider() });
 		await using var aliceDesktop = await FakeDaemon.ConnectAsync(two.Factory, two.Alice.LinkToken);
 		using var accepted = await TwoAccounts.RpcAsync(two.AliceBrowser, "session.send", "same-id");
 		using var toAlice = await aliceDesktop.ReadRequestAsync();
@@ -57,6 +57,8 @@ public sealed class RelayIsolationTests
 		await using var bobDesktop = await FakeDaemon.ConnectAsync(two.Factory, two.Bob.LinkToken);
 		using var bobAccepted = await TwoAccounts.RpcAsync(two.BobBrowser, "session.send", "same-id");
 		using var toBob = await bobDesktop.ReadRequestAsync();
+
+		Assert.Equal(toAlice.RootElement.GetProperty("id").GetString(), toBob.RootElement.GetProperty("id").GetString());
 
 		// Alice's desktop answers bob's call id as well: it means nothing in his relay.
 		await aliceDesktop.ReplyAsync(toBob.RootElement.GetProperty("id").GetString()!, "\"of-alice\"");
