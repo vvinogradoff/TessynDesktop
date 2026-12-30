@@ -19,6 +19,9 @@ public sealed class AttachmentOptions
 	/// <summary>Most bytes the blob folder may hold (blobs waiting for the daemon); an upload that would exceed it is answered 507.</summary>
 	public long MaxBlobDirectoryBytes { get; set; } = Constants.Limits.MaxBlobDirectoryBytes;
 
+	/// <summary>Most bytes of one account's uploads that may wait or arrive at the same time; more is answered 507.</summary>
+	public long MaxBlobBytesPerAccount { get; set; } = Constants.Limits.MaxBlobBytesPerAccount;
+
 	/// <summary>A blob nobody fetched is deleted after this long (checked at start-up and on each upload).</summary>
 	public double BlobTtlMinutes { get; set; } = Constants.Defaults.BlobTtlMinutes;
 }

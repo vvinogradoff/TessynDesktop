@@ -20,7 +20,6 @@ public static class RpcEndpoints
 		RemoteMethodAllowlist allowlist,
 		WireJson json)
 	{
-		var runtime = runtimes.For(context.User);
 		JsonDocument document;
 		try
 		{
@@ -71,17 +70,24 @@ public static class RpcEndpoints
 				if (!RequestDeliveryService.IsValidRequestId(requestId))
 					return Reply(json.BuildResponseFrame(id, json.ErrorOutcome(Constants.JsonRpc.InvalidParams, Constants.Delivery.InvalidRequestIdMessage)));
 
-				return Results.Text(json.Serialize(runtime.Delivery.Accept(requestId!, method, paramsElement)), Constants.ContentTypes.Json, null, StatusCodes.Status202Accepted);
+				using var accepting = runtimes.Lease(context.User);
+				var progress = accepting.Runtime.Delivery.Accept(requestId!, method, paramsElement);
+				if (progress is null)
+					return Reply(json.BuildResponseFrame(id, json.ErrorOutcome(Constants.JsonRpc.TooManyRequests, Constants.JsonRpc.TooManyRequestsMessage)));
+
+				return Results.Text(json.Serialize(progress), Constants.ContentTypes.Json, null, StatusCodes.Status202Accepted);
 			}
 
-			var outcome = await runtime.Hub.SendAsync(method, paramsElement, context.RequestAborted);
+			using var lease = runtimes.Lease(context.User);
+			var outcome = await lease.Runtime.Hub.SendAsync(method, paramsElement, context.RequestAborted);
 			return Reply(json.BuildResponseFrame(id, outcome));
 		}
 	}
 
 	private static IResult StatusAsync(HttpContext context, string requestId, AccountRuntimes runtimes, WireJson json)
 	{
-		var progress = runtimes.For(context.User).Delivery.Find(requestId);
+		using var lease = runtimes.Lease(context.User);
+		var progress = lease.Runtime.Delivery.Find(requestId);
 		return progress is null
 			? Results.Text(json.Serialize(new ErrorResponse(Constants.Delivery.UnknownRequestMessage)), Constants.ContentTypes.Json, null, StatusCodes.Status404NotFound)
 			: Results.Text(json.Serialize(progress), Constants.ContentTypes.Json);

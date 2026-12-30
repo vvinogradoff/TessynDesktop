@@ -8,11 +8,16 @@ namespace Tessyn.Web.Link;
 public sealed class UploadLimiter
 {
 	private readonly SemaphoreSlim _slots;
+	private readonly int _count;
 
 	public UploadLimiter(IOptions<TessynWebOptions> options)
 	{
-		_slots = new SemaphoreSlim(Math.Max(1, options.Value.Attachments.MaxConcurrentUploads));
+		_count = Math.Max(1, options.Value.Attachments.MaxConcurrentUploads);
+		_slots = new SemaphoreSlim(_count);
 	}
+
+	/// <summary>No upload is running.</summary>
+	public bool IsIdle => _slots.CurrentCount == _count;
 
 	/// <summary>Takes a slot without waiting; false when all are taken.</summary>
 	public bool TryEnter() => _slots.Wait(0);

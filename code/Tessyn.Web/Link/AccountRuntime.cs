@@ -24,8 +24,22 @@ public sealed class AccountRuntime : IDisposable
 	public PushNotifier Push { get; }
 	public UploadLimiter Uploads { get; }
 
+	/// <summary>Requests that are using the relay now; only changed under the lock of <see cref="AccountRuntimes"/>.</summary>
+	public int Leases { get; set; }
+
+	/// <summary>Nothing uses the relay and it holds nothing.</summary>
+	public bool IsIdle => Leases == 0 && Hub.IsIdle && Delivery.IsEmpty && Push.IsIdle && Uploads.IsIdle;
+
+	/// <summary>Drops what is held for too long.</summary>
+	public void Prune()
+	{
+		Hub.Prune();
+		Delivery.Sweep();
+	}
+
 	public void Dispose()
 	{
 		Push.Dispose();
+		Delivery.Dispose();
 	}
 }

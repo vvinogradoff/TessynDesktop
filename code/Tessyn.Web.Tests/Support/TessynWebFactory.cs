@@ -19,6 +19,9 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 	public const string Password = "correct horse battery staple";
 	public const string LinkToken = "test-link-token-0123456789";
 	public const string DaemonName = "TESTPC";
+
+	/// <summary>The push service the tests subscribe with; remove <c>TessynWeb:Push:AllowedHosts:0</c> for the built-in list.</summary>
+	public const string PushHost = "push.example.test";
 	public const string ClientHeader = "X-Tessyn-Client";
 
 	/// <summary>Test-only header: the host copies it into Connection.RemoteIpAddress (TestServer has no real peer address).</summary>
@@ -36,6 +39,7 @@ public sealed class TessynWebFactory : WebApplicationFactory<Program>
 		Set("TessynWeb:Auth:PasswordHash", PasswordHash);
 		Set("TessynWeb:Link:TokenSha256", LinkTokenSha256());
 		Set("TessynWeb:DataProtectionKeysPath", Path.Combine(_root, "keys"));
+		Set("TessynWeb:Push:AllowedHosts:0", PushHost);
 	}
 
 	public IFileProvider? SpaFiles { get; set; }

@@ -21,18 +21,25 @@ public static class PushEndpoints
 		return Results.Json(new PushKeyResponse(keys.Keys.PublicKey));
 	}
 
-	private static IResult Subscribe(ClaimsPrincipal user, PushSubscriptionRequest? request, PushSubscriptionStore store)
+	private static IResult Subscribe(ClaimsPrincipal user, PushSubscriptionRequest? request, PushSubscriptionStore store, PushEndpointPolicy policy, AuthSessionService sessions)
 	{
 		var endpoint = request?.Endpoint;
 		var p256dh = request?.Keys?.P256dh;
 		var auth = request?.Keys?.Auth;
-		if (!IsValidEndpoint(endpoint)
+		if (!policy.IsAllowed(endpoint)
 			|| string.IsNullOrWhiteSpace(p256dh) || p256dh.Length > Constants.Push.MaxKeyLength
 			|| string.IsNullOrWhiteSpace(auth) || auth.Length > Constants.Push.MaxKeyLength)
 			return Results.Json(new ErrorResponse(Constants.Push.InvalidSubscriptionMessage), statusCode: StatusCodes.Status400BadRequest);
 
 		if (!store.Add(user.AccountId()!, endpoint!, p256dh, auth))
 			return Results.Json(new ErrorResponse(Constants.Push.TooManySubscriptionsMessage), statusCode: StatusCodes.Status409Conflict);
+
+		// A sign-out or suspension between the cookie check and the save has not seen this address, so ask once more.
+		if (sessions.Authenticate(user) is null)
+		{
+			store.Remove(user.AccountId()!, endpoint!);
+			return Results.Unauthorized();
+		}
 
 		return Results.NoContent();
 	}
@@ -46,7 +53,7 @@ public static class PushEndpoints
 		return Results.NoContent();
 	}
 
-	/// <summary>An absolute https URL: the server posts to it, so nothing else is accepted.</summary>
+	/// <summary>For removing only, so an address from before the host list can still be taken away.</summary>
 	private static bool IsValidEndpoint(string? endpoint)
 	{
 		return !string.IsNullOrWhiteSpace(endpoint)

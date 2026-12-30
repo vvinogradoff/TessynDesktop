@@ -23,9 +23,12 @@ public static class EventsEndpoints
 		IOptions<TessynWebOptions> options)
 	{
 		long? lastEventId = long.TryParse(context.Request.Headers[Constants.Headers.LastEventId].ToString(), out var parsed) ? parsed : null;
-		var cancellation = context.RequestAborted;
-		var hub = runtimes.For(context.User).Hub;
+		using var lease = runtimes.Lease(context.User);
+		var hub = lease.Runtime.Hub;
 		var subscription = hub.Subscribe(lastEventId);
+		// Ends when the browser goes away or when the server ends the stream (sign-out, suspension, too many streams, too slow).
+		using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, subscription.Ended);
+		var cancellation = stop.Token;
 		try
 		{
 			// A sign-out between the cookie check and the subscription has not seen this stream, so ask once more.
@@ -41,14 +44,18 @@ public static class EventsEndpoints
 
 			await sse.PumpAsync(
 				subscription.Live,
-				frame => sse.WriteFrameAsync(context.Response, frame.Id, frame.Data, cancellation),
+				async frame =>
+				{
+					await sse.WriteFrameAsync(context.Response, frame.Id, frame.Data, cancellation);
+					subscription.Written(frame);
+				},
 				() => sse.WritePingAsync(context.Response, cancellation),
 				TimeSpan.FromSeconds(options.Value.Link.PingSeconds),
 				cancellation);
 		}
 		catch (OperationCanceledException)
 		{
-			// Client went away.
+			// Client went away, or the server ended the stream.
 		}
 		catch (IOException)
 		{

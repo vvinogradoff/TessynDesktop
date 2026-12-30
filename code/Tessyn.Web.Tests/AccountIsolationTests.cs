@@ -39,7 +39,7 @@ public sealed class AccountIsolationTests : IAsyncLifetime
 	}
 
 	[Fact]
-	public async Task A_call_reaches_only_the_callers_desktop_and_equal_call_ids_do_not_mix()
+	public async Task TC_WA_30_A_call_reaches_only_the_callers_desktop_and_equal_call_ids_do_not_mix()
 	{
 		await using var aliceDesktop = await FakeDaemon.ConnectAsync(_factory, _alice.LinkToken);
 		await using var bobDesktop = await FakeDaemon.ConnectAsync(_factory, _bob.LinkToken);
@@ -72,7 +72,7 @@ public sealed class AccountIsolationTests : IAsyncLifetime
 	}
 
 	[Fact]
-	public async Task Events_reach_only_the_browsers_of_the_same_account()
+	public async Task TC_WA_31_Events_reach_only_the_browsers_of_the_same_account()
 	{
 		await using var aliceDesktop = await FakeDaemon.ConnectAsync(_factory, _alice.LinkToken);
 		await using var bobDesktop = await FakeDaemon.ConnectAsync(_factory, _bob.LinkToken);

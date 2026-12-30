@@ -24,7 +24,8 @@ public sealed class DeliveryEntry
 
 	public string RequestId { get; }
 	public string Method { get; }
-	public JsonElement? Params { get; }
+	/// <summary>Released once the entry is finished: only the outcome is remembered.</summary>
+	public JsonElement? Params { get; private set; }
 	public int MaxAttempts { get; }
 
 	public DateTimeOffset? FinishedAt
@@ -33,6 +34,16 @@ public sealed class DeliveryEntry
 		{
 			lock (_gate)
 				return _finishedAt;
+		}
+	}
+
+	/// <summary>Size of the remembered outcome.</summary>
+	public int OutcomeChars
+	{
+		get
+		{
+			lock (_gate)
+				return (_result?.GetRawText().Length ?? 0) + (_error?.Message.Length ?? 0);
 		}
 	}
 
@@ -55,7 +66,10 @@ public sealed class DeliveryEntry
 			_result = result;
 			_error = error;
 			if (state is Constants.Delivery.StateDone or Constants.Delivery.StateFailed)
+			{
 				_finishedAt = now;
+				Params = null;
+			}
 
 			return new RequestProgress(RequestId, _state, _attempt, MaxAttempts, _result, _error);
 		}
