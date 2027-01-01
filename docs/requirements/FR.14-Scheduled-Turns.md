@@ -74,3 +74,61 @@ Background and root cause: [ISSUE.020](/docs/issues/ISSUE.020.daemon-port-reserv
 - **Fallback.** When the saved port cannot be opened for any reason (in use, or reserved by Windows), the daemon logs a warning with the port and the reason, tries other ports a limited number of times, and saves the one that opened. No user action is needed.
 - **Range.** A newly chosen port is below 49152, outside the default Windows dynamic port range, where Windows reserves blocks that can change at each boot. A saved port that still opens is kept, whatever its range.
 - **Only a live address is published.** `daemon.json` and the agents' MCP configs name a port only while the listener is open on it. When no port opens, the daemon logs an error, removes a `daemon.json` left by an earlier run, and publishes nothing.
+
+## Amendments and additions (No silent loss, ISSUE.022, 2027-01-01) — accepted (A1, 2027-01-01)
+
+Background, evidence and root causes: [ISSUE.022](/docs/issues/ISSUE.022.schedules-and-deliveries-lost-silently.md).
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.14.4 `list_schedules` | FR.14.19 | Each row also shows the next run, the runs so far, the limit if any, and the last result. |
+| FR.14.4 `schedule_wake` | FR.14.16 | A cron that would run more often than every 2 minutes is refused, as `schedules.add` already does. |
+| FR.14.6 Cron ("fire repeatedly") | FR.14.16 | No default limit. Only a limit set explicitly ends a repeating schedule. |
+| FR.14.13 Picks, FR.34.23 (a refused turn) | FR.14.17 | A refused scheduled turn is a failed run: it is reported to the Architect and retried. |
+| FR.15.5 `MaxTurnsPerLoop` | FR.14.16 | A review mark instead of an automatic end. |
+| FR.15.12 Mailbox Delivery | FR.14.17 | A delivery whose turn fails is delivered again. |
+| FR.36.3 Recovery | FR.14.17 | A resumed schedule or delivery turn that fails is handled as a failed run. |
+
+**FR.14.15 — Nothing ends silently.** No schedule ends and no scheduled run is lost without the Architect or the owning session being told.
+- **Scope:** every schedule (agent, Send later, API) and every Mailbox Delivery.
+- **Where:** a Focus item in the **target's top-level session**: the target itself, or the end of its supervisor chain when the target is a worker. The session sees its open Focus items at its next turn, so both learn of it.
+- **The item names** the schedule (id, note, when it runs) and what happened, and stands on its own.
+- **Not reported,** because someone did it on purpose: `cancel_schedule`, the clock icon's cancel, Remove in the queue strip, and a Stop.
+- **Unusable cron expressions:** a schedule that is removed because its expression can't be evaluated, or parked because it never matches again, raises an alert.
+
+**FR.14.16 — Repeating schedules keep running.**
+- **Review marks.** When a repeating schedule has run 100 times (`Constants.Agent.MaxTurnsPerLoop`), and again at 1,000 and 10,000 times, one Focus **ask** is raised: "This schedule has run 100 times. Keep it?" with the options *Keep it* and *Stop it*, *Keep it* recommended. **The schedule carries on meanwhile**, and no answer means it stays. The answer goes to the session, which cancels the schedule if asked to.
+- **Explicit limit.** A limit set by the caller (`maxFires` of `schedules.add`) still ends the schedule. An alert then says that it ended after that many runs.
+- **Schedules stored before this change** carry the old default of 100. It counts as a review mark, not as an explicit limit. Runs already counted stay counted.
+- **Runaway loops.** `schedule_wake` refuses a cron that would run more often than every 2 minutes (`Constants.ScheduleApi.MinCronIntervalMinutes`). Existing schedules are not affected.
+
+**FR.14.17 — A failed run is retried, then reported.**
+- **A run has failed** when its turn throws, ends in an error or is refused. The cause is not guessed from the error text, because the texts change and the lost wake of 2026-12-27 matched none of the known ones.
+- **Two ends are not retried:**
+  - a Stop: nothing is reported either (FR.14.15);
+  - the 1-hour time limit of a scheduled turn: reported at once, because the turn had already done an hour of work. A turn whose hour ran out while it still waited in the queue never started, so it is retried.
+- **Retry times:** 1 minute, 5 minutes and 30 minutes after the failures, then hourly for the first day, then every 6 hours. Retrying ends **7 days** after the first failure, which outlasts a weekly usage limit.
+- **Repeating schedules:** a retry never competes with the next regular run. When that run comes first, it replaces the retry and counts as the next attempt. Retries don't count as runs.
+- **The retried prompt** starts with a line that gives the time it was due, the last error, and the request to check what was already done before redoing anything, because a failed turn may have done part of its work (as FR.36.4 does).
+- **One alert per problem.** The third failed attempt in a row raises one Focus alert; a refusal raises it at once. It gives the schedule, the error and the time of the next retry. Further failures don't notify again.
+  - **A later run succeeds:** the alert closes itself with the time of that run.
+  - **Retrying ends:** the alert is replaced by a final one that holds the full prompt, so the work can still be handed on.
+- **Waiting retries are stored** with the schedule, so they survive a daemon restart, appear in `list_schedules` and can be cancelled. Hold after Stop (FR.12.39) applies to them. Worker results that arrive meanwhile merge into the waiting delivery (FR.15.12).
+- **Interrupted turns:** a schedule or delivery turn resumed by FR.36 that then fails is put back and retried by the same rules.
+- **Log:** every failed run writes a warning with the schedule, the attempt and the error.
+
+**FR.14.18 — Schedules of a deleted session.**
+- **Asked before.** When a session with schedules is deleted, the confirmation in WPF lists them (note and next run) and says that they will be removed too. Confirming removes them with the session. Tessyn Web cannot delete sessions.
+- **Safety net.** A schedule whose session is missing for any other reason is found within a minute, not only when it falls due. It is removed, and a notification to the desktop and Telegram gives its note, its next run and the start of its prompt. There is no session left to hold a Focus item.
+
+**FR.14.19 — `list_schedules` shows health.** Each row gives, after today's fields:
+- the next run, or the next retry with its attempt number;
+- the runs so far, and the explicit limit or "no limit";
+- the last run's time and result: `ok`, or `failed:` with the first 200 characters of the error. A schedule that hasn't run since this change shows `last result not recorded`.
+- `on hold` when the session is on hold after a Stop, because its runs are then skipped or wait (FR.12.39).
+
+Example: `[be3eb8c3] Cron 7 * * * * → 9efce45b… (Slack watcher) | next 2027-01-05 07:07Z | 100 runs, no limit | last 2027-01-05 06:07Z ok`
+
+`ok` means that the turn ended without an error. It does not say that the work was done.
+
+**Out of scope:** new columns in the clients' schedule views, an edit command for schedules, and conditions other than time (FR.37).

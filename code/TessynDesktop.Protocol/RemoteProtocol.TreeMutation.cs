@@ -23,7 +23,7 @@ public static partial class RemoteProtocol
 		/// <summary><c>tree.renameNode { nodeId, name }</c> answers <c>{ name }</c> for a session or a group; a directory cannot be renamed.</summary>
 		public const string RenameNodeMethod = "tree.renameNode";
 
-		/// <summary><c>tree.deleteNode { nodeId, force? }</c> answers <c>{ deleted, blockedBy? }</c>; <c>force</c> also deletes the transcript file of a session.</summary>
+		/// <summary><c>tree.deleteNode { nodeId, force? }</c> answers <c>{ deleted, blockedBy?, schedules? }</c>; <c>force</c> also deletes the transcript file of a session and removes its schedules.</summary>
 		public const string DeleteNodeMethod = "tree.deleteNode";
 
 		/// <summary>
@@ -55,6 +55,9 @@ public static partial class RemoteProtocol
 
 			/// <summary>A directory or group still holds sessions or groups. <c>force</c> does not override this.</summary>
 			public const string NotEmpty = "notEmpty";
+
+			/// <summary>The session has schedules and nothing else holds it; repeat with <c>force: true</c> to remove them with it.</summary>
+			public const string Schedules = "schedules";
 		}
 
 		/// <summary>The values of <see cref="TreeNodeInfoItem.Kind"/>.</summary>

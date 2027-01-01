@@ -672,6 +672,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		else if (when["cron"] is not null)
 		{
 			var cron = when["cron"]!.GetValue<string>();
+			CheckCronInterval(cron);
 			schedule = new ScheduleModel
 			{
 				ScheduleId     = scheduleId,
@@ -680,7 +681,6 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 				Note           = note,
 				Kind           = ScheduleKind.Cron,
 				CronExpression = cron,
-				MaxFires       = Constants.Agent.MaxTurnsPerLoop,
 			};
 		}
 		else
@@ -695,17 +695,30 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 		                        (targetNodeId == callerNode.NodeId ? " [self]" : $" → {targetNodeId}"));
 	}
 
+	/// <summary>FR.14.16: a cron that would run more often than the minimum interval is refused. An invalid expression is refused by the scheduler.</summary>
+	private static void CheckCronInterval(string cron)
+	{
+		bool tooFrequent;
+		try
+		{
+			tooFrequent = new CronIntervalRule().IsTooFrequent(cron, DateTimeOffset.UtcNow);
+		}
+		catch (ArgumentException)
+		{
+			return;
+		}
+
+		if (tooFrequent)
+			throw new McpToolException(Constants.ScheduleApi.CronTooFrequent);
+	}
+
 	private JsonNode ListSchedules(JsonNode? args, SessionNodeModel callerNode)
 	{
 		var all       = args?["all"]?.GetValue<bool>() ?? false;
 		var schedules = _scheduler.Value.GetSchedules(all ? null : callerNode.NodeId);
 
-		var lines = schedules.Select(s =>
-		{
-			var when = s.Kind == ScheduleKind.Cron ? s.CronExpression : s.FireAtUtc?.ToString("u");
-			return $"[{s.ScheduleId}] {s.Kind} {when} → {s.TargetNodeId}" +
-			       (string.IsNullOrEmpty(s.Note) ? "" : $" ({s.Note})");
-		});
+		var formatter = new ScheduleListFormatter();
+		var lines = schedules.Select(s => formatter.Format(s, _registry.FindModelByNodeId(s.TargetNodeId)?.HeldSinceUtc != null));
 
 		return BuildTextContent(schedules.Count == 0
 			? "No schedules."

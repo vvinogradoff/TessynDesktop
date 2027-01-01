@@ -75,6 +75,9 @@ public interface ISessionRegistry
     /// <summary>Backfills NodeId/AgentToken on any sessions missing them, then saves if dirty. Raises <see cref="TreeChangeKind.Reloaded"/>.</summary>
     void LoadFromSettings();
 
+    /// <summary>False until <see cref="LoadFromSettings"/> has completed: nothing may be removed for a missing session before that (FR.14.18).</summary>
+    bool IsLoaded => true;
+
     // ── Lookups ───────────────────────────────────────────────────────────────
 
     SessionNodeModel? FindModelByNodeId(string nodeId);

@@ -393,3 +393,12 @@ Decisions: A1 and A2 of session 0d916d02 (2026-12-19). Background: [ISSUE.018](/
   - `Nothing to stop in '<name>' (<nodeId>): no turn running or queued, no worker running.` The session still goes on hold, so a later delivery doesn't start a turn the supervisor meant to prevent.
 - **A `send_to_session` waiting on the stopped session** (`wait` mode, or an `orchestrate_parallel` / `orchestrate_pipeline` item) returns at once with `Cancelled: '<name>' was stopped.` The orchestration counts the item as failed (FR.15.6).
 - **Tool description:** "Stop a session: cancels its running turn and every message queued behind it, stops its workers, and holds its pending deliveries until it gets a new message."
+
+## Amendments and additions (No silent loss, ISSUE.022, 2027-01-01) — accepted (A1, 2027-01-01)
+
+Background: [ISSUE.022](/docs/issues/ISSUE.022.schedules-and-deliveries-lost-silently.md). The rules themselves are FR.14.15 to FR.14.19.
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.15.5 ("`Constants.Agent.MaxTurnsPerLoop` (default: 100) — maximum turns per cron schedule before auto-cancellation") | FR.14.16 | New text: "`Constants.Agent.MaxTurnsPerLoop` (100) — the first review mark of a repeating schedule: the Architect is asked once whether to keep it, and it carries on meanwhile. `schedule_wake` refuses a cron that would run more often than every 2 minutes." |
+| FR.15.3, FR.15.12, FR.15.19 Mailbox Deliveries | FR.14.17 | A delivery whose turn fails is kept and delivered again, and results that arrive meanwhile merge into it. |

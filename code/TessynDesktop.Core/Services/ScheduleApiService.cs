@@ -79,7 +79,8 @@ public sealed class ScheduleApiService : IScheduleApiService
 			FireAtUtc        = kind == ScheduleKind.Cron ? null : request.FireAtUtc,
 			CronExpression   = kind == ScheduleKind.Cron ? request.Cron!.Trim() : null,
 			MissedFirePolicy = missed,
-			MaxFires         = kind == ScheduleKind.Cron ? request.MaxFires ?? Constants.Agent.MaxTurnsPerLoop : 0,
+			MaxFires         = kind == ScheduleKind.Cron ? request.MaxFires ?? 0 : 0,
+			IsExplicitLimit  = kind == ScheduleKind.Cron && request.MaxFires > 0,
 			ProfileId        = NullIfBlank(request.ProfileId),
 			ModelId          = NullIfBlank(request.ModelId),
 			Effort           = NullIfBlank(request.Effort),
@@ -110,21 +111,12 @@ public sealed class ScheduleApiService : IScheduleApiService
 			throw new TdcpInvalidParamsException(Constants.ScheduleApi.TooManyForSession);
 	}
 
-	/// <summary>The first fire gaps of the expression must all be at least the minimum; an invalid expression is refused here too.</summary>
 	private void CheckCronInterval(string cron)
 	{
 		try
 		{
-			var at = _time.GetUtcNow();
-			for (var i = 0; i <= Constants.ScheduleApi.CronGapsChecked; i++)
-			{
-				var next = CronHelper.TryGetNextOccurrence(cron, at);
-				if (next == null)
-					return;   // valid but never matches: parked, as the scheduler does
-				if (i > 0 && next.Value - at < TimeSpan.FromMinutes(Constants.ScheduleApi.MinCronIntervalMinutes))
-					throw new TdcpInvalidParamsException(Constants.ScheduleApi.CronTooFrequent);
-				at = next.Value;
-			}
+			if (new CronIntervalRule().IsTooFrequent(cron, _time.GetUtcNow()))
+				throw new TdcpInvalidParamsException(Constants.ScheduleApi.CronTooFrequent);
 		}
 		catch (ArgumentException)
 		{
