@@ -15,7 +15,7 @@ public sealed class ScheduleItemViewModel
 		var first = schedule.Prompt.Split('\n', 2)[0].Trim();
 		PromptPreview = first.Length > Constants.Schedules.PromptPreviewLength ? first[..Constants.Schedules.PromptPreviewLength] + "…" : first;
 		WhenText = schedule.FireAtUtc is { } at
-			? TimeZoneInfo.ConvertTime(at, zone).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+			? TimeZoneInfo.ConvertTime(at, zone).ToString(Constants.Schedules.TimeFormat, CultureInfo.InvariantCulture)
 			: Constants.Schedules.NoTime;
 		if (schedule.Kind == ScheduleKindDto.Cron && !string.IsNullOrEmpty(schedule.Cron))
 			WhenText = $"{schedule.Cron} · next {WhenText}";

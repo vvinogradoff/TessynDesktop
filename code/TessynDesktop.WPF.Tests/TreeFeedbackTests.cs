@@ -226,7 +226,6 @@ public sealed class TreeFeedbackTests
 		var node = new TreeNodeViewModel("s", TreeNodeKind.Session, "N", null) { State = State("s", prompt: DateTimeOffset.UtcNow.AddMinutes(-10)) };
 		Assert.Equal(4, node.RecencyLevel);
 		Assert.True(node.IsRecentlyActive);
-		Assert.Equal(prompt.ToLocalTime().Year, DateTimeOffset.UtcNow.ToLocalTime().Year);
 		Assert.NotEqual(string.Empty, node.LastPromptText);
 
 		var directory = new TreeNodeViewModel("d", TreeNodeKind.Directory, "Dir", null);

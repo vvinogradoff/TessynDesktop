@@ -61,3 +61,6 @@ A message file written with `Set-Content -Encoding utf8` starts with a UTF-8 BOM
 
 ## Bash tool hangs on simple `cd ...; ls` / `grep -r` in this tree (2026-11-26)
 Plain Bash calls (`cd /c/Projects/...; ls`, `grep -o ... | sort -u`) did not finish within 120 s and were moved to the background, several times in a row. **Fix:** use the PowerShell tool or the Grep/Glob tools for listing and searching.
+
+## Git Bash: `tail -6 a b` with two files fails (2027-01-01)
+`tail: option used in invalid context -- 6`. **Fix:** use `tail -n 6 a b`.

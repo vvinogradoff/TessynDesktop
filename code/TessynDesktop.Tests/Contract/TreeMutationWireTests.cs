@@ -76,6 +76,17 @@ public sealed class TreeMutationWireTests : IDisposable
 		AssertGolden("tree.deleteNode.deleted", deleted);
 	}
 
+	/// <summary>TC.SCH.17 (FR.14.18): a refusal of a session with schedules carries them.</summary>
+	[Fact]
+	public async Task TreeDeleteNode_ResultShape_WithSchedules()
+	{
+		var at = new DateTimeOffset(2099, 5, 1, 9, 0, 0, TimeSpan.Zero);
+		_env.Scheduler.AddSchedule(new ScheduleModel { ScheduleId = "a", TargetNodeId = _env.Session.NodeId, Kind = ScheduleKind.At, Note = "Look again", Prompt = "p", FireAtUtc = at });
+		_env.Scheduler.AddSchedule(new ScheduleModel { ScheduleId = "b", TargetNodeId = _env.Session.NodeId, Kind = ScheduleKind.Cron, Prompt = "p", FireAtUtc = at.AddHours(1), CronExpression = "0 10 * * *" });
+
+		AssertGolden("tree.deleteNode.schedules", await ResultAsync("tree.deleteNode", Args(("nodeId", _env.Session.NodeId))));
+	}
+
 	[Fact]
 	public async Task TreeMoveNode_ResultShape()
 	{

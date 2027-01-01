@@ -44,6 +44,7 @@ public static partial class Constants
 		public const string ScheduledLabel = "Scheduled";
 		public const string CronLabel = "Repeating";
 		public const string NoTime = "no next time";
+		public const string TimeFormat = "yyyy-MM-dd HH:mm";
 		public const int PromptPreviewLength = 80;
 		public const string TreeIndicatorTip = "This session has a schedule";
 
