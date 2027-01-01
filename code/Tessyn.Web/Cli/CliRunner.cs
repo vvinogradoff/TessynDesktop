@@ -1,6 +1,4 @@
-using System.Buffers.Text;
-using System.Security.Cryptography;
-using System.Text;
+using Tessyn.Web.Accounts;
 using Tessyn.Web.Auth;
 
 namespace Tessyn.Web.Cli;
@@ -10,6 +8,7 @@ namespace Tessyn.Web.Cli;
 public sealed class CliRunner
 {
 	private readonly PasswordHasher _hasher;
+	private readonly SecretTokens _tokens = new();
 
 	public CliRunner(PasswordHasher hasher)
 	{
@@ -46,12 +45,11 @@ public sealed class CliRunner
 		return 0;
 	}
 
-	private static int NewLinkToken(TextWriter stdout)
+	private int NewLinkToken(TextWriter stdout)
 	{
-		var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(Constants.Limits.TokenBytes));
-		var sha256 = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+		var token = _tokens.Create();
 		stdout.WriteLine(Constants.Cli.TokenLabel + token);
-		stdout.WriteLine(Constants.Cli.TokenSha256Label + sha256);
+		stdout.WriteLine(Constants.Cli.TokenSha256Label + _tokens.HashOf(token));
 		return 0;
 	}
 }

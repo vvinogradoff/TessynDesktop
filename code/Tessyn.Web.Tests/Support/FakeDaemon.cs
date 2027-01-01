@@ -10,11 +10,13 @@ public sealed class FakeDaemon : IAsyncDisposable
 {
 	private readonly HttpClient _http;
 	private readonly SseClient _stream;
+	private readonly string _token;
 
-	private FakeDaemon(HttpClient http, SseClient stream)
+	private FakeDaemon(HttpClient http, SseClient stream, string token)
 	{
 		_http = http;
 		_stream = stream;
+		_token = token;
 	}
 
 	public SseClient Stream => _stream;
@@ -28,7 +30,7 @@ public sealed class FakeDaemon : IAsyncDisposable
 			request.Headers.Add(Constants.Headers.Daemon, TessynWebFactory.DaemonName);
 			request.Headers.Add(Constants.Headers.Protocol, "1");
 		});
-		var daemon = new FakeDaemon(http, stream);
+		var daemon = new FakeDaemon(http, stream, token);
 		return daemon;
 	}
 
@@ -53,13 +55,14 @@ public sealed class FakeDaemon : IAsyncDisposable
 		return PostAsync(Constants.Paths.LinkEvents, $"{{\"events\":{eventsJson}}}");
 	}
 
-	public async Task<HttpResponseMessage> PostAsync(string path, string json, string token = TessynWebFactory.LinkToken)
+	/// <summary>Posts with the token this daemon connected with, unless another one is given.</summary>
+	public async Task<HttpResponseMessage> PostAsync(string path, string json, string? token = null)
 	{
 		var request = new HttpRequestMessage(HttpMethod.Post, path)
 		{
 			Content = new StringContent(json, Encoding.UTF8, Constants.ContentTypes.Json),
 		};
-		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token ?? _token);
 		return await _http.SendAsync(request);
 	}
 

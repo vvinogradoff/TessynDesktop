@@ -1,4 +1,6 @@
 using System.Net;
+using Tessyn.Web.Accounts;
+using Tessyn.Web.Auth;
 using Tessyn.Web.Models;
 using Tessyn.Web.Tests.Support;
 
@@ -106,10 +108,54 @@ public sealed class AuthHardeningTests
 		var cookie = CookieValue(await browser.PostAsJsonAsync(Constants.Paths.Login, Good), Constants.Auth.CookieName);
 
 		using var restarted = new TessynWebFactory().SharingStateWith(first);
-		using var changed = new TessynWebFactory().SharingStateWith(first).Set("TessynWeb:Auth:PasswordHash", TessynWebFactory.HashFor("a brand new password"));
 
 		Assert.Equal(HttpStatusCode.OK, (await Replay(restarted, cookie).GetAsync(Constants.Paths.Me)).StatusCode);
-		Assert.Equal(HttpStatusCode.Unauthorized, (await Replay(changed, cookie).GetAsync(Constants.Paths.Me)).StatusCode);
+		restarted.Accounts.Update(restarted.Administrator.Id, a => a with { PasswordHash = TessynWebFactory.HashFor("a brand new password") });
+		Assert.Equal(HttpStatusCode.Unauthorized, (await Replay(restarted, cookie).GetAsync(Constants.Paths.Me)).StatusCode);
+	}
+
+	[Fact]
+	public async Task TC_WA_06_the_real_password_change_ends_the_old_sign_in_and_keeps_it_ended_after_a_restart()
+	{
+		using var first = new TessynWebFactory().WithRegistration();
+		using var browser = first.CreateBrowser();
+		var cookie = CookieValue(await browser.PostAsJsonAsync(Constants.Paths.Login, Good), Constants.Auth.CookieName);
+		await browser.ForgotAsync(TessynWebFactory.Email);
+		var reset = (await new MailPickup(first.PickupDirectory).WaitForAsync(TessynWebFactory.Email, Constants.Mail.ResetSubject))[0];
+
+		Assert.Equal(HttpStatusCode.OK, (await browser.SetPasswordAsync(reset.LinkToken)).StatusCode);
+
+		using var restarted = new TessynWebFactory().SharingStateWith(first);
+		Assert.Equal(HttpStatusCode.Unauthorized, (await Replay(restarted, cookie).GetAsync(Constants.Paths.Me)).StatusCode);
+		Assert.Equal(HttpStatusCode.OK, (await Replay(restarted).LoginAsync(TessynWebFactory.Email)).StatusCode);
+	}
+
+	[Theory]
+	[InlineData("password")]
+	[InlineData("suspended")]
+	[InlineData("deleted")]
+	public async Task TC_WA_06_a_sign_in_whose_account_changes_during_the_password_check_does_not_count(string change)
+	{
+		var clock = new HookTimeProvider();
+		using var factory = new TessynWebFactory { Time = clock };
+		using var browser = factory.CreateBrowser();
+		var person = factory.AddAccount("person@example.test");
+		clock.RunInside(typeof(AuthSessionService), nameof(AuthSessionService.RecordSignIn), () =>
+		{
+			if (change == "deleted")
+				factory.Accounts.Remove(person.Id);
+			else if (change == "suspended")
+				factory.Accounts.Update(person.Id, a => a with { Status = AccountStatus.Suspended });
+			else
+				factory.Accounts.Update(person.Id, a => a with { PasswordHash = TessynWebFactory.HashFor("chosen in the meantime") });
+		});
+
+		var response = await browser.PostAsJsonAsync(Constants.Paths.Login, new LoginRequest(person.Email, person.Password));
+
+		Assert.True(clock.Fired);
+		Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+		Assert.False(response.Headers.Contains("Set-Cookie"));
+		Assert.Null(factory.Accounts.Find(person.Id)?.LastSignInUtc);
 	}
 
 	[Fact]
@@ -239,9 +285,9 @@ public sealed class AuthHardeningTests
 		var deviceCookie = CookieValue(await owner.PostAsJsonAsync(Constants.Paths.Login, Good), Constants.Auth.DeviceCookieName);
 
 		using var changed = new TessynWebFactory().SharingStateWith(first)
-			.Set("TessynWeb:Auth:PasswordHash", TessynWebFactory.HashFor("new password"))
 			.Set("TessynWeb:Auth:Throttle:PerIpFailures", "1000")
 			.Set("TessynWeb:Auth:Throttle:GlobalFailures", "2");
+		changed.Accounts.Update(changed.Administrator.Id, a => a with { PasswordHash = TessynWebFactory.HashFor("new password") });
 		using var client = Replay(changed, deviceCookie);
 		for (var i = 0; i < 2; i++)
 			await client.PostAsJsonAsync(Constants.Paths.Login, new LoginRequest(TessynWebFactory.Email, "guess" + i));
@@ -306,6 +352,8 @@ public sealed class AuthHardeningTests
 	public void Body_limits_per_path()
 	{
 		Assert.Equal(4 * 1024, Hosting.RequestBodyLimitMiddleware.LimitFor(Constants.Paths.Login));
+		foreach (var path in new[] { Constants.Paths.Register, Constants.Paths.Account, Constants.Paths.AccountDelete, "/api/admin/accounts/x/approve" })
+			Assert.Equal(4 * 1024, Hosting.RequestBodyLimitMiddleware.LimitFor(path));
 		Assert.Equal(1024 * 1024, Hosting.RequestBodyLimitMiddleware.LimitFor(Constants.Paths.Rpc));
 		Assert.Equal(4 * 1024 * 1024, Hosting.RequestBodyLimitMiddleware.LimitFor(Constants.Paths.LinkReply));
 		Assert.Equal(4 * 1024 * 1024, Hosting.RequestBodyLimitMiddleware.LimitFor(Constants.Paths.LinkEvents));

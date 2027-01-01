@@ -11,6 +11,7 @@ namespace Tessyn.Web.Tests;
 public sealed class BlobStoreTests : IDisposable
 {
 	private readonly string _dir = Path.Combine(Path.GetTempPath(), "tessyn-blobstore-tests-" + Guid.NewGuid().ToString("N"));
+	private const string Owner = "owner";
 	private readonly ManualTimeProvider _clock = new();
 
 	private BlobStore NewStore(Action<AttachmentOptions>? configure = null)
@@ -21,7 +22,7 @@ public sealed class BlobStoreTests : IDisposable
 	}
 
 	private static async Task<StoredBlob> SaveAsync(BlobStore store, byte[] bytes, long max = 1_000_000) =>
-		await store.SaveAsync(new MemoryStream(bytes), max, CancellationToken.None);
+		await store.SaveAsync(Owner, new MemoryStream(bytes), max, CancellationToken.None);
 
 	private void Age(StoredBlob blob, TimeSpan age) => File.SetLastWriteTimeUtc(blob.Path, _clock.GetUtcNow().UtcDateTime - age);
 
@@ -52,7 +53,7 @@ public sealed class BlobStoreTests : IDisposable
 		var store = NewStore();
 		var blob = await SaveAsync(store, [1, 2, 3]);
 
-		var results = await Task.WhenAll(Enumerable.Range(0, 32).Select(i => Task.Run(() => store.TryClaim(blob.Id, out var winner))));
+		var results = await Task.WhenAll(Enumerable.Range(0, 32).Select(i => Task.Run(() => store.TryClaim(Owner, blob.Id, out var winner))));
 
 		Assert.Equal(1, results.Count(r => r));
 	}
@@ -65,19 +66,19 @@ public sealed class BlobStoreTests : IDisposable
 
 		var store = NewStore();
 		var blob = await SaveAsync(store, [1, 2, 3]);
-		Assert.True(store.TryClaim(blob.Id, out var claimed));
+		Assert.True(store.TryClaim(Owner, blob.Id, out var claimed));
 
 		using (new FileStream(claimed.Path, FileMode.Open, FileAccess.Read, FileShare.Read))
 		{
-			store.Delete(blob.Id);
+			store.Delete(Owner, blob.Id);
 
 			Assert.True(File.Exists(blob.Path));
-			Assert.False(store.TryClaim(blob.Id, out _));
+			Assert.False(store.TryClaim(Owner, blob.Id, out _));
 		}
 
-		store.Delete(blob.Id);
+		store.Delete(Owner, blob.Id);
 		Assert.False(File.Exists(blob.Path));
-		Assert.False(store.TryClaim(blob.Id, out _));
+		Assert.False(store.TryClaim(Owner, blob.Id, out _));
 	}
 
 	[Fact]
@@ -86,11 +87,11 @@ public sealed class BlobStoreTests : IDisposable
 		var store = NewStore();
 		var blob = await SaveAsync(store, [1]);
 
-		store.Delete(blob.Id);
-		store.Delete(blob.Id);
-		store.Delete("not-an-id");
+		store.Delete(Owner, blob.Id);
+		store.Delete(Owner, blob.Id);
+		store.Delete(Owner, "not-an-id");
 
-		Assert.False(store.TryClaim(blob.Id, out _));
+		Assert.False(store.TryClaim(Owner, blob.Id, out _));
 		Assert.False(File.Exists(blob.Path));
 	}
 
@@ -114,7 +115,7 @@ public sealed class BlobStoreTests : IDisposable
 	{
 		var store = NewStore(o => o.BlobTtlMinutes = 60);
 		var blob = await SaveAsync(store, [1, 2, 3]);
-		Assert.True(store.TryClaim(blob.Id, out _));
+		Assert.True(store.TryClaim(Owner, blob.Id, out _));
 		Age(blob, TimeSpan.FromHours(5));
 
 		store.Sweep();
@@ -139,7 +140,7 @@ public sealed class BlobStoreTests : IDisposable
 	{
 		var store = NewStore(o => o.BlobTtlMinutes = 60);
 		var blob = await SaveAsync(store, [1, 2, 3]);
-		Assert.True(store.TryClaim(blob.Id, out _));
+		Assert.True(store.TryClaim(Owner, blob.Id, out _));
 		File.SetAttributes(blob.Path, FileAttributes.ReadOnly);   // File.Delete refuses a read-only file on Windows
 		if (!OperatingSystem.IsWindows())
 		{
@@ -147,12 +148,12 @@ public sealed class BlobStoreTests : IDisposable
 			return;   // Unix deletes by the folder's permissions; the failure cannot be produced the same way.
 		}
 
-		store.Delete(blob.Id);
-		store.Delete(blob.Id);
-		store.Delete(blob.Id);   // the third failure releases the claim
+		store.Delete(Owner, blob.Id);
+		store.Delete(Owner, blob.Id);
+		store.Delete(Owner, blob.Id);   // the third failure releases the claim
 
 		Assert.True(File.Exists(blob.Path));
-		Assert.False(store.TryClaim(blob.Id, out _));   // released, but never claimable again
+		Assert.False(store.TryClaim(Owner, blob.Id, out _));   // released, but never claimable again
 		store.Sweep();
 		Assert.True(File.Exists(blob.Path));   // the sweep retries, and the file still resists
 
@@ -171,10 +172,10 @@ public sealed class BlobStoreTests : IDisposable
 		var store = NewStore(o => o.BlobTtlMinutes = 60);
 		var stuck = await SaveAsync(store, [1, 2, 3]);
 		var downloading = await SaveAsync(store, [4, 5, 6]);
-		Assert.True(store.TryClaim(stuck.Id, out _));
-		Assert.True(store.TryClaim(downloading.Id, out _));
+		Assert.True(store.TryClaim(Owner, stuck.Id, out _));
+		Assert.True(store.TryClaim(Owner, downloading.Id, out _));
 		File.SetAttributes(stuck.Path, FileAttributes.ReadOnly);
-		store.Delete(stuck.Id);   // one failed delete: not yet three
+		store.Delete(Owner, stuck.Id);   // one failed delete: not yet three
 		Age(stuck, TimeSpan.FromMinutes(100));
 		Age(downloading, TimeSpan.FromHours(5));
 
@@ -184,7 +185,7 @@ public sealed class BlobStoreTests : IDisposable
 
 		Age(stuck, TimeSpan.FromMinutes(121));
 		store.Sweep();   // released, retried, still read-only
-		Assert.False(store.TryClaim(stuck.Id, out _));
+		Assert.False(store.TryClaim(Owner, stuck.Id, out _));
 		File.SetAttributes(stuck.Path, FileAttributes.Normal);
 		store.Sweep();
 		Assert.False(File.Exists(stuck.Path));
@@ -229,7 +230,7 @@ public sealed class BlobStoreTests : IDisposable
 		await Assert.ThrowsAsync<BlobStorageFullException>(() => SaveAsync(store, new byte[6000]));
 		Assert.Single(Directory.GetFiles(_dir));
 
-		store.Delete(first.Id);
+		store.Delete(Owner, first.Id);
 		var again = await SaveAsync(store, new byte[6000]);
 		Assert.Equal(6000, again.Size);
 	}
@@ -240,7 +241,7 @@ public sealed class BlobStoreTests : IDisposable
 		var store = NewStore(o => o.MaxBlobDirectoryBytes = 1000);
 		await SaveAsync(store, new byte[1000]);
 
-		await Assert.ThrowsAsync<BlobStorageFullException>(() => store.SaveAsync(new ThrowingStream(), 1_000_000, CancellationToken.None));
+		await Assert.ThrowsAsync<BlobStorageFullException>(() => store.SaveAsync(Owner, new ThrowingStream(), 1_000_000, CancellationToken.None));
 	}
 
 	private sealed class ThrowingStream : Stream

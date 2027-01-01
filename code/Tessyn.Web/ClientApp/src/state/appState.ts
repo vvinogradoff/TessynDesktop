@@ -4,6 +4,7 @@ import type {
 } from '../api/types';
 import { reconcilePending } from '../lib/pending';
 import type { PendingMsg } from '../lib/pending';
+import type { AccountResponse } from '../api/accounts';
 import { appendEntries, emptyTranscript, prependEntries, replaceEntry, replaceTranscript } from '../lib/transcript';
 import type { TranscriptState } from '../lib/transcript';
 import { popFrame, pushFrame } from '../lib/navStack';
@@ -45,7 +46,8 @@ export interface Toast { id: number; text: string; kind: 'error' | 'info' | 'war
 
 export interface AppState {
 	auth: AuthState;
-	email: string | null;
+	/** Who is signed in; null when nobody is. */
+	account: AccountResponse | null;
 	online: boolean;
 	serverOffsetMs: number;
 	tree: TreeDirectoryDto[];
@@ -73,14 +75,15 @@ export interface AppState {
 
 export function initialState(panelTab: PanelTab): AppState {
 	return {
-		auth: 'unknown', email: null, online: true, serverOffsetMs: 0,
+		auth: 'unknown', account: null, online: true, serverOffsetMs: 0,
 		tree: [], treeLoaded: false, workers: {}, states: {}, catalog: null, codex: null,
 		panelOpen: false, panelTab, selected: null, session: null, navStack: [], preview: null, toasts: [], listRevision: 0, scopeProject: false, scopeTags: false,
 	};
 }
 
 export type Action =
-	| { type: 'auth'; auth: AuthState; email?: string | null }
+	| { type: 'auth'; auth: AuthState; account?: AccountResponse }
+	| { type: 'linkTokenMade' }
 	| { type: 'online'; online: boolean }
 	| { type: 'serverTime'; serverTimeUtc: string }
 	| { type: 'hello'; hello: HelloResult }
@@ -160,7 +163,8 @@ export function applySessionChanged(s: AppState, state: SessionStateDto, now: nu
 
 export function reduce(s: AppState, a: Action): AppState {
 	switch (a.type) {
-		case 'auth': return { ...s, auth: a.auth, email: a.email ?? null };
+		case 'auth': return { ...s, auth: a.auth, account: a.account ?? null };
+		case 'linkTokenMade': return s.account ? { ...s, account: { ...s.account, hasLinkToken: true } } : s;
 		case 'online': return { ...s, online: a.online };
 		case 'serverTime': {
 			const t = Date.parse(a.serverTimeUtc);

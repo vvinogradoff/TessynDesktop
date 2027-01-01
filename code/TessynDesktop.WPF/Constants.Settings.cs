@@ -97,6 +97,9 @@ public static partial class Constants
 		public const string RelayStateSinceFormat = "State: {0} since {1:HH:mm:ss}";
 		public const string RelaySaved = "Saved. The connection restarts in the background; press Refresh to see its state.";
 		public const string RelayTokenNeeded = "Paste the link token before switching web access on.";
+		/// <summary>The public Tessyn Web (FR.38.33): named on the Web access tab and offered as the address while nothing is configured.</summary>
+		public const string TessynWebUrl = "https://tessyn.pro";
+		public const string TessynWebRegisterUrl = TessynWebUrl + "/#/register";
 
 		public const string McpAddTitle = "Add MCP server";
 		public const string McpEditTitle = "Edit MCP server";

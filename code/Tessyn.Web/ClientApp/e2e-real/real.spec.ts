@@ -7,7 +7,7 @@ test('real server: login, desktop offline, logout really ends the session', asyn
 	// Not logged in yet.
 	expect((await request.get('/api/auth/me')).status()).toBe(401);
 
-	await page.goto('/');
+	await page.goto('/#/login');
 	await page.getByLabel('Email').fill(EMAIL);
 	await page.getByLabel('Password').fill(PASSWORD);
 	await page.getByRole('button', { name: 'Sign in' }).click();

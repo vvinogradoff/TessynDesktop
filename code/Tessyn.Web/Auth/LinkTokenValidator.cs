@@ -1,40 +1,26 @@
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.Extensions.Options;
-using Tessyn.Web.Options;
+using Tessyn.Web.Accounts;
 
 namespace Tessyn.Web.Auth;
 
-/// <summary>Checks the Bearer token of daemon link requests against the configured SHA-256 hex.</summary>
+/// <summary>Finds the account whose desktop is calling by the Bearer token of a link request.</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class LinkTokenValidator
 {
-	private readonly IOptions<TessynWebOptions> _options;
+	private readonly AccountStore _accounts;
 
-	public LinkTokenValidator(IOptions<TessynWebOptions> options)
+	public LinkTokenValidator(AccountStore accounts)
 	{
-		_options = options;
+		_accounts = accounts;
 	}
 
-	public bool IsAuthorized(HttpRequest request)
+	/// <summary>The approved account this desktop belongs to; null for a missing, unknown or replaced token and for an account that may not connect (any more).</summary>
+	public Account? Authenticate(HttpRequest request)
 	{
 		var header = request.Headers.Authorization.ToString();
 		if (!header.StartsWith(Constants.Headers.BearerPrefix, StringComparison.OrdinalIgnoreCase))
-			return false;
+			return null;
 
 		var presented = header[Constants.Headers.BearerPrefix.Length..].Trim();
-		var presentedHash = SHA256.HashData(Encoding.UTF8.GetBytes(presented));
-
-		byte[] expected;
-		try
-		{
-			expected = Convert.FromHexString(_options.Value.Link.TokenSha256);
-		}
-		catch (FormatException)
-		{
-			return false;
-		}
-
-		return CryptographicOperations.FixedTimeEquals(presentedHash, expected);
+		return presented.Length > 0 && _accounts.FindByLinkToken(presented) is { Status: AccountStatus.Approved } account ? account : null;
 	}
 }

@@ -56,7 +56,7 @@ echo "== health check (on the box: the public /healthz no longer reveals the lin
 for i in 1 2 3 4 5 6 7 8 9 10; do
   if out=$(ssh "$HOST" "curl -fsS --max-time 5 http://127.0.0.1:5320/healthz" 2>/dev/null); then
     echo "healthz (loopback): $out"
-    echo "healthz (public):   $(curl -fsS --max-time 5 https://tessyn.vvinogradoff.com/healthz)"
+    echo "healthz (public):   $(curl -fsS --max-time 5 https://tessyn.pro/healthz)"
     exit 0
   fi
   sleep 2

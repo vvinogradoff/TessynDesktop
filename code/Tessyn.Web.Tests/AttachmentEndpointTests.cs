@@ -384,7 +384,7 @@ public sealed class AttachmentEndpointTests : IDisposable
 	{
 		using var factory = NewFactory();
 		await using var daemon = await FakeDaemon.ConnectAsync(factory);
-		var hub = factory.Services.GetRequiredService<Tessyn.Web.Link.DaemonLinkHub>();
+		var hub = factory.AdministratorRuntime.Hub;
 
 		var started = DateTime.UtcNow;
 		var outcome = await hub.SendAsync("attachment.fetch", null, CancellationToken.None, TimeSpan.FromMilliseconds(250));

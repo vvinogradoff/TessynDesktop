@@ -70,7 +70,7 @@ public sealed class PushTests
 			var response = await browser.GetFromJsonAsync<PushKeyResponse>(Constants.Push.KeyPath);
 			key = response!.PublicKey;
 			Assert.False(string.IsNullOrWhiteSpace(key));
-			Assert.True(File.Exists(first.Services.GetRequiredService<PushStateDirectory>().FileFor(Constants.Push.VapidFileName)));
+			Assert.True(File.Exists(first.Services.GetRequiredService<Tessyn.Web.Hosting.StateDirectory>().FileFor(Constants.Push.VapidFileName)));
 
 			using var second = new TessynWebFactory { PushSender = new FakePushSender() }.SharingStateWith(first);
 			using var secondBrowser = await second.CreateLoggedInBrowserAsync();
@@ -254,7 +254,7 @@ public sealed class PushTests
 
 			await daemon.PostEventsAsync(Posted("ask", itemId: "A1"));
 			await sender.WaitForAsync(1);
-			await WaitUntilAsync(() => factory.Services.GetRequiredService<PushSubscriptionStore>().GetAll().Count == 0);
+			await WaitUntilAsync(() => factory.Services.GetRequiredService<PushSubscriptionStore>().GetAll(factory.Administrator.Id).Count == 0);
 			await daemon.PostEventsAsync(Posted("ask", itemId: "A2"));
 			var sent = await sender.WaitForAsync(2, TimeSpan.FromSeconds(1));
 
@@ -300,6 +300,25 @@ public sealed class PushTests
 
 			Assert.Equal(Endpoint, Assert.Single(sent).Subscription.Endpoint);
 		}
+	}
+
+	[Fact]
+	public async Task TC_WA_40_A_phone_that_subscribed_before_there_were_accounts_belongs_to_the_administrator()
+	{
+		var sender = new FakePushSender();
+		using var factory = new TessynWebFactory { PushSender = sender };
+		var state = Directory.CreateDirectory(Path.GetDirectoryName(factory.PickupDirectory)!).FullName;
+		await File.WriteAllTextAsync(
+			Path.Combine(state, Constants.Push.SubscriptionsFileName),
+			$$"""[{"endpoint":"{{Endpoint}}","p256dh":"BPublicKeyValue","auth":"authSecret","createdUtc":"2026-11-26T09:26:00+00:00"}]""");
+
+		await using var daemon = await FakeDaemon.ConnectAsync(factory);
+		await daemon.PostEventsAsync(Posted("ask"));
+		var sent = await sender.WaitForAsync(1);
+
+		var phone = Assert.Single(sent).Subscription;
+		Assert.Equal(Endpoint, phone.Endpoint);
+		Assert.Equal(factory.Administrator.Id, phone.AccountId);
 	}
 
 	[Fact]

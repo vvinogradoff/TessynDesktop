@@ -61,7 +61,7 @@ public sealed class ProcessTests
 		var result = await RunAsync(string.Empty, "--urls", "http://127.0.0.1:0");
 
 		Assert.Equal(1, result.ExitCode);
+		Assert.Contains("TessynWeb:Auth:Email", result.Stderr, StringComparison.Ordinal);
 		Assert.Contains("TessynWeb:Auth:PasswordHash", result.Stderr, StringComparison.Ordinal);
-		Assert.Contains("TessynWeb:Link:TokenSha256", result.Stderr, StringComparison.Ordinal);
 	}
 }

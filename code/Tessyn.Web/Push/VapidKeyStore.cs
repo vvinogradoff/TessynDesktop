@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Tessyn.Web.Hosting;
 using Tessyn.Web.Link;
 using Tessyn.Web.Models;
 using WebPush;
@@ -9,7 +10,7 @@ namespace Tessyn.Web.Push;
 /// <remarks>Created by Claude</remarks>
 public sealed class VapidKeyStore
 {
-	public VapidKeyStore(PushStateDirectory state, WireJson json, ILogger<VapidKeyStore> logger)
+	public VapidKeyStore(StateDirectory state, WireJson json, ILogger<VapidKeyStore> logger)
 	{
 		var path = state.FileFor(Constants.Push.VapidFileName);
 		var loaded = path is not null && File.Exists(path) ? TryLoad(path, json, logger) : null;

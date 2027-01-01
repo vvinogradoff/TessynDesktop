@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using Tessyn.Web.Auth;
 using Tessyn.Web.Hosting;
 using Tessyn.Web.Link;
 using Tessyn.Web.Options;
@@ -16,29 +17,48 @@ public static class EventsEndpoints
 
 	private static async Task StreamAsync(
 		HttpContext context,
-		DaemonLinkHub hub,
+		AccountRuntimes runtimes,
+		AuthSessionService sessions,
 		SseWriter sse,
+		TimeProvider time,
 		IOptions<TessynWebOptions> options)
 	{
 		long? lastEventId = long.TryParse(context.Request.Headers[Constants.Headers.LastEventId].ToString(), out var parsed) ? parsed : null;
-		var cancellation = context.RequestAborted;
+		using var lease = runtimes.Lease(context.User);
+		var hub = lease.Runtime.Hub;
 		var subscription = hub.Subscribe(lastEventId);
+		// The absolute lifetime of the sign-in ends the streams that were opened during it, too.
+		using var lifetime = new CancellationTokenSource(Shorter(sessions.RemainingLifetime(context.User), Constants.Limits.MaxStreamLifetime), time);
+		// Ends when the browser goes away or when the server ends the stream (sign-out, suspension, too many streams, too slow).
+		using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, subscription.Ended, lifetime.Token);
+		var cancellation = stop.Token;
 		try
 		{
+			// A sign-out between the cookie check and the subscription has not seen this stream, so ask once more.
+			if (sessions.Authenticate(context.User) is null)
+			{
+				context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+				return;
+			}
+
 			await sse.OpenAsync(context);
 			foreach (var frame in subscription.Initial)
 				await sse.WriteFrameAsync(context.Response, frame.Id, frame.Data, cancellation);
 
 			await sse.PumpAsync(
 				subscription.Live,
-				frame => sse.WriteFrameAsync(context.Response, frame.Id, frame.Data, cancellation),
+				async frame =>
+				{
+					await sse.WriteFrameAsync(context.Response, frame.Id, frame.Data, cancellation);
+					subscription.Written(frame);
+				},
 				() => sse.WritePingAsync(context.Response, cancellation),
 				TimeSpan.FromSeconds(options.Value.Link.PingSeconds),
 				cancellation);
 		}
 		catch (OperationCanceledException)
 		{
-			// Client went away.
+			// Client went away, or the server ended the stream.
 		}
 		catch (IOException)
 		{
@@ -48,5 +68,10 @@ public static class EventsEndpoints
 		{
 			hub.Unsubscribe(subscription);
 		}
+	}
+
+	private static TimeSpan Shorter(TimeSpan first, TimeSpan second)
+	{
+		return first < second ? first : second;
 	}
 }

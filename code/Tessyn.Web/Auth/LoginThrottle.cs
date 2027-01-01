@@ -4,17 +4,21 @@ using Tessyn.Web.Options;
 
 namespace Tessyn.Web.Auth;
 
-/// <summary>Sliding-window attempt counters per client IP (IPv6 by /64) and globally.</summary>
+/// <summary>Sliding-window counters of password attempts per client IP (IPv6 by /64), per address and overall.</summary>
 /// <remarks>
 /// An attempt is recorded BEFORE the password is verified (so parallel guesses all count) and removed again on success.
+/// An address is counted whether or not it has an account, so the limit tells nothing about who is registered.
 /// Created by Claude
 /// </remarks>
 public sealed class LoginThrottle
 {
+	private static readonly TimeSpan Day = TimeSpan.FromDays(1);
+
 	private readonly IOptions<TessynWebOptions> _options;
 	private readonly TimeProvider _time;
 	private readonly object _lock = new();
 	private readonly Dictionary<string, List<Attempt>> _perIp = new();
+	private readonly Dictionary<string, List<Attempt>> _perAddress = new();
 	private readonly List<Attempt> _global = new();
 	private DateTimeOffset _lastSweep;
 
@@ -28,13 +32,15 @@ public sealed class LoginThrottle
 	/// <summary>One recorded login attempt.</summary>
 	public sealed class Attempt
 	{
-		internal Attempt(string key, DateTimeOffset at)
+		internal Attempt(string ipKey, string? addressKey, DateTimeOffset at)
 		{
-			Key = key;
+			IpKey = ipKey;
+			AddressKey = addressKey;
 			At = at;
 		}
 
-		internal string Key { get; }
+		internal string IpKey { get; }
+		internal string? AddressKey { get; }
 		internal DateTimeOffset At { get; }
 	}
 
@@ -60,52 +66,62 @@ public sealed class LoginThrottle
 
 	/// <summary>
 	/// Checks the limits and, when allowed, records an attempt atomically.
-	/// A trusted device is exempt from the global limit (the per-IP limit still applies).
+	/// A trusted device is exempt from the address, overall and daily limits (the short per-IP limit still applies).
 	/// </summary>
-	public Decision Begin(string ip, bool trustedDevice)
+	public Decision Begin(string ip, string? addressKey, bool trustedDevice)
 	{
 		var throttle = _options.Value.Auth.Throttle;
-		var key = KeyFor(ip);
+		var ipKey = KeyFor(ip);
 		lock (_lock)
 		{
 			var now = _time.GetUtcNow();
 			Sweep(now, throttle);
 
-			_perIp.TryGetValue(key, out var ipList);
-			var ipWait = ipList is null
-				? null
-				: WaitFor(ipList, now, throttle.PerIpFailures, TimeSpan.FromMinutes(throttle.PerIpWindowMinutes));
-			var globalWait = trustedDevice
-				? null
-				: WaitFor(_global, now, throttle.GlobalFailures, TimeSpan.FromMinutes(throttle.GlobalWindowMinutes));
-
-			if (ipWait is not null || globalWait is not null)
+			var fromIp = _perIp.GetValueOrDefault(ipKey);
+			var wait = WaitFor(fromIp, now, throttle.PerIpFailures, TimeSpan.FromMinutes(throttle.PerIpWindowMinutes));
+			if (!trustedDevice)
 			{
-				var wait = ipWait is null ? globalWait : globalWait is null ? ipWait : (ipWait > globalWait ? ipWait : globalWait);
+				// Without this, one computer could use up an address's limit hour after hour and so keep its owner out.
+				wait = Longer(wait, WaitFor(fromIp, now, throttle.PerIpFailuresPerDay, Day));
+				if (addressKey is not null)
+					wait = Longer(wait, WaitFor(_perAddress.GetValueOrDefault(addressKey), now, throttle.AddressFailures, TimeSpan.FromMinutes(throttle.AddressWindowMinutes)));
+
+				wait = Longer(wait, WaitFor(_global, now, throttle.GlobalFailures, TimeSpan.FromMinutes(throttle.GlobalWindowMinutes)));
+			}
+
+			if (wait is not null)
 				return new Decision(wait, null);
-			}
 
-			var attempt = new Attempt(key, now);
-			if (ipList is null)
-			{
-				ipList = new List<Attempt>();
-				_perIp[key] = ipList;
-			}
+			var attempt = new Attempt(ipKey, addressKey, now);
+			Add(_perIp, ipKey, attempt);
+			if (addressKey is not null)
+				Add(_perAddress, addressKey, attempt);
 
-			ipList.Add(attempt);
 			_global.Add(attempt);
 			return new Decision(null, attempt);
 		}
 	}
 
-	/// <summary>Successful login: forget this attempt and the IP's earlier failures (the global count keeps them).</summary>
+	/// <summary>Successful login: forget this attempt and this IP's earlier failures for the same address, and nothing else.</summary>
 	public void Succeed(Attempt attempt)
 	{
 		lock (_lock)
-		{
-			_global.Remove(attempt);
-			_perIp.Remove(attempt.Key);
-		}
+			Forget(a => a == attempt || (a.IpKey == attempt.IpKey && a.AddressKey == attempt.AddressKey));
+	}
+
+	/// <summary>The owner of the address has proved it in another way (a mailed link): this IP's failures for the address no longer count.</summary>
+	public void Forgive(string ip, string addressKey)
+	{
+		var ipKey = KeyFor(ip);
+		lock (_lock)
+			Forget(a => a.IpKey == ipKey && a.AddressKey == addressKey);
+	}
+
+	/// <summary>The password was never looked at (the server was busy): the attempt does not count.</summary>
+	public void Cancel(Attempt attempt)
+	{
+		lock (_lock)
+			Forget(a => a == attempt);
 	}
 
 	/// <summary>Number of per-IP buckets currently held (diagnostics / tests).</summary>
@@ -118,29 +134,63 @@ public sealed class LoginThrottle
 		}
 	}
 
+	private void Forget(Predicate<Attempt> which)
+	{
+		_global.RemoveAll(which);
+		Prune(_perIp, which);
+		Prune(_perAddress, which);
+	}
+
 	private void Sweep(DateTimeOffset now, ThrottleOptions throttle)
 	{
 		if (now - _lastSweep < TimeSpan.FromMinutes(Constants.Limits.ThrottleSweepMinutes))
 			return;
 
 		_lastSweep = now;
-		var window = TimeSpan.FromMinutes(throttle.PerIpWindowMinutes);
-		foreach (var key in _perIp.Keys.ToList())
+		var ipWindow = TimeSpan.FromMinutes(throttle.PerIpWindowMinutes);
+		if (ipWindow < Day)
+			ipWindow = Day;
+
+		var addressWindow = TimeSpan.FromMinutes(throttle.AddressWindowMinutes);
+		var globalWindow = TimeSpan.FromMinutes(throttle.GlobalWindowMinutes);
+		Prune(_perIp, a => now - a.At >= ipWindow);
+		Prune(_perAddress, a => now - a.At >= addressWindow);
+		_global.RemoveAll(a => now - a.At >= globalWindow);
+	}
+
+	private static void Add(Dictionary<string, List<Attempt>> buckets, string key, Attempt attempt)
+	{
+		if (!buckets.TryGetValue(key, out var list))
+			buckets[key] = list = [];
+
+		list.Add(attempt);
+	}
+
+	private static void Prune(Dictionary<string, List<Attempt>> buckets, Predicate<Attempt> which)
+	{
+		foreach (var key in buckets.Keys.ToList())
 		{
-			_perIp[key].RemoveAll(a => now - a.At >= window);
-			if (_perIp[key].Count == 0)
-				_perIp.Remove(key);
+			buckets[key].RemoveAll(which);
+			if (buckets[key].Count == 0)
+				buckets.Remove(key);
 		}
 	}
 
-	private static TimeSpan? WaitFor(List<Attempt> attempts, DateTimeOffset now, int limit, TimeSpan window)
+	private static TimeSpan? Longer(TimeSpan? first, TimeSpan? second)
 	{
-		attempts.RemoveAll(a => now - a.At >= window);
-		if (attempts.Count < limit)
+		if (first is null)
+			return second;
+
+		return second > first ? second : first;
+	}
+
+	/// <summary>How long until there is room again, or null. The attempts are in the order of their time, so the one that is <paramref name="limit"/> back decides.</summary>
+	private static TimeSpan? WaitFor(List<Attempt>? attempts, DateTimeOffset now, int limit, TimeSpan window)
+	{
+		if (attempts is null || attempts.Count < limit)
 			return null;
 
-		var blocking = attempts[attempts.Count - limit];
-		var wait = blocking.At + window - now;
-		return wait > TimeSpan.Zero ? wait : TimeSpan.FromSeconds(1);
+		var wait = attempts[^limit].At + window - now;
+		return wait > TimeSpan.Zero ? wait : null;
 	}
 }

@@ -25,24 +25,25 @@ public static class AttachmentEndpoints
 
 	private static async Task<IResult> UploadAsync(
 		HttpContext context,
-		DaemonLinkHub hub,
+		AccountRuntimes runtimes,
 		BlobStore blobs,
-		UploadLimiter limiter,
 		WireJson json,
 		IOptions<TessynWebOptions> options,
 		ILoggerFactory loggers)
 	{
 		var logger = loggers.CreateLogger(typeof(AttachmentEndpoints));
 		var settings = options.Value.Attachments;
+		using var lease = runtimes.Lease(context.User);
+		var runtime = lease.Runtime;
 		var boundary = BoundaryOf(context.Request.ContentType);
 		if (boundary == null)
 			return Error(StatusCodes.Status400BadRequest, Constants.Attachments.NotMultipartMessage);
 
 		// The browser would otherwise push up to 200 MB before it learns that nothing can take the file.
-		if (!hub.IsOnline)
+		if (!runtime.Hub.IsOnline)
 			return Error(StatusCodes.Status503ServiceUnavailable, Constants.Attachments.DaemonOfflineMessage);
 
-		if (!limiter.TryEnter())
+		if (!runtime.Uploads.TryEnter())
 			return Error(StatusCodes.Status429TooManyRequests, Constants.Attachments.BusyMessage);
 
 		var cancellation = context.RequestAborted;
@@ -65,9 +66,8 @@ public static class AttachmentEndpoints
 				var field = HeaderUtilities.RemoveQuotes(disposition.Name).Value;
 				if (field == Constants.Attachments.NodeIdField)
 				{
-					using var text = new StreamReader(section.Body);
-					nodeId = (await text.ReadToEndAsync(cancellation)).Trim();
-					if (nodeId.Length == 0 || nodeId.Length > Constants.Limits.NodeIdMaxLength)
+					nodeId = await ReadNodeIdAsync(section.Body, cancellation);
+					if (nodeId == null)
 						return Error(StatusCodes.Status400BadRequest, Constants.Attachments.MissingNodeIdMessage);
 				}
 				else if (field == Constants.Attachments.FileField)
@@ -76,7 +76,7 @@ public static class AttachmentEndpoints
 						return Error(StatusCodes.Status400BadRequest, Constants.Attachments.MissingNodeIdMessage);
 
 					name = FileNameOf(disposition);
-					blob = await blobs.SaveAsync(section.Body, settings.MaxUploadBytes, cancellation);
+					blob = await blobs.SaveAsync(runtime.AccountId, section.Body, settings.MaxUploadBytes, cancellation);
 					break;
 				}
 			}
@@ -86,7 +86,7 @@ public static class AttachmentEndpoints
 
 			var request = JsonSerializer.SerializeToElement(
 				new FetchParams(blob.Id, nodeId, name ?? Constants.Attachments.FallbackName, blob.Size, blob.Sha256), json.Options);
-			var outcome = await hub.SendAsync(
+			var outcome = await runtime.Hub.SendAsync(
 				Constants.Remote.Methods.AttachmentFetch, request, cancellation, TimeSpan.FromSeconds(settings.FetchTimeoutSeconds));
 
 			return Reply(outcome, logger);
@@ -112,10 +112,23 @@ public static class AttachmentEndpoints
 		}
 		finally
 		{
-			limiter.Exit();
+			runtime.Uploads.Exit();
 			if (blob != null)
-				blobs.Delete(blob.Id);
+				blobs.Delete(runtime.AccountId, blob.Id);
 		}
+	}
+
+	/// <summary>The trimmed id, or null when it is empty or too long. Never reads more than the field may hold.</summary>
+	private static async Task<string?> ReadNodeIdAsync(Stream body, CancellationToken cancellationToken)
+	{
+		using var text = new StreamReader(body);
+		var buffer = new char[Constants.Limits.NodeIdFieldMaxChars + 1];
+		var read = await text.ReadBlockAsync(buffer, cancellationToken);
+		if (read > Constants.Limits.NodeIdFieldMaxChars)
+			return null;
+
+		var nodeId = new string(buffer, 0, read).Trim();
+		return nodeId.Length is > 0 and <= Constants.Limits.NodeIdMaxLength ? nodeId : null;
 	}
 
 	private static IResult Reply(RpcOutcome outcome, ILogger logger)
@@ -135,6 +148,7 @@ public static class AttachmentEndpoints
 
 		return error?.Code switch
 		{
+			Constants.JsonRpc.TooManyRequests => Error(StatusCodes.Status429TooManyRequests, Constants.JsonRpc.TooManyRequestsMessage),
 			Constants.JsonRpc.DaemonOffline => Error(StatusCodes.Status503ServiceUnavailable, Constants.Attachments.DaemonOfflineMessage),
 			Constants.JsonRpc.DaemonTimeout => Error(StatusCodes.Status504GatewayTimeout, Constants.Attachments.DaemonTimeoutMessage),
 			null => Error(StatusCodes.Status502BadGateway, Constants.Attachments.BadReplyMessage),
@@ -144,13 +158,14 @@ public static class AttachmentEndpoints
 
 	private static async Task DownloadAsync(HttpContext context, string blobId, LinkTokenValidator tokens, BlobStore blobs)
 	{
-		if (!tokens.IsAuthorized(context.Request))
+		if (tokens.Authenticate(context.Request) is not { } account)
 		{
 			context.Response.StatusCode = StatusCodes.Status401Unauthorized;
 			return;
 		}
 
-		if (!blobs.TryClaim(blobId, out var blob))
+		// Another account's blob answers like an unknown one and stays claimable for its owner.
+		if (!blobs.TryClaim(account.Id, blobId, out var blob))
 		{
 			context.Response.StatusCode = StatusCodes.Status404NotFound;
 			return;
@@ -173,7 +188,7 @@ public static class AttachmentEndpoints
 		}
 		finally
 		{
-			blobs.Delete(blobId);
+			blobs.Delete(account.Id, blobId);
 		}
 	}
 

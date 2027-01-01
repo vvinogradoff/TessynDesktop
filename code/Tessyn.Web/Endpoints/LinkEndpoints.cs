@@ -5,11 +5,10 @@ using Tessyn.Web.Hosting;
 using Tessyn.Web.Link;
 using Tessyn.Web.Models;
 using Tessyn.Web.Options;
-using Tessyn.Web.Push;
 
 namespace Tessyn.Web.Endpoints;
 
-/// <summary>The daemon-facing relay link: /link/stream (requests down), /link/reply and /link/events (up).</summary>
+/// <summary>The daemon-facing relay link: /link/stream (requests down), /link/reply and /link/events (up). The token decides whose relay a daemon reaches.</summary>
 /// <remarks>Created by Claude</remarks>
 public static class LinkEndpoints
 {
@@ -23,11 +22,11 @@ public static class LinkEndpoints
 	private static async Task StreamAsync(
 		HttpContext context,
 		LinkTokenValidator tokens,
-		DaemonLinkHub hub,
+		AccountRuntimes runtimes,
 		SseWriter sse,
 		IOptions<TessynWebOptions> options)
 	{
-		if (!tokens.IsAuthorized(context.Request))
+		if (tokens.Authenticate(context.Request) is not { } account)
 		{
 			context.Response.StatusCode = StatusCodes.Status401Unauthorized;
 			return;
@@ -41,13 +40,26 @@ public static class LinkEndpoints
 		}
 
 		var cancellation = context.RequestAborted;
+		using var lease = runtimes.Lease(account);
+		var hub = lease.Runtime.Hub;
 		var link = hub.Connect(context.Request.Headers[Constants.Headers.Daemon].ToString());
 		try
 		{
+			// A new token or a suspension between the check and the connect has not seen this link, so ask once more.
+			if (tokens.Authenticate(context.Request) is null)
+			{
+				context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+				return;
+			}
+
 			await sse.OpenAsync(context);
 			await sse.PumpAsync(
 				link.Frames,
-				frame => sse.WriteFrameAsync(context.Response, null, frame, cancellation),
+				async frame =>
+				{
+					await sse.WriteFrameAsync(context.Response, null, frame, cancellation);
+					link.Written(frame);
+				},
 				() => sse.WritePingAsync(context.Response, cancellation),
 				TimeSpan.FromSeconds(options.Value.Link.PingSeconds),
 				cancellation);
@@ -66,11 +78,13 @@ public static class LinkEndpoints
 		}
 	}
 
-	private static async Task<IResult> ReplyAsync(HttpContext context, LinkTokenValidator tokens, DaemonLinkHub hub)
+	private static async Task<IResult> ReplyAsync(HttpContext context, LinkTokenValidator tokens, AccountRuntimes runtimes)
 	{
-		if (!tokens.IsAuthorized(context.Request))
+		if (tokens.Authenticate(context.Request) is not { } account)
 			return Results.Unauthorized();
 
+		using var lease = runtimes.Lease(account);
+		using var slot = await lease.Runtime.LinkBodies.EnterAsync(context.RequestAborted);
 		JsonDocument document;
 		try
 		{
@@ -101,18 +115,21 @@ public static class LinkEndpoints
 				else
 					outcome = new RpcOutcome("null", null);
 
-				hub.CompleteReply(id.GetString()!, outcome);
+				lease.Runtime.Hub.CompleteReply(id.GetString()!, outcome);
 			}
 		}
 
 		return Results.NoContent();
 	}
 
-	private static async Task<IResult> EventsAsync(HttpContext context, LinkTokenValidator tokens, DaemonLinkHub hub, WireJson json, PushNotifier push)
+	private static async Task<IResult> EventsAsync(HttpContext context, LinkTokenValidator tokens, AccountRuntimes runtimes, WireJson json)
 	{
-		if (!tokens.IsAuthorized(context.Request))
+		if (tokens.Authenticate(context.Request) is not { } account)
 			return Results.Unauthorized();
 
+		using var lease = runtimes.Lease(account);
+		var runtime = lease.Runtime;
+		using var slot = await runtime.LinkBodies.EnterAsync(context.RequestAborted);
 		LinkEventBatch? batch;
 		try
 		{
@@ -131,9 +148,9 @@ public static class LinkEndpoints
 				|| method == Constants.Notifications.Resync)
 				continue;
 
-			hub.Publish(method, item.Params);
+			runtime.Hub.Publish(method, item.Params);
 			if (method == Constants.Notifications.AttentionPosted)
-				push.OnAttentionPosted(item.Params);
+				runtime.Push.OnAttentionPosted(item.Params);
 		}
 
 		return Results.NoContent();

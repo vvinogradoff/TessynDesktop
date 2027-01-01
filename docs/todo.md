@@ -1510,3 +1510,20 @@ Fixed 2026-12-04, test-only, and merged with FR.36 as `351fcac1`. Three clean ru
 - [ ] Tests that fail now and then because they read a state just before it is complete: `ElevatedRunE2EEnvTests` (reads the delivery right after the status `Completed`), `SessionOptionsMidRunWireTests.ResetConversation_IsRefusedWhileTheTurnRuns_AndWorksAfterStop` (the turn lock is released after the engine is idle), `ConnectionViewModelTests.ConnectFailure_ShowsDaemonUnreachableAndRetries` (100 ms limit)
 - [ ] Found on the way, not part of this fix: `SessionTurnService.CancelTurn` can throw `ObjectDisposedException` when a Stop meets the end of the turn (seen once in `StopSession_DoesWhatStopDoes`)
 - [ ] Found on the way, needs a decision: an interrupted scheduled turn that FR.36 does not resume (too old, resuming off, interrupted twice) is only named in a SYSTEM line of its session (FR.36.3)
+
+## Phase 49: Web accounts (FR.38)
+
+Requirements: `docs/requirements/FR.38-Web-Accounts.md`. Use cases: `UC.WA.01`. Test cases: `TC.WA.01`. Address: https://tessyn.pro.
+
+- [DONE] Review of FR.38, the amendments to FR.25, UC.WA.01, TC.WA.01 and the operations guide by the Architect (approved 2027-01-01)
+- [DONE] Server: accounts, registration, confirmation, approval, password reset, account and administration endpoints, mail, limits (FR.38.01–FR.38.13, FR.38.41–FR.38.43; TC.WA.01–13, 20–25, 40)
+- [DONE] Relay: one relay per account, upload ownership, per-account limits, housekeeping, push service list (FR.38.20–FR.38.24; TC.WA.30–39, 50)
+- [DONE] Web client: start page, register, password, connect desktop, account, administration, privacy, terms (FR.38.30–FR.38.34; TC.WA.60–69)
+- [ ] Desktop: Settings > Web access names the site (FR.38.33). Built and unit-tested; the WPF end-to-end run is open
+- [DONE] Privacy and terms text approved; contact address and operator name configured
+- [DONE] Security review and all web test suites; rehearsal of the deployment and the rollback on a copy of the server layout
+- [DONE] Deploy to tessyn.pro with mail and registration settings (FR.38.40, FR.38.42), 2027-01-01
+- [ ] Manual checks on the live server (TC.WA.80–85). Done: a registration up to the wait for approval, the mail to the administrator, the redirects
+- [ ] Move the phone and the desktop to https://tessyn.pro, then switch the old address off: nginx site, certificate, DNS record, `deploy/nginx-tessyn.vvinogradoff.com.conf`
+- [ ] Mail from an address of tessyn.pro: the domain must be authenticated at the mail provider first
+- [ ] Found on the way, not part of this work: `NotificationPresenceTests.ASoundAcknowledgedWithinTheTimeout_AfterTheCall_IsNotPlayedByTheHost` can fail on a busy computer (it waits a quarter of the time limit and then acknowledges; seen once on 2027-01-01, then six clean runs)

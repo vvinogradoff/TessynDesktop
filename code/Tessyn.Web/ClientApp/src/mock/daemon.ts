@@ -1,11 +1,13 @@
 // Mock daemon: implements every contract method and event with realistic sample data. Dev/test only (VITE_MOCK=1).
-import { LoginError, RpcError, UploadError } from '../api/rpc';
-import type { EventSourceHandle, EventSourceHandlers, LoginResult, Transport, UploadHandle } from '../api/rpc';
+import { RpcError, UploadError } from '../api/rpc';
+import type { EventSourceHandle, EventSourceHandlers, Transport, UploadHandle } from '../api/rpc';
 import type {
 	AttachmentResult, AttentionItemDto, AttentionKind, AttentionQuestionAnswer, AttentionQuestionDto, AttentionSummaryDto, EventFrame, SessionEntryDto, SessionStateDto, SessionTagDto, TagKind, TagRefDto,
 	TreeDirectoryDto, TreeGroupDto, TreeSessionDto, UsageResult, EffortId, ProfileOptionDto, SwitchProfileResult,
 	SendNowMode, SessionQueueResult, SessionStopResult,
 } from '../api/types';
+import { createMockAccounts } from './accounts';
+import type { MockAccounts } from './accounts';
 import { MockDelivery } from './delivery';
 import { buildMockFiles, readChunk, sizeOf } from './files';
 import type { MockFile } from './files';
@@ -1100,26 +1102,18 @@ ${'const veryLongLine = 1; '.repeat(12)}
 
 // ---------------------------------------------------------------------------- transport
 
-const AUTH_KEY = 'tessyn.mock.auth';
-
-export function createMockTransport(): { transport: Transport; daemon: MockDaemon; delivery: MockDelivery } {
+export function createMockTransport(): { transport: Transport; daemon: MockDaemon; delivery: MockDelivery; accounts: MockAccounts } {
 	const daemon = new MockDaemon();
 	const delivery = new MockDelivery(daemon);
 	const delay = <T,>(f: () => T): Promise<T> => new Promise((resolve, reject) => {
 		window.setTimeout(() => { try { resolve(f()); } catch (e) { reject(e); } }, LATENCY_MS);
 	});
+	const accounts = createMockAccounts();
 	const transport: Transport = {
+		...accounts.api,
 		rpc: (method, params) => delay(() => daemon.handle(method, (params ?? {}) as Record<string, unknown>)),
 		submit: (method, params, requestId) => delivery.submit(method, params, requestId),
 		requestStatus: (requestId) => delivery.requestStatus(requestId),
-		login: (email, password) => delay<LoginResult>(() => {
-			if (password === 'throttle') throw new LoginError(429, 'Too many attempts', 120);
-			if (password === 'wrong' || !email) throw new LoginError(401, 'Invalid email or password');
-			sessionStorage.setItem(AUTH_KEY, email);
-			return { email };
-		}),
-		logout: () => delay(() => { sessionStorage.removeItem(AUTH_KEY); }),
-		me: () => delay(() => { const e = sessionStorage.getItem(AUTH_KEY); return e ? { email: e } : null; }),
 		upload(nodeId, file, onProgress): UploadHandle {
 			// ~600 ms in 6 steps so the progress bar is observable; "fail.bin" answers 500 { error }.
 			let timer = 0;
@@ -1148,5 +1142,5 @@ export function createMockTransport(): { transport: Transport; daemon: MockDaemo
 			return { close: () => { closed = true; off(); }, get closed() { return closed; } };
 		},
 	};
-	return { transport, daemon, delivery };
+	return { transport, daemon, delivery, accounts };
 }

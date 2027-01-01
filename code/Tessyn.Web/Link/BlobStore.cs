@@ -28,7 +28,8 @@ public sealed class BlobTooLargeException : Exception
 
 /// <summary>
 /// Temporary store for browser uploads: streamed to disk with a SHA-256 on the way in, fetched once by the daemon over the link,
-/// then deleted. Nothing is kept in memory, and a blob that nobody fetched is swept after its time to live.
+/// then deleted. No content is kept in memory, and a blob that nobody fetched is swept after its time to live.
+/// Every blob belongs to the account that uploaded it: for any other account its id means nothing (FR.38.21).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class BlobStore
@@ -38,6 +39,10 @@ public sealed class BlobStore
 	private readonly TimeSpan _ttl;
 	private readonly ILogger<BlobStore> _logger;
 	private readonly long _quota;
+	private readonly long _accountQuota;
+	// Who owns each blob this run has written and how many bytes it holds, counted while it arrives. A file without an entry is left
+	// over from an earlier run: nobody can claim it, and the sweep removes it.
+	private readonly Dictionary<string, BlobOwnership> _owned = new(StringComparer.Ordinal);
 	private readonly object _gate = new();
 	private readonly HashSet<string> _claimed = new(StringComparer.Ordinal);
 	// Claimed blobs whose delete keeps failing: nobody can claim them again, and every sweep retries the delete.
@@ -54,6 +59,7 @@ public sealed class BlobStore
 		_time = time;
 		_ttl = TimeSpan.FromMinutes(configured.BlobTtlMinutes);
 		_quota = configured.MaxBlobDirectoryBytes;
+		_accountQuota = configured.MaxBlobBytesPerAccount;
 		_logger = logger;
 		CreatePrivateDirectory();
 		Sweep();
@@ -137,16 +143,29 @@ public sealed class BlobStore
 		return code is Constants.Limits.DiskFullWin or Constants.Limits.HandleDiskFullWin || ex.HResult == Constants.Limits.DiskFullUnix;
 	}
 
-	/// <summary>Streams <paramref name="source"/> into a new blob; throws <see cref="BlobTooLargeException"/> beyond <paramref name="maxBytes"/>.</summary>
-	public async Task<StoredBlob> SaveAsync(Stream source, long maxBytes, CancellationToken cancellationToken)
+	/// <summary>Streams <paramref name="source"/> into a new blob of the account; throws <see cref="BlobTooLargeException"/> beyond <paramref name="maxBytes"/>.</summary>
+	public async Task<StoredBlob> SaveAsync(string accountId, Stream source, long maxBytes, CancellationToken cancellationToken)
 	{
 		Sweep();
 		var used = UsedBytes();
 		if (used >= _quota)
 			throw new BlobStorageFullException("The blob folder is full");
 
+		long untracked;
+		lock (_gate)
+		{
+			if (AccountBytesLocked(accountId) >= _accountQuota)
+				throw new BlobStorageFullException("The account's uploads fill its share of the blob folder");
+
+			untracked = Math.Max(0, used - _owned.Values.Sum(o => o.Bytes));
+		}
+
 		var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(Constants.Limits.BlobIdHexLength / 2)).ToLowerInvariant();
 		var path = PathFor(id);
+		var ownership = new BlobOwnership(accountId);
+		lock (_gate)
+			_owned[id] = ownership;
+
 		try
 		{
 			using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -172,8 +191,7 @@ public sealed class BlobStore
 					if (total > maxBytes)
 						throw new BlobTooLargeException(maxBytes);
 
-					if (used + total > _quota)
-						throw new BlobStorageFullException("The blob folder is full");
+					Reserve(id, ownership, total, untracked);
 
 					hash.AppendData(buffer, 0, read);
 					await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
@@ -184,18 +202,59 @@ public sealed class BlobStore
 		}
 		catch (IOException ex) when (IsDiskFull(ex))
 		{
-			TryDelete(path);
+			Discard(id, path);
 			throw new BlobStorageFullException("The disk is full", ex);
 		}
 		catch
 		{
-			TryDelete(path);
+			Discard(id, path);
 			throw;
 		}
 	}
 
-	/// <summary>Claims a blob for download: true once per blob. An unknown or malformed id, or one that was already claimed, gives false.</summary>
-	public bool TryClaim(string id, out StoredBlob blob)
+	/// <summary>Counts the bytes before they are written, so uploads running side by side cannot overshoot a quota together.</summary>
+	private void Reserve(string id, BlobOwnership ownership, long total, long untracked)
+	{
+		lock (_gate)
+		{
+			// Deleted while it was arriving: the account is gone.
+			if (!_owned.ContainsKey(id))
+				throw new BlobStorageFullException("The upload was dropped");
+
+			ownership.Bytes = total;
+			if (AccountBytesLocked(ownership.AccountId) > _accountQuota)
+				throw new BlobStorageFullException("The account's uploads fill its share of the blob folder");
+
+			if (untracked + _owned.Values.Sum(o => o.Bytes) > _quota)
+				throw new BlobStorageFullException("The blob folder is full");
+		}
+	}
+
+	private long AccountBytesLocked(string accountId)
+	{
+		return _owned.Values.Where(o => o.AccountId == accountId).Sum(o => o.Bytes);
+	}
+
+	private bool IsOwnedByLocked(string accountId, string id)
+	{
+		return _owned.TryGetValue(id, out var ownership) && ownership.AccountId == accountId;
+	}
+
+	private void Discard(string id, string path)
+	{
+		TryDelete(path);
+		lock (_gate)
+		{
+			if (!File.Exists(path))
+				_owned.Remove(id);
+		}
+	}
+
+	/// <summary>
+	/// Claims a blob for download: true once per blob, and only for the account that uploaded it. An unknown or malformed id, another account's
+	/// blob (which stays claimable for its owner), or one that was already claimed, gives false.
+	/// </summary>
+	public bool TryClaim(string accountId, string id, out StoredBlob blob)
 	{
 		blob = null!;
 		if (!IsBlobId(id))
@@ -204,7 +263,7 @@ public sealed class BlobStore
 		var path = PathFor(id);
 		lock (_gate)
 		{
-			if (_abandoned.Contains(id) || !File.Exists(path) || !_claimed.Add(id))
+			if (!IsOwnedByLocked(accountId, id) || _abandoned.Contains(id) || !File.Exists(path) || !_claimed.Add(id))
 				return false;
 		}
 
@@ -212,11 +271,17 @@ public sealed class BlobStore
 		return true;
 	}
 
-	/// <summary>Deletes the blob (idempotent).</summary>
-	public void Delete(string id)
+	/// <summary>Deletes the account's blob (idempotent); another account's is left alone.</summary>
+	public void Delete(string accountId, string id)
 	{
 		if (!IsBlobId(id))
 			return;
+
+		lock (_gate)
+		{
+			if (!IsOwnedByLocked(accountId, id))
+				return;
+		}
 
 		// The file goes first: while it is still there (a download holds it open on Windows) the claim stays, so nobody can claim it again.
 		var path = PathFor(id);
@@ -227,6 +292,7 @@ public sealed class BlobStore
 			{
 				_claimed.Remove(id);
 				_deleteFailures.Remove(id);
+				_owned.Remove(id);
 			}
 			else if (_claimed.Contains(id))
 			{
@@ -234,6 +300,28 @@ public sealed class BlobStore
 				_deleteFailures[id] = _deleteFailures.GetValueOrDefault(id) + 1;
 				if (_deleteFailures[id] >= MaxDeleteFailures)
 					Abandon(id, $"its delete failed {MaxDeleteFailures} times");
+			}
+		}
+	}
+
+	/// <summary>Deletes every blob of the account, including one that is still arriving (the account is deleted).</summary>
+	public void DeleteAccount(string accountId)
+	{
+		List<string> ids;
+		lock (_gate)
+			ids = [.. _owned.Where(o => o.Value.AccountId == accountId).Select(o => o.Key)];
+
+		foreach (var id in ids)
+		{
+			var path = PathFor(id);
+			TryDelete(path);
+			lock (_gate)
+			{
+				_owned.Remove(id);
+				_deleteFailures.Remove(id);
+				_claimed.Remove(id);
+				if (File.Exists(path))
+					_abandoned.Add(id);   // open somewhere: nobody gets it again, and the sweep retries
 			}
 		}
 	}
@@ -277,10 +365,13 @@ public sealed class BlobStore
 					continue;   // young, or a blob the daemon is downloading right now
 
 				TryDelete(file);
-				if (abandoned && !File.Exists(file))
+				if (!File.Exists(file))
 				{
 					lock (_gate)
+					{
 						_abandoned.Remove(id);
+						_owned.Remove(id);
+					}
 				}
 			}
 		}

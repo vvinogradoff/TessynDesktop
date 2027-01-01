@@ -7,8 +7,10 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Options;
+using Tessyn.Web.Accounts;
 using Tessyn.Web.Auth;
 using Tessyn.Web.Link;
+using Tessyn.Web.Mail;
 using Tessyn.Web.Options;
 using Tessyn.Web.Push;
 
@@ -36,22 +38,39 @@ public static class TessynWebExtensions
 		services.AddSingleton(TimeProvider.System);
 		services.AddSingleton<WireJson>();
 		services.AddSingleton<RemoteMethodAllowlist>();
-		services.AddSingleton<DaemonLinkHub>();
-		services.AddSingleton<RequestDeliveryService>();
+		services.AddSingleton<StateDirectory>();
+		services.AddSingleton<SecretTokens>();
+		services.AddSingleton<AdministratorSeed>();
+		services.AddSingleton<AccountStore>();
+		services.AddSingleton<AccountRuntimes>();
+		services.AddSingleton<IAccountConnections>(sp => sp.GetRequiredService<AccountRuntimes>());
 		services.AddSingleton<BlobStore>();
-		services.AddSingleton<UploadLimiter>();
+		services.AddSingleton<RelayHousekeeping>();
+		services.AddHostedService(sp => sp.GetRequiredService<RelayHousekeeping>());
 		services.AddSingleton<SseWriter>();
 		services.AddSingleton<PasswordHasher>();
 		services.AddSingleton<LoginThrottle>();
-		services.AddSingleton<AuthEpochStore>();
 		services.AddSingleton<AuthSessionService>();
 		services.AddSingleton<TrustedDevice>();
 		services.AddSingleton<LinkTokenValidator>();
-		services.AddSingleton<PushStateDirectory>();
+		services.AddSingleton<PasswordGate>();
+		services.AddSingleton<SlidingWindowLimiter>();
+		services.AddSingleton<PublicSite>();
+		services.AddSingleton<IMailSender, SmtpMailSender>();
+		services.AddSingleton<MailTexts>();
+		services.AddSingleton<MailQueue>();
+		services.AddHostedService(sp => sp.GetRequiredService<MailQueue>());
+		services.AddSingleton<AccountRequestService>();
+		services.AddSingleton<AccountJobQueue>();
+		services.AddHostedService(sp => sp.GetRequiredService<AccountJobQueue>());
+		services.AddSingleton<AccountMaintenance>();
+		services.AddHostedService(sp => sp.GetRequiredService<AccountMaintenance>());
+		services.AddSingleton<PasswordSetter>();
+		services.AddSingleton<AccountAdministration>();
 		services.AddSingleton<VapidKeyStore>();
 		services.AddSingleton<PushSubscriptionStore>();
 		services.AddSingleton<IPushSender, WebPushSender>();
-		services.AddSingleton<PushNotifier>();
+		services.AddSingleton<PushEndpointPolicy>();
 		services.AddSingleton<TessynWebOptionsValidator>();
 		services.AddSingleton(sp => new SpaFiles(sp.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider));
 
@@ -79,7 +98,7 @@ public static class TessynWebExtensions
 				cookie.Events.OnValidatePrincipal = async validate =>
 				{
 					var session = validate.HttpContext.RequestServices.GetRequiredService<AuthSessionService>();
-					if (!session.IsValid(validate.Principal))
+					if (session.Authenticate(validate.Principal) is null)
 					{
 						validate.RejectPrincipal();
 						await validate.HttpContext.SignOutAsync(Constants.Auth.CookieScheme);

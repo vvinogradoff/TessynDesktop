@@ -16,6 +16,7 @@
                 <CheckBox Margin="0,12,0,0" Content="Enable web access" IsChecked="{Binding Enabled}" AutomationProperties.Name="Enable web access" />
                 <TextBlock Style="{StaticResource SettingsHint}" Text="Lets the Tessyn web client reach this desktop. The desktop connects out to the web server; nothing listens for incoming connections. Saved at once by the Save button below, no restart needed." />
 
+                <TextBlock Style="{StaticResource SettingsHint}" Margin="0,12,0,0"><Run Text="Tessyn Web shows your sessions on your phone:" /> <Hyperlink Command="{Binding OpenSiteCommand}" AutomationProperties.Name="Open Tessyn Web"><Run Text="{Binding SiteUrl, Mode=OneWay}" /></Hyperlink><Run Text=". Create an account there, then copy the link token from the site into the field below." /></TextBlock>
                 <TextBlock Style="{StaticResource SettingsLabel}" Text="Web server URL" />
                 <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Web server URL" />
 

@@ -19,6 +19,10 @@ KillSignal=SIGINT
 SyslogIdentifier=tessyn-web
 UMask=0077
 
+# The box is shared with other sites: whatever people make this service hold, it is this service that is restarted, not a neighbour.
+MemoryHigh=768M
+MemoryMax=1G
+
 # Hardening (MemoryDenyWriteExecute is deliberately NOT set: the .NET JIT needs writable+executable memory).
 NoNewPrivileges=true
 PrivateTmp=true
