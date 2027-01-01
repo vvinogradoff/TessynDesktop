@@ -185,6 +185,8 @@ decomposition, Stage 7, and the still-undesigned turn-streaming work):
 ## 8. Remote API v1 and the S3 relay (2026-11-12)
 
 > Realises the S3 topology of §3 for the web client (FR.25 in `requirements.md`). This section is the reference for clients. The loopback `/tdcp` endpoint is unchanged.
+>
+> **Amended 2026-12-30 (FR.38):** Tessyn Web has accounts. The link token belongs to an account, and the server keeps one relay per account. The daemon's side of the protocol (§8.1–§8.5) does not change. The account and administration calls of the browser API are listed in [FR.38](/docs/requirements/FR.38-Web-Accounts.md).
 
 ### 8.1 Transports and the remote-callable flag
 
@@ -199,7 +201,7 @@ One dispatcher (`TdcpDispatcher`) serves both. On `Relay` any other method gets 
 
 - JSON-RPC 2.0. camelCase properties, enums as camelCase strings, nulls omitted, times UTC ISO-8601.
 - Every tree node has a 32-hex-digit `id` (`Guid.ToString("N")`); sessions use their `NodeId`, directories and groups their new persisted `NodeId`. No path, token, file name or profile config directory is sent.
-- Errors: `-32700` parse, `-32600` invalid request, `-32601` method not found or not remote-callable, `-32602` invalid params, `-32000` daemon error (user-facing message), `-32603` internal. Server-made: `-32001` daemon offline, `-32002` daemon timeout.
+- Errors: `-32700` parse, `-32600` invalid request, `-32601` method not found or not remote-callable, `-32602` invalid params, `-32000` daemon error (user-facing message), `-32603` internal. Server-made: `-32001` daemon offline, `-32002` daemon timeout, `-32003` too many requests at once (per account, FR.38.22).
 
 Shared types:
 
@@ -283,16 +285,19 @@ Server-made, never sent by the daemon: `link.status { online, since }` (first fr
 ### 8.5 Link protocol (Web Relay ⇄ Relay Connector)
 
 - `GET /link/stream` — headers `Authorization: Bearer <link token>`, `X-Tessyn-Daemon: <machine name>`, `X-Tessyn-Protocol: 1`. `text/event-stream` with `X-Accel-Buffering: no`; each frame `data: <JSON-RPC request>`; a `: ping` comment every 15 s. One link at a time: a new connection supersedes the old one (the old stream ends, its pending requests fail `-32001`). 401 for a wrong token.
+- **Accounts (FR.38.20–FR.38.23).** The token names the account. "One link at a time" holds **per account**. 401 for an unknown or replaced token and for an account that is not approved. A new token, a suspension or a deletion ends the stream. A blob of another account answers 404 like an unknown id and is not used up.
 - `POST /link/reply` — bearer token; body = JSON array of JSON-RPC responses; 204.
 - `POST /link/events` — bearer token; body `{ "events": [ { "method", "params" } ] }`; 204.
 - Request ids on the link are server-generated (`r-<n>`) and mapped back to the browser's id. Server timeout 30 s (60 s for `session.entries`, `tree.snapshot`, `tags.search`, `tree.search`).
 - Connector: backoff 1, 2, 5, 10, then 30 s (cap), reset after 60 s connected; 45 s without any frame = dead link; at most 8 requests at once; notifications coalesced for 250 ms per POST; notifications made while offline are dropped (browsers resync on `link.status`).
 - Frames as built: requests are `data: {"jsonrpc":"2.0","id":"r-N","method":…,"params":…}` (no `event:` line, `params` omitted when absent); `resync` is a normal data frame `{"method":"resync","params":{}}` carrying `id:` = the latest sequence number; the first `link.status` frame has no `id:`. `/link/events` ignores daemon-posted `link.status`/`resync` and any `seq`. The connector replies with a one-element array per request; frames without an `id` get no reply. Events are posted after 250 ms as one `{ "events": [...] }`; a failed POST is logged and dropped.
-- The token is compared as SHA-256 (of the UTF-8 bytes of the token text exactly as sent in the `Bearer` header, lowercase hex) against the configured hash, in constant time. On the PC the config is `%AppData%\TessynDesktop\web-relay.dat` (DPAPI, current user): `{ "enabled", "url", "token" }`.
+- The token is compared as SHA-256 (of the UTF-8 bytes of the token text exactly as sent in the `Bearer` header, lowercase hex) against the configured hash, in constant time. On the PC the config is `%AppData%\TessynDesktop\web-relay.dat` (DPAPI, current user): `{ "enabled", "url", "token" }`. Since FR.38 the configured hash is read only on the first start; afterwards the hash of each account's token is kept in the accounts file.
 
 ### 8.6 Browser API (Tessyn.Web)
 
 `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`; `POST /api/rpc` (cookie plus header `X-Tessyn-Client: web`); `GET /api/events` (cookie; `id:` = server sequence, ring buffer of 1,000 events or 10 minutes, `Last-Event-ID` replay or `resync`); `GET /healthz` (no auth: `{ ok }`; `linkOnline` only for a loopback caller). Every `POST /api/*`, login and logout included, needs `X-Tessyn-Client: web` (else 400). Cookies are `__Host-Tessyn.Auth` and `__Host-Tessyn.Device`; logout logs out every device; body limits 4 KB login, 1 MB rpc, 4 MB link. Details: FR.25.03–FR.25.06, FR.25.28.
+
+**Accounts (FR.38).** Also `POST /api/auth/register`, `/api/auth/forgot`, `/api/auth/set-password`, `GET /api/site`, `/api/account*` and `/api/admin/*`. Cookies and logout belong to one account. Status codes: 401 signed out or wrong password; 403 `notApproved`, `suspended`, `registrationClosed`, or not an administrator; 409 `invalidState`, `ownAccount`, `adminAccount`; 410 `linkExpired`; 429 `throttled` with `Retry-After`; 503 `busy`. 4 KB body limit for all of these. A loopback `/healthz` adds `desktopsOnline`.
 
 ---
 

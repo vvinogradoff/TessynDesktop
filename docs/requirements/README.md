@@ -47,6 +47,7 @@
 | **FR.34-API-Models** | API models: hosted models (OpenRouter first, OpenAI translation in phase 1) through the `claude` CLI and a daemon gateway that holds the keys | — | FR.34.1–34.33 (new area, drafted 2026-12-01; FR.34.28–34.33 provider usage drafted 2026-12-02, not built) |
 | **FR.35-Releases-and-Distribution** | GitHub releases (zip + checksum, workflow), download-and-run, update from the banner (GitHub-releases update source), versioning `1.2.0.<build>` | — | FR.35.01–35.24 (new area, drafted 2026-12-02, not built) |
 | **FR.36-Interrupted-Turns** | Interrupted turns: the turn journal and recovery after a restart (resume workers, deliveries, the User's turns and queued sends; SYSTEM line, settings, **Resumed** label) | — | FR.36.1–36.10 (new area, approved and built 2026-12-04) |
+| **FR.38-Web-Accounts** | Tessyn Web with accounts: registration, approval, password reset, a relay and link token per account, limits, the public site https://tessyn.pro (amends FR.25; UC/TC.WA.01) | — | FR.38.01–38.43 with gaps (new area, approved 2027-01-01) |
 | NR-Non-Functional | NR.1–NR.9 | NR.1–NR.5 | NR.6, NR.7 (NR.8, NR.9 added 2026-12-01) |
 | Out-of-Scope | Out of scope list | — | — |
 
