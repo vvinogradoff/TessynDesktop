@@ -7,7 +7,7 @@ Tessyn is a Windows desktop client for **Claude Code** and **Codex** sessions. I
 - **Orchestration**: sessions spawn and supervise worker sessions, schedule turns and wake themselves up.
 - **Focus view**: questions, decisions and alerts from all sessions in one place.
 - **Engines**: Claude (Claude Code CLI), GPT (Codex, ChatGPT plan) and hosted API models.
-- **Tessyn Web**: a phone client for your running sessions.
+- **Tessyn Web**: a phone client for your running sessions, at https://tessyn.pro. Register there with your name and email; the account works after you have confirmed your address and it has been approved. Then copy your link token from the site into Tessyn (Settings → Web access).
 - **Themes**: dark and light.
 
 ## Download
