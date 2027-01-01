@@ -31,7 +31,7 @@ public sealed class WpfActiveWorkersE2ETests : IDisposable
 	public WpfActiveWorkersE2ETests()
 	{
 		Directory.CreateDirectory(_root);
-		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-5", "high")]);
+		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-6", "high")]);
 		_worker = _env.Registry.AddSession(_env.Directory, "Worker one");
 		_worker.SupervisorNodeId = _env.Session.NodeId;
 		_nested = _env.Registry.AddSession(_env.Directory, "Worker of worker");

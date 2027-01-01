@@ -21,7 +21,7 @@ public sealed class SessionRpcModuleTests : IDisposable
 
 	public SessionRpcModuleTests()
 	{
-		_env.Models.Models = [new ClaudeModelInfo("claude-opus-5-5", "opus", "Opus 5.5"), new ClaudeModelInfo("claude-sonnet-5-5", "sonnet", "Sonnet 5.5")];
+		_env.Models.Models = [new ClaudeModelInfo("claude-opus-5-6", "opus", "Opus 5.6"), new ClaudeModelInfo("claude-sonnet-5-6", "sonnet", "Sonnet 5.6")];
 		_env.Settings.Settings.Profiles.Add(new ClaudeProfileModel { ProfileId = "p1", DisplayName = "Work" });
 	}
 
@@ -88,13 +88,13 @@ public sealed class SessionRpcModuleTests : IDisposable
 	[Fact]
 	public async Task Get_ReturnsTheDetailsOfASessionDirectlyUnderItsDirectory()
 	{
-		_env.Files.Set(Node.FileName, [User("hi", 1, "Work"), Assistant("yo", 2, "claude-opus-5-5", "high"), User("again", 3, "Work")]);
+		_env.Files.Set(Node.FileName, [User("hi", 1, "Work"), Assistant("yo", 2, "claude-opus-5-6", "high"), User("again", 3, "Work")]);
 		_env.Tags.Tags.Add(new SessionTagModel { Kind = SessionTagKind.LinearIssue, Key = "HSE-1", Label = "HSE-1", Url = "https://linear.app/x/issue/HSE-1", Source = SessionTagSource.Session, AddedUtc = T0 });
 		_env.Attention.Summary = new AttentionSummaryModel { OpenCount = 1, TopKind = AttentionKind.Ask, AllOpenCount = 2, AllOpenTopKind = AttentionKind.Ask };
 		_env.Files.RaiseRewritten(Node.FileName);
 		Node.IsStreamingMode = true;
 		// FR.12.35: lastUsed reports the session's own model and effort (what a turn without a pick uses), not the transcript's.
-		Node.ModelId = "claude-opus-5-5";
+		Node.ModelId = "claude-opus-5-6";
 		Node.Effort  = "high";
 
 		var json = (await Call("session.get"))!;
@@ -110,7 +110,7 @@ public sealed class SessionRpcModuleTests : IDisposable
 		Assert.Equal("session", (string?)json["tags"]![0]!["source"]);
 		Assert.Equal(1, (int?)json["attention"]!["openCount"]);
 		Assert.Equal(2, (int?)json["attention"]!["allOpenCount"]);
-		Assert.Equal("claude-opus-5-5", (string?)json["lastUsed"]!["modelId"]);
+		Assert.Equal("claude-opus-5-6", (string?)json["lastUsed"]!["modelId"]);
 		Assert.Equal("high", (string?)json["lastUsed"]!["effort"]);
 		Assert.Equal("p1", (string?)json["lastUsed"]!["profileId"]);
 		Assert.Equal("Work", (string?)json["lastUsed"]!["profileName"]);
@@ -281,7 +281,7 @@ public sealed class SessionRpcModuleTests : IDisposable
 	[Fact]
 	public async Task Send_PassesEachOptionToTheTurn()
 	{
-		await Call("session.send", "\"text\":\"a\",\"modelId\":\"claude-opus-5-5\"");
+		await Call("session.send", "\"text\":\"a\",\"modelId\":\"claude-opus-5-6\"");
 		await Call("session.send", "\"text\":\"b\",\"effort\":\"high\"");
 		await Call("session.send", "\"text\":\"c\",\"profileId\":\"p1\"");
 		await Call("session.send", "\"text\":\"d\",\"profileId\":\"default\"");
@@ -289,7 +289,7 @@ public sealed class SessionRpcModuleTests : IDisposable
 		await WaitForRuns(5);
 
 		var byPrompt = _env.Turns.Runs.ToDictionary(r => r.Prompt, r => r.Options);
-		Assert.Equal(new TurnOptionsModel("claude-opus-5-5"), byPrompt["a"]);
+		Assert.Equal(new TurnOptionsModel("claude-opus-5-6"), byPrompt["a"]);
 		Assert.Equal(new TurnOptionsModel(Effort: "high"), byPrompt["b"]);
 		Assert.Equal(new TurnOptionsModel(ProfileName: "Work"), byPrompt["c"]);
 		Assert.Equal(new TurnOptionsModel(ProfileName: "[Sys] me@example.com"), byPrompt["d"]);
@@ -299,10 +299,10 @@ public sealed class SessionRpcModuleTests : IDisposable
 	[Fact]
 	public async Task Send_AllThreeOptionsTogether()
 	{
-		await Call("session.send", "\"text\":\"x\",\"modelId\":\"claude-sonnet-5-5\",\"effort\":\"low\",\"profileId\":\"p1\"");
+		await Call("session.send", "\"text\":\"x\",\"modelId\":\"claude-sonnet-5-6\",\"effort\":\"low\",\"profileId\":\"p1\"");
 		await WaitForRuns(1);
 
-		Assert.Equal(new TurnOptionsModel("claude-sonnet-5-5", "low", "Work"), _env.Turns.Runs.Single().Options);
+		Assert.Equal(new TurnOptionsModel("claude-sonnet-5-6", "low", "Work"), _env.Turns.Runs.Single().Options);
 	}
 
 	[Theory]
@@ -535,14 +535,14 @@ public sealed class SessionRpcModuleTests : IDisposable
 	[Fact]
 	public async Task SessionGet_LastUsed_ReportsSessionModelAndEffort_NotTheTranscript()
 	{
-		_env.Files.Set(Node.FileName, [User("hi", 1, "Work"), Assistant("yo", 2, "claude-sonnet-5-5", "low")]);
+		_env.Files.Set(Node.FileName, [User("hi", 1, "Work"), Assistant("yo", 2, "claude-sonnet-5-6", "low")]);
 		_env.Files.RaiseRewritten(Node.FileName);
-		Node.ModelId = "claude-opus-5-5";
+		Node.ModelId = "claude-opus-5-6";
 		Node.Effort  = "max";
 
 		var lastUsed = (await Call("session.get"))!["lastUsed"]!;
 
-		Assert.Equal("claude-opus-5-5", (string?)lastUsed["modelId"]);
+		Assert.Equal("claude-opus-5-6", (string?)lastUsed["modelId"]);
 		Assert.Equal("max", (string?)lastUsed["effort"]);
 		Assert.Equal("p1", (string?)lastUsed["profileId"]);   // the profile still comes from the history (no pin)
 	}
@@ -550,18 +550,18 @@ public sealed class SessionRpcModuleTests : IDisposable
 	[Fact]
 	public async Task SessionGet_LastUsed_NoOwnModel_DirectoryOrAppModel()
 	{
-		_env.Files.Set(Node.FileName, [User("hi", 1, "Work"), Assistant("yo", 2, "claude-sonnet-5-5", "low")]);
+		_env.Files.Set(Node.FileName, [User("hi", 1, "Work"), Assistant("yo", 2, "claude-sonnet-5-6", "low")]);
 		_env.Files.RaiseRewritten(Node.FileName);
 
 		var none = (await Call("session.get"))!["lastUsed"]!;
 		Assert.Equal(("default", "default"), ((string?)none["modelId"], (string?)none["effort"]));
 
-		_env.Settings.Settings.SelectedModelId = "claude-sonnet-5-5";
-		Assert.Equal("claude-sonnet-5-5", (string?)(await Call("session.get"))!["lastUsed"]!["modelId"]);
+		_env.Settings.Settings.SelectedModelId = "claude-sonnet-5-6";
+		Assert.Equal("claude-sonnet-5-6", (string?)(await Call("session.get"))!["lastUsed"]!["modelId"]);
 
-		_env.Directory.SelectedModelId = "claude-opus-5-5";
+		_env.Directory.SelectedModelId = "claude-opus-5-6";
 		var dir = (await Call("session.get"))!["lastUsed"]!;
-		Assert.Equal(("claude-opus-5-5", "default"), ((string?)dir["modelId"], (string?)dir["effort"]));
+		Assert.Equal(("claude-opus-5-6", "default"), ((string?)dir["modelId"], (string?)dir["effort"]));
 	}
 
 	[Fact]
@@ -578,26 +578,26 @@ public sealed class SessionRpcModuleTests : IDisposable
 	[Fact]
 	public async Task SessionHeaders_LastUsed_SameRule()
 	{
-		_env.Files.Set(Node.FileName, [User("hi", 1, "Work"), Assistant("yo", 2, "claude-sonnet-5-5", "low")]);
+		_env.Files.Set(Node.FileName, [User("hi", 1, "Work"), Assistant("yo", 2, "claude-sonnet-5-6", "low")]);
 		_env.Files.RaiseRewritten(Node.FileName);
-		Node.ModelId = "claude-opus-5-5";
+		Node.ModelId = "claude-opus-5-6";
 		Node.Effort  = "high";
 
 		// Loopback only, so it is invoked without the remote-callable check.
 		var result   = (SessionHeadersResult)(await CallRawAsync(_env.Module, "session.headers", $"{{\"nodeIds\":[\"{Node.NodeId}\"]}}"))!;
 		var lastUsed = Assert.Single(result.Headers).LastUsed;
 
-		Assert.Equal(("claude-opus-5-5", "high"), (lastUsed.ModelId, lastUsed.Effort));
+		Assert.Equal(("claude-opus-5-6", "high"), (lastUsed.ModelId, lastUsed.Effort));
 	}
 
 	[Fact]
 	public async Task SessionSend_WithPick_SessionKeepsIt()
 	{
-		await Call("session.send", "\"text\":\"a\",\"modelId\":\"claude-sonnet-5-5\",\"effort\":\"max\"");
+		await Call("session.send", "\"text\":\"a\",\"modelId\":\"claude-sonnet-5-6\",\"effort\":\"max\"");
 
-		Assert.Equal(("claude-sonnet-5-5", "max"), (Node.ModelId, Node.Effort));
+		Assert.Equal(("claude-sonnet-5-6", "max"), (Node.ModelId, Node.Effort));
 		var lastUsed = (await Call("session.get"))!["lastUsed"]!;
-		Assert.Equal(("claude-sonnet-5-5", "max"), ((string?)lastUsed["modelId"], (string?)lastUsed["effort"]));
+		Assert.Equal(("claude-sonnet-5-6", "max"), ((string?)lastUsed["modelId"], (string?)lastUsed["effort"]));
 	}
 
 	[Fact]
@@ -613,17 +613,17 @@ public sealed class SessionRpcModuleTests : IDisposable
 	[Fact]
 	public async Task SessionGet_LastUsed_ModelInAnotherCase_ShownInCatalogForm()
 	{
-		Node.ModelId = "CLAUDE-OPUS-5-5";
+		Node.ModelId = "CLAUDE-OPUS-5-6";
 
-		Assert.Equal("claude-opus-5-5", (string?)(await Call("session.get"))!["lastUsed"]!["modelId"]);
+		Assert.Equal("claude-opus-5-6", (string?)(await Call("session.get"))!["lastUsed"]!["modelId"]);
 	}
 
 	[Fact]
 	public async Task SessionSend_PickEqualToTheSessionsValue_PinsNothing()
 	{
-		_env.Settings.Settings.SelectedModelId = "claude-opus-5-5";
+		_env.Settings.Settings.SelectedModelId = "claude-opus-5-6";
 
-		await Call("session.send", "\"text\":\"a\",\"modelId\":\"claude-opus-5-5\",\"effort\":\"default\"");
+		await Call("session.send", "\"text\":\"a\",\"modelId\":\"claude-opus-5-6\",\"effort\":\"default\"");
 
 		Assert.Null(Node.ModelId);
 		Assert.Null(Node.Effort);

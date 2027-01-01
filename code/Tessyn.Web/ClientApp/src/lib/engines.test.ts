@@ -11,7 +11,7 @@ const CLAUDE_EFFORTS = [{ id: 'max' }, { id: 'high' }, { id: 'medium' }, { id: '
 const catalog: CatalogResult = {
 	models: [
 		{ id: 'default', displayName: 'Default', engine: 'claude', efforts: CLAUDE_EFFORTS },
-		{ id: 'claude-opus-5-5', displayName: 'Opus 5.5', provider: 'anthropic', engine: 'claude', efforts: CLAUDE_EFFORTS },
+		{ id: 'claude-opus-5-6', displayName: 'Opus 5.6', provider: 'anthropic', engine: 'claude', efforts: CLAUDE_EFFORTS },
 		{ id: 'gpt-x-astra', displayName: 'GPT-X-Astra', provider: 'openAI', engine: 'codex', efforts: [{ id: 'low' }, { id: 'medium' }] },
 		{ id: 'gpt-x-sol', displayName: 'GPT-X-Sol', provider: 'openAI', engine: 'codex', isDefault: true, upgrade: 'gpt-x-sol-2',
 			efforts: [{ id: 'low', description: 'low reasoning' }, { id: 'xhigh', description: 'xhigh reasoning' }, { id: 'ultra', description: 'sub-agents' }] },
@@ -28,7 +28,7 @@ const catalog: CatalogResult = {
 
 /** An older daemon: no engine, no per-model efforts. */
 const oldCatalog: CatalogResult = {
-	models: [{ id: 'default', displayName: 'Default' }, { id: 'claude-opus-5-5', displayName: 'Opus 5.5', provider: 'anthropic' }],
+	models: [{ id: 'default', displayName: 'Default' }, { id: 'claude-opus-5-6', displayName: 'Opus 5.6', provider: 'anthropic' }],
 	efforts: ['default', 'max', 'high', 'medium', 'low'],
 	profiles: [{ id: 'default', displayName: 'Default' }, { id: 'work', displayName: 'Work' }],
 };
@@ -38,7 +38,7 @@ describe('model picker (FR.33.2)', () => {
 		const { defaults, groups } = modelGroups(catalog);
 		expect(defaults.map((m) => m.id)).toEqual(['default']);
 		expect(groups.map((g) => g.label)).toEqual([GROUP_CLAUDE, GROUP_GPT, GROUP_LOCAL]);
-		expect(groups[0].models.map((m) => m.id)).toEqual(['claude-opus-5-5']);
+		expect(groups[0].models.map((m) => m.id)).toEqual(['claude-opus-5-6']);
 		expect(groups[1].models.map((m) => m.id)).toEqual(['gpt-x-sol', 'gpt-x-astra']);
 		expect(groups[2].models.map((m) => m.id)).toEqual(['qwen3:8b']);
 	});
@@ -69,7 +69,7 @@ describe('API models in the model picker (FR.34.9, FR.34.25; TC.AM.75)', () => {
 		const { groups } = modelGroups(withApi);
 		expect(groups.map((g) => g.label)).toEqual([GROUP_CLAUDE, GROUP_GPT, GROUP_LOCAL, GROUP_API]);
 		expect(groups[3].models.map((m) => m.id)).toEqual(['api:deepseek-v4-flash']);
-		expect(groups[0].models.map((m) => m.id)).toEqual(['claude-opus-5-5']);
+		expect(groups[0].models.map((m) => m.id)).toEqual(['claude-opus-5-6']);
 		expect(GROUP_API).toBe('API');
 	});
 
@@ -107,8 +107,8 @@ describe('effort picker (FR.33.3)', () => {
 	});
 
 	it('offers the Claude list for a Claude model, and the global list for an older daemon', () => {
-		expect(effortOptions(catalog, 'claude-opus-5-5').map((e) => e.id)).toEqual(['default', 'max', 'high', 'medium', 'low']);
-		expect(effortOptions(oldCatalog, 'claude-opus-5-5').map((e) => e.id)).toEqual(['default', 'max', 'high', 'medium', 'low']);
+		expect(effortOptions(catalog, 'claude-opus-5-6').map((e) => e.id)).toEqual(['default', 'max', 'high', 'medium', 'low']);
+		expect(effortOptions(oldCatalog, 'claude-opus-5-6').map((e) => e.id)).toEqual(['default', 'max', 'high', 'medium', 'low']);
 	});
 });
 
@@ -132,8 +132,8 @@ describe('the choice a send carries (FR.25.24)', () => {
 	});
 
 	it('moves back to a Claude profile and shows a GPT-only effort as Default for a Claude model', () => {
-		expect(effectiveChoice(catalog, { modelId: 'claude-opus-5-5', effort: 'xhigh', profileId: 'codex_1' })).toEqual(
-			{ engine: 'claude', modelId: 'claude-opus-5-5', effort: 'default', profileId: 'default' });
+		expect(effectiveChoice(catalog, { modelId: 'claude-opus-5-6', effort: 'xhigh', profileId: 'codex_1' })).toEqual(
+			{ engine: 'claude', modelId: 'claude-opus-5-6', effort: 'default', profileId: 'default' });
 	});
 
 	it('sends no profile for a GPT model when there is no ChatGPT profile', () => {
@@ -150,7 +150,7 @@ describe('the choice a send carries (FR.25.24)', () => {
 	it('takes the session\'s engine for a model the catalog does not list (FR.33.4), else Claude', () => {
 		expect(modelEngine(catalog, 'gpt-retired', 'codex')).toBe('codex');
 		expect(modelEngine(catalog, 'gpt-retired')).toBe('claude');
-		expect(modelEngine(oldCatalog, 'claude-opus-5-5')).toBe('claude');
+		expect(modelEngine(oldCatalog, 'claude-opus-5-6')).toBe('claude');
 	});
 
 	it('hides Streaming for a GPT model (FR.33.1)', () => {
@@ -213,7 +213,7 @@ describe('provider usage (FR.34.31, FR.34.33, TC.AM.100)', () => {
 	it('sends a modelId for an API model and not for a Claude, GPT or local one', () => {
 		expect(usageModelId(apiCatalog, 'api:or-x')).toBe('api:or-x');
 		expect(usageModelId(apiCatalog, 'api:not-in-catalog')).toBe('api:not-in-catalog');
-		expect(usageModelId(apiCatalog, 'claude-opus-5-5')).toBeUndefined();
+		expect(usageModelId(apiCatalog, 'claude-opus-5-6')).toBeUndefined();
 		expect(usageModelId(apiCatalog, 'gpt-x-sol')).toBeUndefined();
 		expect(usageModelId(apiCatalog, 'qwen3:8b')).toBeUndefined();
 		expect(usageModelId(apiCatalog, 'default')).toBeUndefined();

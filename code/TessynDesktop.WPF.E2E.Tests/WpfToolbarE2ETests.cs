@@ -41,7 +41,7 @@ public sealed class WpfToolbarE2ETests : IDisposable
 		var tree = new TreeRemoteRpcModule(new RemoteTreeReader(_env.Base.Settings), _env.Base.Registry, states, activity, new TreeVersionTracker(),
 			new FakeDirectoryLabelService(), new InProcFakeIndexService(), new FakeSessionSearchService());
 		var catalog = new CatalogResult(
-			[new ModelOptionDto("default", "Default", null), new ModelOptionDto("opus", "Opus 5.5", null)],
+			[new ModelOptionDto("default", "Default", null), new ModelOptionDto("opus", "Opus 5.6", null)],
 			["default", "high"],
 			[new ProfileOptionDto("default", "[Sys] Default")]);
 		ClientTestHost? host = null;

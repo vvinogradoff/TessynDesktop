@@ -92,7 +92,7 @@ public sealed class ApiCatalogTests : IDisposable
 
 		await models.EnsureModelsLoadedAsync();
 		Add("GLM OA", 1, ApiModelType.OpenAI, "z-ai/glm-test", "https://upstream-b.test/v1/chat/completions", vision: true);
-		Assert.Equal(["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", Constants.ClaudeAssist.PreferredModelId, "qwen3:8b", "api:glm-oa"],
+		Assert.Equal(["claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6", Constants.ClaudeAssist.PreferredModelId, "qwen3:8b", "api:glm-oa"],
 			models.GetCachedModels().Select(m => m.Id));   // Claude, then Local, then API
 	}
 
@@ -130,7 +130,7 @@ public sealed class ApiCatalogTests : IDisposable
 		var list   = json["models"]!.AsArray();
 		var ids    = list.Select(m => (string)m!["id"]!).ToList();
 
-		Assert.Equal(["default", "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", Constants.ClaudeAssist.PreferredModelId, "qwen3:8b", "api:deepseek-v4-flash", "api:glm-oa"], ids);
+		Assert.Equal(["default", "claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6", Constants.ClaudeAssist.PreferredModelId, "qwen3:8b", "api:deepseek-v4-flash", "api:glm-oa"], ids);
 
 		var deepseek = list.Single(m => (string)m!["id"]! == "api:deepseek-v4-flash")!.AsObject();
 		Assert.Equal(("DeepSeek V4 Flash", "api", "claude"), ((string)deepseek["displayName"]!, (string)deepseek["provider"]!, (string)deepseek["engine"]!));
@@ -235,7 +235,7 @@ public sealed class ApiCatalogTests : IDisposable
 	[Fact]
 	public void TC_AM_64_the_configured_tier_wins_over_the_substring_rule_and_an_unknown_api_id_is_tier_0()
 	{
-		var opusViaOr = Add("Claude Opus via OR", 1, modelName: "anthropic/claude-opus-5-5");
+		var opusViaOr = Add("Claude Opus via OR", 1, modelName: "anthropic/claude-opus-5-6");
 		var flash     = Add("DeepSeek V4 Flash", 2);
 		var big       = Add("Big One", 3);
 		var catalog   = new SessionModelCatalog(NewModels());
@@ -245,14 +245,14 @@ public sealed class ApiCatalogTests : IDisposable
 		Assert.Equal(1, tiers.GetTier(opusViaOr.Id));
 		Assert.Equal(2, tiers.GetTier(flash.Id));
 		Assert.Equal(0, tiers.GetTier("api:not-defined"));
-		Assert.Equal(0, tiers.GetTier("api:anthropic/claude-opus-5-5"));   // the substring rule never applies to an api: id
+		Assert.Equal(0, tiers.GetTier("api:anthropic/claude-opus-5-6"));   // the substring rule never applies to an api: id
 		Assert.Equal(2, tiers.GetTier("API:DeepSeek-V4-Flash"));
 
-		Assert.True(tiers.IsAllowed("claude-opus-5-5", opusViaOr.Id));      // Opus may spawn it
-		Assert.True(tiers.IsAllowed("claude-sonnet-5-5", flash.Id));        // a Sonnet caller may spawn a tier-2 API model
-		Assert.False(tiers.IsAllowed("claude-sonnet-5-5", big.Id));         // but not a tier-3 one
-		Assert.True(tiers.IsAllowed(big.Id, "claude-sonnet-5-5"));          // the tier of an API-model caller is its configured tier
-		Assert.False(tiers.IsAllowed(opusViaOr.Id, "claude-sonnet-5-5"));
+		Assert.True(tiers.IsAllowed("claude-opus-5-6", opusViaOr.Id));      // Opus may spawn it
+		Assert.True(tiers.IsAllowed("claude-sonnet-5-6", flash.Id));        // a Sonnet caller may spawn a tier-2 API model
+		Assert.False(tiers.IsAllowed("claude-sonnet-5-6", big.Id));         // but not a tier-3 one
+		Assert.True(tiers.IsAllowed(big.Id, "claude-sonnet-5-6"));          // the tier of an API-model caller is its configured tier
+		Assert.False(tiers.IsAllowed(opusViaOr.Id, "claude-sonnet-5-6"));
 	}
 
 	[Fact]
@@ -266,7 +266,7 @@ public sealed class ApiCatalogTests : IDisposable
 		var policy   = TessynDesktop.Tests.Services.Orchestration.McpPolicyHelper.Create(_settings, models, catalog, new ModelTierResolver(_settings, catalog, _registry), _registry);
 		var ap       = TessynDesktop.Tests.Services.Orchestration.OrchestrationFixture.Node("ap", kimi.Id);
 		var gp       = TessynDesktop.Tests.Services.Orchestration.OrchestrationFixture.Node("gp", "gpt-x-sol");
-		var opus     = TessynDesktop.Tests.Services.Orchestration.OrchestrationFixture.Node("opus", "claude-opus-5-5");
+		var opus     = TessynDesktop.Tests.Services.Orchestration.OrchestrationFixture.Node("opus", "claude-opus-5-6");
 
 		Assert.True((await policy.CheckWorkerModelAsync(opus, kimi.Id, default)).Allowed);                 // a Claude caller may start API models of other endpoints
 		Assert.True((await policy.CheckWorkerModelAsync(ap, flash.Id, default)).Allowed);                  // same host and key
@@ -282,8 +282,8 @@ public sealed class ApiCatalogTests : IDisposable
 	{
 		var tiers = new ModelTierResolver(_settings, new SessionModelCatalog(NewModels()), _registry);
 
-		Assert.Equal([4, 3, 2, 1, 0], new[] { "claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "qwen3:8b" }.Select(tiers.GetTier));
+		Assert.Equal([4, 3, 2, 1, 0], new[] { "claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "qwen3:8b" }.Select(tiers.GetTier));
 		Assert.Equal(ModelTierService.GetTier(null), tiers.GetTier(null));
-		Assert.Equal(0, ModelTierService.GetTier("api:claude-opus-5-5"));   // the static fallback without the registry
+		Assert.Equal(0, ModelTierService.GetTier("api:claude-opus-5-6"));   // the static fallback without the registry
 	}
 }

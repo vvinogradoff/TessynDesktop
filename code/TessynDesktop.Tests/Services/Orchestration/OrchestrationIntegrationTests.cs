@@ -27,7 +27,7 @@ public sealed class OrchestrationIntegrationTests : IAsyncLifetime
 		return Task.CompletedTask;
 	}
 
-	private const string Refusal = "Not allowed: a session on 'claude-opus-5-5' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).";
+	private const string Refusal = "Not allowed: a session on 'claude-opus-5-6' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).";
 
 	[Fact]
 	public async Task A_settings_section_edit_opens_and_closes_the_reach_for_the_next_spawn_without_a_restart()
@@ -58,7 +58,7 @@ public sealed class OrchestrationIntegrationTests : IAsyncLifetime
 		sections.Update("general", JsonNode.Parse("""{"orchestrationReach":[{"caller":"claude","targets":["claude"]}]}""")!, 1);
 
 		var error = await ErrorOf(() => _e.Spawn(_e.Cl, "Q2", OrchestrationFixture.Qwen));
-		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-5'", error);
+		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-6'", error);
 		Assert.Null(_e.Find("Q2"));
 	}
 

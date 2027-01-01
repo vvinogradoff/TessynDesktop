@@ -57,10 +57,10 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 
 		var error = await ErrorOf(() => _e.Spawn(_e.Cl, "G", "gpt-x-sol"));
 
-		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-5' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).", error);
+		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-6' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).", error);
 		Assert.Equal(before, _e.Count);
 		Assert.Null(_e.Find("G"));
-		Assert.Equal(["claude-sonnet-5-5", Haiku, Qwen, "api:deepseek-flash"], new[] { "S", "H", "Q", "D" }.Select(n => _e.Find(n)!.ModelId));
+		Assert.Equal(["claude-sonnet-5-6", Haiku, Qwen, "api:deepseek-flash"], new[] { "S", "H", "Q", "D" }.Select(n => _e.Find(n)!.ModelId));
 	}
 
 	// ---- TC.DOM.12 ----
@@ -106,7 +106,7 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 		var worker = _e.AddWorker(_e.Cl, "W", Sonnet);
 
 		var error = await ErrorOf(() => _e.Call("set_session_model", Args(("nodeId", worker.NodeId), ("model", "gpt-x-sol")), _e.Cl));
-		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-5'", error);
+		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-6'", error);
 		Assert.Equal(Sonnet, worker.ModelId);
 
 		await _e.Call("set_session_model", Args(("nodeId", worker.NodeId), ("model", Haiku)), _e.Cl);
@@ -132,11 +132,11 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 	{
 		var worker = _e.AddWorker(_e.ClS, "W", Haiku);
 		var other  = _e.Caller("Other", Sonnet);
-		const string tier = "Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-5', requested: 'claude-opus-5-5'.";
+		const string tier = "Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-6', requested: 'claude-opus-5-6'.";
 
 		Assert.Equal(tier, await ErrorOf(() => _e.Call("set_session_model", Args(("nodeId", worker.NodeId), ("model", Opus)), _e.ClS)));   // a descendant: through the policy
 		Assert.Equal(tier, await ErrorOf(() => _e.Call("set_session_model", Args(("nodeId", other.NodeId), ("model", Opus)), _e.ClS)));    // another session: FR.16.2 alone
-		Assert.Equal("Tier violation: a Sonnet session cannot create a Opus session. Caller model: 'claude-sonnet-5-5', requested: 'claude-opus-5-5'.",
+		Assert.Equal("Tier violation: a Sonnet session cannot create a Opus session. Caller model: 'claude-sonnet-5-6', requested: 'claude-opus-5-6'.",
 			await ErrorOf(() => _e.Call("create_session", Args(("name", "New"), ("model", Opus)), _e.ClS)));
 		Assert.Equal(Haiku, worker.ModelId);
 	}
@@ -170,7 +170,7 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 		var lo       = await ErrorOf(() => _e.Spawn(_e.Lo, "W", model));
 
 		Assert.All(new[] { spawn, parallel, pipeline, lo }, e => Assert.StartsWith(Required, e));
-		Assert.StartsWith(Required + "claude-opus-5-5 (tier 3, orchestrator), claude-sonnet-5-5 (tier 2, worker), claude-haiku-5-5 (tier 1, light worker), qwen3-coder:30b (tier 0, simplest tasks)", spawn);
+		Assert.StartsWith(Required + "claude-opus-5-6 (tier 3, orchestrator), claude-sonnet-5-6 (tier 2, worker), claude-haiku-5-5 (tier 1, light worker), qwen3-coder:30b (tier 0, simplest tasks)", spawn);
 		Assert.EndsWith(".", spawn);
 		Assert.Equal(before, _e.Count);
 		Assert.Empty(_e.Turns.RunNodeIds);
@@ -239,11 +239,11 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 
 		// a refused domain above the caller's tier: the domain text, not the tier one
 		var domain = await ErrorOf(() => _e.Spawn(_e.ClS, "A", "gpt-x-astra"));
-		Assert.StartsWith("Not allowed: a session on 'claude-sonnet-5-5'", domain);
+		Assert.StartsWith("Not allowed: a session on 'claude-sonnet-5-6'", domain);
 
 		// an allowed domain above the caller's tier: the FR.16.2 text
 		var tier = await ErrorOf(() => _e.Spawn(_e.ClS, "O", Opus));
-		Assert.Equal("Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-5', requested: 'claude-opus-5-5'.", tier);
+		Assert.Equal("Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-6', requested: 'claude-opus-5-6'.", tier);
 
 		// depth comes after all of them
 		var deep = _e.Caller("Deep", Opus);
@@ -260,16 +260,16 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 		const string Mid  = " The reach table in Settings > General > Orchestration decides which providers a session's workers may use. You may use: ";
 		const string Tail = ". If only another provider's model can do the task, ask the user to decide and to name the model.";
 
-		var clRoster = "claude-opus-5-5 (tier 3, orchestrator), claude-sonnet-5-5 (tier 2, worker), claude-haiku-5-5 (tier 1, light worker), qwen3-coder:30b (tier 0, simplest tasks), gemma3:12b (tier 0, simplest tasks)";
-		Assert.Equal("Not allowed: a session on 'claude-opus-5-5' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan))." + Mid + clRoster + Tail,
+		var clRoster = "claude-opus-5-6 (tier 3, orchestrator), claude-sonnet-5-6 (tier 2, worker), claude-haiku-5-5 (tier 1, light worker), qwen3-coder:30b (tier 0, simplest tasks), gemma3:12b (tier 0, simplest tasks)";
+		Assert.Equal("Not allowed: a session on 'claude-opus-5-6' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan))." + Mid + clRoster + Tail,
 			await ErrorOf(() => _e.Spawn(_e.Cl, "A", "gpt-x-sol")));
 
 		var gp = await ErrorOf(() => _e.Spawn(_e.Gp, "B", Sonnet));
-		Assert.StartsWith("Not allowed: a session on 'gpt-x-astra' (GPT (ChatGPT plan)) may not start 'claude-sonnet-5-5' (Claude (Anthropic))." + Mid, gp);
+		Assert.StartsWith("Not allowed: a session on 'gpt-x-astra' (GPT (ChatGPT plan)) may not start 'claude-sonnet-5-6' (Claude (Anthropic))." + Mid, gp);
 		Assert.EndsWith(Tail, gp);
 
 		var ap = await ErrorOf(() => _e.Spawn(_e.Ap, "C", Opus));
-		Assert.StartsWith("Not allowed: a session on 'api:kimi-k3' (API: openrouter.ai, key 'openrouter') may not start 'claude-opus-5-5' (Claude (Anthropic))." + Mid, ap);
+		Assert.StartsWith("Not allowed: a session on 'api:kimi-k3' (API: openrouter.ai, key 'openrouter') may not start 'claude-opus-5-6' (Claude (Anthropic))." + Mid, ap);
 
 		var otherKey = await ErrorOf(() => _e.Spawn(_e.Ap, "D", "api:other-key"));
 		Assert.StartsWith("Not allowed: a session on 'api:kimi-k3' (API: openrouter.ai, key 'openrouter') may not start 'api:other-key' (API: openrouter.ai, key 'deepseek')." + Mid, otherKey);
@@ -314,7 +314,7 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 		var lines = all.Where(l => l.Contains(_e.Cl.NodeId)).ToList();
 		var line  = Assert.Single(lines);
 		Assert.Equal(2, all.Count);   // one line per refusal, nothing else at Information
-		Assert.Contains("claude-opus-5-5", line);
+		Assert.Contains("claude-opus-5-6", line);
 		Assert.Contains("claude", line);
 		Assert.Contains("gpt-x-sol", line);
 		Assert.Contains("gpt", line);
@@ -350,10 +350,10 @@ public sealed class McpOrchestrationTests : IAsyncLifetime
 		var text = await List(_e.Cl);
 
 		Assert.Equal(string.Join('\n',
-			"You: claude-opus-5-5 (Opus 5.5), Claude (Anthropic), tier 3 (orchestrator).",
+			"You: claude-opus-5-6 (Opus 5.6), Claude (Anthropic), tier 3 (orchestrator).",
 			Header,
-			"| claude-opus-5-5 | Opus 5.5 | Claude (Anthropic) | 3 orchestrator |  |",
-			"| claude-sonnet-5-5 | Sonnet 5.5 | Claude (Anthropic) | 2 worker |  |",
+			"| claude-opus-5-6 | Opus 5.6 | Claude (Anthropic) | 3 orchestrator |  |",
+			"| claude-sonnet-5-6 | Sonnet 5.6 | Claude (Anthropic) | 2 worker |  |",
 			"| claude-haiku-5-5 | Haiku 5.5 | Claude (Anthropic) | 1 light worker |  |",
 			"| qwen3-coder:30b | qwen3-coder:30b | Local (Ollama) | 0 simplest tasks | free, tools |",
 			"| gemma3:12b | gemma3:12b | Local (Ollama) | 0 simplest tasks | free, no tools: put everything in the prompt |",

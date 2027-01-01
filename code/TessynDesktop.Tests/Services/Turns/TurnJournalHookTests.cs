@@ -141,7 +141,7 @@ public sealed class TurnJournalHookTests : IDisposable
 		};
 		_h.Process.ScriptEvents(Evt.Assistant("ok"), Evt.Result("init-id"));
 
-		var result = await turns.RunTurnAsync(node, "[Resumed] continue", TurnSource.Resumed, new TurnOptionsModel(ModelId: "claude-opus-5-5"), default, origin).Within();
+		var result = await turns.RunTurnAsync(node, "[Resumed] continue", TurnSource.Resumed, new TurnOptionsModel(ModelId: "claude-opus-5-6"), default, origin).Within();
 
 		Assert.False(result.IsError, result.ErrorMessage);
 		var record = Assert.Single(during!);
@@ -152,7 +152,7 @@ public sealed class TurnJournalHookTests : IDisposable
 		Assert.Equal("sup", record.Origin.SupervisorNodeId);
 		Assert.Equal("w1", record.Origin.WorkerName);
 		Assert.Equal("brief", record.Origin.Detail);
-		Assert.Equal("claude-opus-5-5", record.ModelId);
+		Assert.Equal("claude-opus-5-6", record.ModelId);
 		Assert.Equal("init-id", resumedId);
 		Assert.Equal(EntrySources.Resumed, _h.Files.Entries.Last(e => e.Role == Constants.SessionFile.RoleUser).Source);
 		Assert.Empty(All());
@@ -196,18 +196,18 @@ public sealed class TurnJournalHookTests : IDisposable
 		var live  = new LiveProcessStreamingManager();
 		var turns = Headless(live, out var engine);
 		var node  = TurnEngineHarness.Node(streaming: true);
-		node.ModelId = "claude-sonnet-5-5";
+		node.ModelId = "claude-sonnet-5-6";
 		live.ScriptTurn(Evt.Assistant("first"), Evt.Result("s1"));
-		await engine.RunAsync(new TurnRequest(node, "Hi", TurnEngineHarness.Chosen(model: "claude-sonnet-5-5"))).Within();
+		await engine.RunAsync(new TurnRequest(node, "Hi", TurnEngineHarness.Chosen(model: "claude-sonnet-5-6"))).Within();
 
 		IReadOnlyList<TurnJournalRecordModel>? during = null;
 		live.ScriptTurn(Evt.Assistant("headless"), Evt.Result("s1"));
 		live.OnSend = () => during = All();
-		await turns.RunTurnAsync(node, "do it", TurnSource.Scheduled, new TurnOptionsModel(ModelId: "claude-opus-5-5")).Within();
+		await turns.RunTurnAsync(node, "do it", TurnSource.Scheduled, new TurnOptionsModel(ModelId: "claude-opus-5-6")).Within();
 
 		var record = Assert.Single(during!);
 		Assert.Equal(TurnJournalPath.StreamingRedirect, record.Path);
-		Assert.Equal("claude-sonnet-5-5", record.ModelId);
+		Assert.Equal("claude-sonnet-5-6", record.ModelId);
 		Assert.Empty(All());
 	}
 

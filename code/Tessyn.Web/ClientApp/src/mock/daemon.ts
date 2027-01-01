@@ -117,7 +117,7 @@ export class MockDaemon {
 		for (let i = 0; i < n; i++) {
 			const t = base + (n - i) * 7;
 			s.entries.push(makeUserEntry(idx++, t, `${USER_PROMPTS[i % USER_PROMPTS.length]} (${topic})`, s.profileName));
-			s.entries.push(makeAssistantEntry(idx++, t - 3, `${SHORT_REPLIES[(i + topic.length) % SHORT_REPLIES.length]}\n\nTopic: **${topic}**.`, i % 2 ? 'claude-opus-5-5' : undefined, i % 2 ? 'high' : undefined));
+			s.entries.push(makeAssistantEntry(idx++, t - 3, `${SHORT_REPLIES[(i + topic.length) % SHORT_REPLIES.length]}\n\nTopic: **${topic}**.`, i % 2 ? 'claude-opus-5-6' : undefined, i % 2 ? 'high' : undefined));
 		}
 	}
 
@@ -145,7 +145,7 @@ export class MockDaemon {
 		// --- the long, markdown-rich transcript session (opened in the screenshots)
 		const long = put(spa, tessyn, spa, {
 			name: 'Web client - SPA design', lastActivityMin: 4, favorite: true, hasDraft: false, profileName: WORK_PROFILE,
-			lastUsed: { modelId: 'claude-opus-5-5', effort: 'high', profileId: 'work', profileName: WORK_PROFILE },
+			lastUsed: { modelId: 'claude-opus-5-6', effort: 'high', profileId: 'work', profileName: WORK_PROFILE },
 			tags: [
 				{ kind: 'linearIssue', label: 'TES-142', url: 'https://linear.app/example/issue/TES-142', source: 'session' },
 				{ kind: 'gitHubPullRequest', label: 'tessyn#58', url: 'https://github.com/example/tessyn/pull/58', source: 'name' },
@@ -352,12 +352,12 @@ ${'const veryLongLine = 1; '.repeat(12)}
 			const t = 400 - round * 15;
 			push(makeUserEntry(0, t, round === 0 ? 'Design the web client for Tessyn. It must be mobile-first.' : USER_PROMPTS[round % USER_PROMPTS.length], WORK_PROFILE));
 			if (round % 7 === 3) push({ index: 0, timestamp: ago(t - 1), role: 'system', content: '[Tool: Read] docs/requirements.md' });
-			push(makeAssistantEntry(0, t - 2, round === 0 ? LONG_MARKDOWN : round === 5 ? WIDE_TABLE : SHORT_REPLIES[round % SHORT_REPLIES.length], 'claude-opus-5-5', 'high'));
+			push(makeAssistantEntry(0, t - 2, round === 0 ? LONG_MARKDOWN : round === 5 ? WIDE_TABLE : SHORT_REPLIES[round % SHORT_REPLIES.length], 'claude-opus-5-6', 'high'));
 			if (round === 10) push({ index: 0, timestamp: ago(t - 3), role: 'compaction', content: '' });
 			if (round === 12) push({ index: 0, timestamp: ago(t - 3), role: 'assistant', content: '   ' });
 		}
 		push(makeUserEntry(0, 9, 'What is left before we can ship?', WORK_PROFILE));
-		push(makeAssistantEntry(0, 4, 'Only the Playwright flows and the **service worker** are left. Everything else is in place.', 'claude-opus-5-5', 'high'));
+		push(makeAssistantEntry(0, 4, 'Only the Playwright flows and the **service worker** are left. Everything else is in place.', 'claude-opus-5-6', 'high'));
 	}
 
 	private addAttention(s: MockSession, kind: AttentionKind, title: string, body: string | undefined, options: string[], recommendation: string | undefined): AttentionItemDto {
@@ -475,7 +475,7 @@ ${'const veryLongLine = 1; '.repeat(12)}
 	}
 
 	private applyCompaction(s: MockSession): void {
-		s.entries = [{ index: 0, timestamp: new Date().toISOString(), role: 'compaction', content: '' }, makeAssistantEntry(1, 0, '**Summary of the conversation so far**\n\n- Designed the web client\n- Agreed on SSE', 'claude-opus-5-5', 'high')];
+		s.entries = [{ index: 0, timestamp: new Date().toISOString(), role: 'compaction', content: '' }, makeAssistantEntry(1, 0, '**Summary of the conversation so far**\n\n- Designed the web client\n- Agreed on SSE', 'claude-opus-5-6', 'high')];
 		s.epoch++;
 	}
 
@@ -510,7 +510,7 @@ ${'const veryLongLine = 1; '.repeat(12)}
 		if (!s || !s.running) return;
 		this.liveCount++;
 		this.appendEntry(s, {
-			timestamp: new Date().toISOString(), role: 'assistant', modelId: 'claude-opus-5-5', effort: 'medium',
+			timestamp: new Date().toISOString(), role: 'assistant', modelId: 'claude-opus-5-6', effort: 'medium',
 			content: `Import batch **#${this.liveCount}** finished: \`${(1200 + this.liveCount * 37)}\` rows, 0 errors.\n\n- warnings: ${this.liveCount % 3}\n- elapsed: ${(this.liveCount * 1.3).toFixed(1)} s`,
 		});
 	}
@@ -751,10 +751,10 @@ ${'const veryLongLine = 1; '.repeat(12)}
 			case 'catalog.get': return {
 				models: [
 					{ id: 'default', displayName: 'Default', engine: 'claude', efforts: CLAUDE_EFFORTS },
-					{ id: 'claude-opus-5-5', displayName: 'Opus 5.5', provider: 'anthropic', engine: 'claude', efforts: CLAUDE_EFFORTS },
-					{ id: 'claude-sonnet-5-5', displayName: 'Sonnet 5.5', provider: 'anthropic', engine: 'claude', efforts: CLAUDE_EFFORTS },
+					{ id: 'claude-opus-5-6', displayName: 'Opus 5.6', provider: 'anthropic', engine: 'claude', efforts: CLAUDE_EFFORTS },
+					{ id: 'claude-sonnet-5-6', displayName: 'Sonnet 5.6', provider: 'anthropic', engine: 'claude', efforts: CLAUDE_EFFORTS },
 					{ id: 'claude-haiku-5-5', displayName: 'Haiku 5.5', provider: 'anthropic', engine: 'claude', efforts: CLAUDE_EFFORTS },
-					{ id: 'claude-opus-5-5-1m', displayName: 'Opus 5.5 with the one million token extended context window (long context)', provider: 'anthropic', engine: 'claude', efforts: CLAUDE_EFFORTS },
+					{ id: 'claude-opus-5-6-1m', displayName: 'Opus 5.6 with the one million token extended context window (long context)', provider: 'anthropic', engine: 'claude', efforts: CLAUDE_EFFORTS },
 					{ id: 'gpt-6.2-luna', displayName: 'GPT-6.2-Luna', provider: 'openAI', engine: 'codex', efforts: [{ id: 'low', description: 'Fast responses' }, { id: 'medium', description: 'Balanced' }] },
 					{ id: 'gpt-6.2-sol', displayName: 'GPT-6.2-Sol', provider: 'openAI', engine: 'codex', isDefault: true, upgrade: 'gpt-6.3-sol',
 						efforts: [{ id: 'low', description: 'Fast responses' }, { id: 'medium', description: 'Balanced' }, { id: 'high', description: 'Deeper reasoning' }, { id: 'xhigh', description: 'Extra high reasoning' }] },

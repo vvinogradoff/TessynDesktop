@@ -11,7 +11,7 @@ namespace TessynDesktop.Tests.ApiModels.Routing;
 /// <remarks>Created by Claude</remarks>
 public sealed class ApiTurnTests : IDisposable
 {
-	private static readonly ClaudeModelInfo[] Catalog = [new("claude-sonnet-5-5", "sonnet", "Sonnet")];
+	private static readonly ClaudeModelInfo[] Catalog = [new("claude-sonnet-5-6", "sonnet", "Sonnet")];
 
 	private readonly ApiRouteEnv _env;
 	private readonly FakeProcessManagerForTurnService _process = new();
@@ -94,7 +94,7 @@ public sealed class ApiTurnTests : IDisposable
 	public async Task TC_AM_73_a_pick_of_a_deleted_model_in_a_turn_refuses_it_instead_of_running_on_the_sessions_own_settings()
 	{
 		Assert.True(_env.Registry.Delete(ApiRouteEnv.ModelId));
-		var node = Node("claude-sonnet-5-5");
+		var node = Node("claude-sonnet-5-6");
 
 		var result = await _sut.RunTurnAsync(node, "hello", TurnSource.Scheduled, new TurnOptionsModel(ModelId: ApiRouteEnv.ModelId));
 
@@ -159,7 +159,7 @@ public sealed class ApiTurnTests : IDisposable
 	{
 		CliAnswersWithCost(0.11);
 
-		var result = await _sut.RunTurnAsync(Node("claude-sonnet-5-5"), "hello", TurnSource.Scheduled);
+		var result = await _sut.RunTurnAsync(Node("claude-sonnet-5-6"), "hello", TurnSource.Scheduled);
 
 		Assert.Equal(0.11, result.CostUsd);
 		Assert.Equal((11, 22), (result.InputTokens, result.OutputTokens));

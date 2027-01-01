@@ -13,7 +13,7 @@ namespace TessynDesktop.Tests.ApiModels.Routing;
 public sealed class ModelRouteTests : IDisposable
 {
 	private const string OllamaId = "gemma4:26b";
-	private const string ClaudeId = "claude-sonnet-5-5";
+	private const string ClaudeId = "claude-sonnet-5-6";
 
 	private static readonly ClaudeModelInfo[] Catalog =
 	[

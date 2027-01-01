@@ -34,7 +34,7 @@ public sealed class WpfFocusSettingsBarE2ETests : IDisposable
 	public WpfFocusSettingsBarE2ETests()
 	{
 		Directory.CreateDirectory(_root);
-		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-5", "high")]);
+		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-6", "high")]);
 
 		var activity = new ActivityByNodeService();
 		var states = new SessionStateBuilder(_env.Registry, TestEngines.Claude(_env.Streaming), _env.Attention, activity, profiles: new PinnedProfileResolver("work", PinnedProfile));

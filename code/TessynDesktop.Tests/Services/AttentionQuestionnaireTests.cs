@@ -29,7 +29,7 @@ public sealed class AttentionQuestionnaireTests : IDisposable
 
 	public AttentionQuestionnaireTests()
 	{
-		_env.Models.Models = [new ClaudeModelInfo("claude-opus-5-5", "opus", "Opus 5.5")];
+		_env.Models.Models = [new ClaudeModelInfo("claude-opus-5-6", "opus", "Opus 5.6")];
 		_module      = new AttentionRpcModule(_env.Registry, _attention.Service, new AttentionReplyService(_attention.Service, _send), _env.Options, new SessionModelSettings(_env.Settings, _env.Models));
 		_drafts      = new DraftService(_draftDir);
 		_draftModule = new DraftRpcModule(_env.Registry, _drafts, _attention.Service);

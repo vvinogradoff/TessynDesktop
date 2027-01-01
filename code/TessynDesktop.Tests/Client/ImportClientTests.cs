@@ -153,13 +153,13 @@ public sealed class ImportClientTests : IDisposable
 		await using var client = NewClient();
 		await client.ConnectAsync();
 
-		var picked = await client.SchedulesAddAsync(_env.Session.NodeId, "wake", ScheduleKindDto.At, fireAtUtc: FireAt, profileId: "work", modelId: "claude-opus-5-5", effort: "high");
+		var picked = await client.SchedulesAddAsync(_env.Session.NodeId, "wake", ScheduleKindDto.At, fireAtUtc: FireAt, profileId: "work", modelId: "claude-opus-5-6", effort: "high");
 		var plain = await client.SchedulesAddAsync(_env.Session.NodeId, "tick", ScheduleKindDto.At, fireAtUtc: FireAt);
 		var listed = (await client.SchedulesListAsync(_env.Session.NodeId)).Schedules;
 
-		Assert.Equal(("work", "claude-opus-5-5", "high"), (picked.ProfileId, picked.ModelId, picked.Effort));
+		Assert.Equal(("work", "claude-opus-5-6", "high"), (picked.ProfileId, picked.ModelId, picked.Effort));
 		Assert.Equal((null, null, null), (plain.ProfileId, plain.ModelId, plain.Effort));
-		Assert.Equal(("work", "claude-opus-5-5", "high"), listed.Where(s => s.Id == picked.Id).Select(s => (s.ProfileId, s.ModelId, s.Effort)).Single());
+		Assert.Equal(("work", "claude-opus-5-6", "high"), listed.Where(s => s.Id == picked.Id).Select(s => (s.ProfileId, s.ModelId, s.Effort)).Single());
 	}
 
 	[Fact]

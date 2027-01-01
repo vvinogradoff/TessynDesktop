@@ -112,7 +112,7 @@ public sealed class SessionOptionsServiceTests : IDisposable
 	[Fact]
 	public async Task SetAsync_AResolverFailureOfAClaudeSession_StillFailsTheCall()
 	{
-		_session.ModelId      = "claude-sonnet-5-5";
+		_session.ModelId      = "claude-sonnet-5-6";
 		_session.IsAutoCommit = false;
 		_engine.Busy          = true;
 		var service = new SessionOptionsService(_env.Registry, _env.Settings, _engine, new RefusingSettingsResolver("no profile"), TestEngines.Claude(_streaming, _env.Settings), _turns);

@@ -39,9 +39,9 @@ public sealed class WpfTreeOperationsE2ETests : IDisposable
 		Directory.CreateDirectory(_root);
 
 		// proj: "Main session" and "With transcript" have a transcript file; "No transcript" has none; the group "Archive" is empty.
-		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-5", "high")]);
+		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-6", "high")]);
 		_withFile = _env.Registry.AddSession(_env.Directory, "With transcript");
-		_env.Files.Set(_withFile.FileName, [User("a question", 0), Assistant("an answer", 1, "claude-opus-5-5", "high")]);
+		_env.Files.Set(_withFile.FileName, [User("a question", 0), Assistant("an answer", 1, "claude-opus-5-6", "high")]);
 		_noFile = _env.Registry.AddSession(_env.Directory, "No transcript");
 		_archive = _env.Registry.AddGroup(_env.Directory, "Archive");
 		_beta = _env.Registry.AddGroup(_env.Directory, "Beta group");

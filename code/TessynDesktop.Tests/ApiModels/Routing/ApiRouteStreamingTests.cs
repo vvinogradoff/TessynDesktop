@@ -50,10 +50,10 @@ public sealed class ApiRouteStreamingTests : IDisposable
 	public async Task TC_AM_39_claude_to_api_to_another_api_to_local_each_restart_the_process_and_the_same_route_does_not()
 	{
 		// Claude.
-		Assert.True(_sut.EnsureStarted(NodeId, Params(ModelRoute.Anthropic, "claude-sonnet-5-5"), _ => { }));
+		Assert.True(_sut.EnsureStarted(NodeId, Params(ModelRoute.Anthropic, "claude-sonnet-5-6"), _ => { }));
 		await _cli.WaitForRunsAsync(1);
 		await SendOneTurn();
-		Assert.False(_sut.EnsureStarted(NodeId, Params(ModelRoute.Anthropic, "claude-sonnet-5-5"), _ => { }));
+		Assert.False(_sut.EnsureStarted(NodeId, Params(ModelRoute.Anthropic, "claude-sonnet-5-6"), _ => { }));
 		Assert.Single(_cli.Runs());
 
 		// Claude -> API.

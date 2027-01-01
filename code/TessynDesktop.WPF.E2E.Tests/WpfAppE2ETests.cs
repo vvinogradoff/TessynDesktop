@@ -34,7 +34,7 @@ public sealed class WpfAppE2ETests : IDisposable
 		// Seed: one directory with the main session (150 entries, so tail-first paging has an older page) and two more sessions.
 		var entries = new List<TessynDesktop.Models.SessionEntryModel>();
 		for (var i = 0; i < PagedEntryCount; i++)
-			entries.Add(i % 2 == 0 ? User($"question {i} with `code` and a [link](https://example.com/{i})", i) : Assistant($"**answer {i}**\n\n- one\n- two", i, "claude-opus-5-5", "high"));
+			entries.Add(i % 2 == 0 ? User($"question {i} with `code` and a [link](https://example.com/{i})", i) : Assistant($"**answer {i}**\n\n- one\n- two", i, "claude-opus-5-6", "high"));
 		_env.Files.Set(_env.Session.FileName, entries);
 		_env.Registry.AddSession(_env.Directory, "Second session");
 		_env.Registry.AddSession(_env.Directory, "Third session");

@@ -18,8 +18,8 @@ namespace TessynDesktop.Tests.Services;
 /// <remarks>Created by Claude</remarks>
 internal sealed class CreateSessionTestEnv : IDisposable
 {
-	public const string Opus   = "claude-opus-5-5";
-	public const string Sonnet = "claude-sonnet-5-5";
+	public const string Opus   = "claude-opus-5-6";
+	public const string Sonnet = "claude-sonnet-5-6";
 	public const string Haiku  = "claude-haiku-4-5-20251001";
 
 	public string Root { get; } = Path.Combine(Path.GetTempPath(), "cm_create_session_" + Path.GetRandomFileName());
@@ -48,7 +48,7 @@ internal sealed class CreateSessionTestEnv : IDisposable
 		Directory.CreateDirectory(ProfilesRoot);
 		Settings = new AppSettingsService(Root);
 		Registry = new SessionRegistry(Settings, Files, new FakeDirectoryLabelService(), new FakeClaudeSessionStatusService());
-		Models.Models = [new ClaudeModelInfo(Opus, "opus", "Opus 5.5"), new ClaudeModelInfo(Sonnet, "sonnet", "Sonnet 5.5"), new ClaudeModelInfo(Haiku, "haiku", "Haiku 4.5")];
+		Models.Models = [new ClaudeModelInfo(Opus, "opus", "Opus 5.6"), new ClaudeModelInfo(Sonnet, "sonnet", "Sonnet 5.6"), new ClaudeModelInfo(Haiku, "haiku", "Haiku 4.5")];
 		AddProfile("p1", "Account A");
 		AddProfile("p2", "Account B");
 

@@ -20,7 +20,7 @@ public sealed class AttentionRpcModuleTests : IDisposable
 
 	public AttentionRpcModuleTests()
 	{
-		_env.Models.Models = [new ClaudeModelInfo("claude-opus-5-5", "opus", "Opus 5.5")];
+		_env.Models.Models = [new ClaudeModelInfo("claude-opus-5-6", "opus", "Opus 5.6")];
 		_module = new AttentionRpcModule(_env.Registry, _attention.Service, new AttentionReplyService(_attention.Service, _send), _env.Options, new SessionModelSettings(_env.Settings, _env.Models));
 	}
 
@@ -180,9 +180,9 @@ public sealed class AttentionRpcModuleTests : IDisposable
 		_env.Settings.Settings.Profiles.Add(new ClaudeProfileModel { ProfileId = "p1", DisplayName = "Work" });
 
 		await Call("attention.reply",
-			$"\"answers\":[{{\"itemId\":\"{item.Id}\",\"text\":\"a\"}}],\"modelId\":\"claude-opus-5-5\",\"effort\":\"low\",\"profileId\":\"p1\"");
+			$"\"answers\":[{{\"itemId\":\"{item.Id}\",\"text\":\"a\"}}],\"modelId\":\"claude-opus-5-6\",\"effort\":\"low\",\"profileId\":\"p1\"");
 
-		Assert.Equal(new TurnOptionsModel("claude-opus-5-5", "low", "Work"), _send.Sends.Single().Options);
+		Assert.Equal(new TurnOptionsModel("claude-opus-5-6", "low", "Work"), _send.Sends.Single().Options);
 	}
 
 	[Fact]
@@ -263,9 +263,9 @@ public sealed class AttentionRpcModuleTests : IDisposable
 	{
 		var ask = Post("Which way?");
 
-		await Call("attention.reply", $"\"answers\":[{{\"itemId\":\"{ask.Id}\",\"text\":\"left\"}}],\"modelId\":\"claude-opus-5-5\",\"effort\":\"max\"");
+		await Call("attention.reply", $"\"answers\":[{{\"itemId\":\"{ask.Id}\",\"text\":\"left\"}}],\"modelId\":\"claude-opus-5-6\",\"effort\":\"max\"");
 
-		Assert.Equal(("claude-opus-5-5", "max"), (Node.ModelId, Node.Effort));
+		Assert.Equal(("claude-opus-5-6", "max"), (Node.ModelId, Node.Effort));
 	}
 
 	[Fact]

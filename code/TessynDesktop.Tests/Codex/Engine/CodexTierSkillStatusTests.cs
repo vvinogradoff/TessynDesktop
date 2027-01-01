@@ -49,7 +49,7 @@ public sealed class CodexTierSkillStatusTests : IAsyncLifetime
 
 		var byDomain = await policy.CheckWorkerModelAsync(opus, "gpt-x-sol", default);
 		Assert.Equal(ReachRefusal.Domain, byDomain.Refusal);
-		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-5' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).", byDomain.Message);
+		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-6' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).", byDomain.Message);
 		Assert.Equal(ReachRefusal.Domain, (await policy.CheckWorkerModelAsync(sol, FixedClaudeModels.Sonnet, default)).Refusal);
 		Assert.Equal(ReachRefusal.Domain, (await policy.CheckWorkerModelAsync(sol, FixedClaudeModels.Opus, default)).Refusal);
 		Assert.True((await policy.CheckWorkerModelAsync(sol, "gpt-x-luna", default)).Allowed);
@@ -64,7 +64,7 @@ public sealed class CodexTierSkillStatusTests : IAsyncLifetime
 		Assert.True((await policy.CheckWorkerModelAsync(sonnet, "gpt-x-sol", default)).Allowed);
 		var tier = await policy.CheckWorkerModelAsync(sonnet, "gpt-x-astra", default);
 		Assert.Equal(ReachRefusal.Tier, tier.Refusal);
-		Assert.Equal("Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-5', requested: 'gpt-x-astra'.", tier.Message);
+		Assert.Equal("Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-6', requested: 'gpt-x-astra'.", tier.Message);
 		Assert.True((await policy.CheckWorkerModelAsync(sol, FixedClaudeModels.Sonnet, default)).Allowed);
 		Assert.Equal(ReachRefusal.Tier, (await policy.CheckWorkerModelAsync(sol, FixedClaudeModels.Opus, default)).Refusal);
 	}

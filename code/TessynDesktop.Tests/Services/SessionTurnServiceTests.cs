@@ -842,11 +842,11 @@ public sealed class SessionTurnServiceTests : IDisposable
 	{
 		EmitOneAnswer();
 		var node = MakeNode();
-		node.ModelId = "claude-sonnet-5-5";
+		node.ModelId = "claude-sonnet-5-6";
 
 		await _sut.RunTurnAsync(node, "hello", TurnSource.Web, turnOptions: null);
 
-		Assert.Equal("claude-sonnet-5-5", _processManager.Spawns[0].model);
+		Assert.Equal("claude-sonnet-5-6", _processManager.Spawns[0].model);
 		Assert.Null(_processManager.Spawns[0].effort);
 	}
 
@@ -855,13 +855,13 @@ public sealed class SessionTurnServiceTests : IDisposable
 	{
 		EmitOneAnswer();
 		var node = MakeNode();
-		node.ModelId = "claude-sonnet-5-5";
+		node.ModelId = "claude-sonnet-5-6";
 
-		await _sut.RunTurnAsync(node, "hello", TurnSource.Web, new TurnOptionsModel(ModelId: "claude-opus-5-5"));
+		await _sut.RunTurnAsync(node, "hello", TurnSource.Web, new TurnOptionsModel(ModelId: "claude-opus-5-6"));
 
-		Assert.Equal("claude-opus-5-5", _processManager.Spawns[0].model);
+		Assert.Equal("claude-opus-5-6", _processManager.Spawns[0].model);
 		var assistants = _fileService.AppendDetails.Where(d => d.role == Constants.SessionFile.RoleAssistant).ToList();
-		Assert.Equal("claude-opus-5-5", assistants[0].modelId);
+		Assert.Equal("claude-opus-5-6", assistants[0].modelId);
 		Assert.Null(assistants[1].modelId);
 		Assert.Null(assistants[1].effort);
 	}
@@ -871,7 +871,7 @@ public sealed class SessionTurnServiceTests : IDisposable
 	{
 		EmitOneAnswer();
 		var node = MakeNode();
-		node.ModelId = "claude-sonnet-5-5";
+		node.ModelId = "claude-sonnet-5-6";
 
 		await _sut.RunTurnAsync(node, "hello", TurnSource.Web, new TurnOptionsModel(ModelId: "default"));
 
@@ -1073,7 +1073,7 @@ public sealed class SessionTurnServiceTests : IDisposable
 			return Task.CompletedTask;
 		};
 
-		await _sut.RunTurnAsync(MakeNode(), "hello", TurnSource.Web, new TurnOptionsModel("claude-opus-5-5", "high", "Home"));
+		await _sut.RunTurnAsync(MakeNode(), "hello", TurnSource.Web, new TurnOptionsModel("claude-opus-5-6", "high", "Home"));
 
 		Assert.Empty(_processManager.Calls);
 		Assert.Single(_streamingManager.SendTurnCalls);
@@ -1136,20 +1136,20 @@ public sealed class SessionTurnServiceTests : IDisposable
 	{
 		EmitOneAnswer();
 		var node = MakeNode();
-		node.ModelId = "claude-sonnet-5-5";
+		node.ModelId = "claude-sonnet-5-6";
 		node.Effort  = "max";
 
 		await _sut.RunTurnAsync(node, "hello", TurnSource.Scheduled);
 
-		Assert.Equal(("claude-sonnet-5-5", "max"), (_processManager.Spawns[0].model, _processManager.Spawns[0].effort));
-		Assert.Equal(("claude-sonnet-5-5", "max"), (FirstAssistant().modelId, FirstAssistant().effort));
+		Assert.Equal(("claude-sonnet-5-6", "max"), (_processManager.Spawns[0].model, _processManager.Spawns[0].effort));
+		Assert.Equal(("claude-sonnet-5-6", "max"), (FirstAssistant().modelId, FirstAssistant().effort));
 	}
 
 	[Fact]
 	public async Task HeadlessTurn_SessionDefaultModel_NoFlagDespiteAnAppModel()
 	{
 		EmitOneAnswer();
-		_appSettings.Settings.SelectedModelId = "claude-opus-5-5";
+		_appSettings.Settings.SelectedModelId = "claude-opus-5-6";
 		var node = MakeNode();
 		node.ModelId = "default";
 
