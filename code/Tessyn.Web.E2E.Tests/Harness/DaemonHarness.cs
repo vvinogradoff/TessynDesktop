@@ -161,6 +161,8 @@ public sealed class DaemonHarness : IDisposable
 		s.AddSingleton<ISessionCompactionService, SessionCompactionService>();
 		s.AddSingleton<IAgentMcpServer, FakeAgentMcpServer>();
 		s.AddSingleton<ITelegramBridgeService, FakeTelegramBridge>();
+		s.AddTransient(sp => new ScheduleAlertService(sp.GetRequiredService<IAttentionService>(), sp.GetRequiredService<ISessionRegistry>(),
+			new Lazy<IUserMessageChannels>(sp.GetRequiredService<IUserMessageChannels>)));
 		s.AddSingleton<ISchedulerService, SchedulerService>();
 		s.AddSingleton(sp => new Lazy<ISessionTurnService>(sp.GetRequiredService<ISessionTurnService>));
 		s.AddSingleton(sp => new Lazy<IAgentMcpServer>(sp.GetRequiredService<IAgentMcpServer>));

@@ -60,14 +60,14 @@ public sealed class ScheduleApiServiceTests : IDisposable
 	}
 
 	[Fact]
-	public void ACronSchedule_GetsItsFirstFireTime_AndTheDefaultLimitOfTheAgentTools()
+	public void ACronSchedule_GetsItsFirstFireTime_AndNoLimit()
 	{
 		var added = _sut.Add(new ScheduleAddRequestModel(_session.NodeId, "tick", "cron", null, " */5 * * * * ", null, null, null));
 
 		Assert.Equal(ScheduleKindDto.Cron, added.Kind);
 		Assert.Equal("*/5 * * * *", added.Cron);
 		Assert.NotNull(added.FireAtUtc);
-		Assert.Equal(Constants.Agent.MaxTurnsPerLoop, added.MaxFires);
+		Assert.Equal(0, added.MaxFires);   // FR.14.16: no default limit
 	}
 
 	[Fact]

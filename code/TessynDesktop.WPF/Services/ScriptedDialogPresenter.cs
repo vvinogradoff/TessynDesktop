@@ -26,8 +26,9 @@ public sealed class ScriptedDialogPresenter : IDialogPresenter
 		lock (_script)
 			step = _script.Count > 0 ? _script.Dequeue() : null;
 
-		// FR.36.7: a Choice dialog's message (the close guard names the unsaved sections) is part of the line; a Key dialog's is never logged and an Input or Confirm line stays as it was.
-		if (dialog.Kind == DialogKind.Choice)
+		// FR.36.7, FR.14.18: the message of a Choice dialog (the close guard names the unsaved sections) and of a Confirm dialog (the delete lists the schedules) is part of
+		// the line; a Key dialog's is never logged and an Input line stays as it was.
+		if (dialog.Kind is DialogKind.Choice or DialogKind.Confirm)
 			_logger.LogInformation("Test window: dialog '{Title}' ({Kind}) answered with {Step}; message: {Message}", dialog.Title, dialog.Kind, Loggable(step), dialog.Message);
 		else
 			_logger.LogInformation("Test window: dialog '{Title}' ({Kind}) answered with {Step}", dialog.Title, dialog.Kind, Loggable(step));

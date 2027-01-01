@@ -34,6 +34,12 @@ public sealed class ResumedTurnRouter : IResumedTurnRouter
 	public async Task OnResumedTurnCompletedAsync(TurnJournalRecordModel original, TurnResultModel result, CancellationToken ct)
 	{
 		var origin = original.Origin;
+		if (origin.Kind is TurnJournalKind.Schedule or TurnJournalKind.MailboxDelivery or TurnJournalKind.ElevatedOutcome)
+		{
+			_scheduler.Value.CompleteResumedRun(original, result);
+			return;
+		}
+
 		if (string.IsNullOrEmpty(origin.SupervisorNodeId))
 			return;
 

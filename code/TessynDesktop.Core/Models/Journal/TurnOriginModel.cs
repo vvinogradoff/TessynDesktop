@@ -33,6 +33,9 @@ public sealed class TurnOriginModel
 	/// <summary>For a pipeline item: the <c>outputFormat</c> of the last stage.</summary>
 	public string? PipelineOutputFormat { get; set; }
 
+	/// <summary>The schedules or deliveries this turn runs, as they were when it started (FR.14.17); null in records written before this field and for other turns.</summary>
+	public List<ScheduleModel>? Schedules { get; set; }
+
 	/// <summary>How often the turn was resumed already (0 for an original turn). The recovery service sets it on the origin it hands to the resumed turn; the journal stores it as the record's attempt (A11.Q3).</summary>
 	public int ResumeAttempt { get; set; }
 
@@ -50,6 +53,7 @@ public sealed class TurnOriginModel
 		Note                    = Note,
 		PipelineRemainingStages = PipelineRemainingStages == null ? null : [.. PipelineRemainingStages],
 		PipelineOutputFormat    = PipelineOutputFormat,
+		Schedules               = Schedules == null ? null : [.. Schedules],
 		ResumeAttempt           = resumeAttempt,
 		ResumeConversationId    = resumeConversationId,
 	};

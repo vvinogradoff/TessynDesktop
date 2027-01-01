@@ -45,6 +45,8 @@ public sealed class SessionRegistry : ISessionRegistry
 
     public IReadOnlyList<DirectoryNodeModel> Directories => _appSettings.Settings.Tree;
 
+    public bool IsLoaded { get; private set; }
+
     public SessionRegistry(
         IAppSettingsService appSettings,
         ISessionFileService fileService,
@@ -76,6 +78,7 @@ public sealed class SessionRegistry : ISessionRegistry
                 _appSettings.Save();
         }
 
+        IsLoaded = true;
         Raise(new TreeChangedEventArgs { Kind = TreeChangeKind.Reloaded });
         _log.Debug("SessionRegistry loaded {DirCount} directories", _appSettings.Settings.Tree.Count);
     }

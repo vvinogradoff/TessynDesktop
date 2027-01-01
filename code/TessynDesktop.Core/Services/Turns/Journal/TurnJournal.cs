@@ -23,6 +23,12 @@ public sealed class TurnJournal : ITurnJournal
 	private readonly ILogger _log;
 	private readonly JsonSidecarFile _file = new();
 
+	// The records are written with enum names (JsonSidecarFile), also for the enums of a journaled schedule that carry no converter of their own.
+	private static readonly System.Text.Json.JsonSerializerOptions ReadOptions = new()
+	{
+		Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+	};
+
 	private readonly object _gate = new();
 	private readonly Dictionary<string, TurnJournalRecordModel> _current = new(StringComparer.Ordinal);
 	private readonly List<Entry> _live = [];
@@ -34,6 +40,12 @@ public sealed class TurnJournal : ITurnJournal
 
 	/// <summary>True while either freeze protects this run's records.</summary>
 	private bool Frozen => _permanentFreeze || _sessionEndFreeze;
+
+	/// <inheritdoc />
+	public bool IsFrozen
+	{
+		get { lock (_gate) return Frozen; }
+	}
 
 	/// <param name="rootDir">The journal folder; null = <c>&lt;data root&gt;\turn-journal</c>.</param>
 	/// <param name="clock">The clock of the time stamps; null = the system clock.</param>
@@ -172,7 +184,7 @@ public sealed class TurnJournal : ITurnJournal
 				TurnJournalRecordModel? record;
 				try
 				{
-					record = System.Text.Json.JsonSerializer.Deserialize<TurnJournalRecordModel>(File.ReadAllText(path));
+					record = System.Text.Json.JsonSerializer.Deserialize<TurnJournalRecordModel>(File.ReadAllText(path), ReadOptions);
 					if (record == null || string.IsNullOrEmpty(record.TurnId))
 						throw new System.Text.Json.JsonException("The record has no turn id.");
 				}

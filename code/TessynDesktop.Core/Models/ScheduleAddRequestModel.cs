@@ -10,7 +10,7 @@ namespace TessynDesktop.Models;
 /// <param name="Cron">The cron expression of a cron schedule.</param>
 /// <param name="MissedFire">"fireOnce" (default) or "skip".</param>
 /// <param name="Note">A human note.</param>
-/// <param name="MaxFires">The most fires of a cron schedule; omitted = the default of the agent tools.</param>
+/// <param name="MaxFires">The most fires of a cron schedule; omitted or 0 = no limit.</param>
 /// <param name="ProfileId">Optional: the profile picked at scheduling time (<c>"default"</c> or a profile id); the turn runs on it when the schedule fires (A14).</param>
 /// <param name="ModelId">Optional: the model picked at scheduling time.</param>
 /// <param name="Effort">Optional: the effort picked at scheduling time.</param>

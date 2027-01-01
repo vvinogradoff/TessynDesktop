@@ -404,6 +404,28 @@ public sealed class TelegramBridgeService : ITelegramBridgeService
 		}
 	}
 
+	/// <inheritdoc />
+	public async Task<bool> NotifyChatAsync(string message)
+	{
+		if (!_appSettings.Settings.TelegramEnabled)
+			return false;
+
+		try
+		{
+			var handle = _appSettings.Settings.TelegramMentionHandle;
+			var text = string.IsNullOrWhiteSpace(handle) ? message : $"{handle} {message}";
+			if (text.Length > Constants.Telegram.MaxMessageLength)
+				text = text[..Constants.Telegram.MaxMessageLength];
+			await _client.SendMessageAsync(_appSettings.Settings.TelegramChatId, text, null, disableNotification: false);
+			return true;
+		}
+		catch (Exception ex)
+		{
+			_log.Warning(ex, "TelegramBridgeService: NotifyChatAsync failed");
+			return false;
+		}
+	}
+
 	// ── Universal I/O mirror (FR.21.9) ──────────────────────────────────────────
 
 	private void OnEntryAppended(object? sender, SessionEntryAppendedEventArgs e)

@@ -43,4 +43,31 @@ public sealed class UserMessageChannels(ITelegramBridgeService telegramBridge, I
 
 		return channels;
 	}
+
+	/// <inheritdoc />
+	public async Task<IReadOnlyList<string>> NotifyWithoutSessionAsync(string title, string message)
+	{
+		var channels = new List<string>();
+		try
+		{
+			if (await telegramBridge.NotifyChatAsync($"{title}\n{message}"))
+				channels.Add(Constants.Attention.ChannelTelegram);
+		}
+		catch (Exception ex)
+		{
+			_log.Warning(ex, "User notification: Telegram channel failed");
+		}
+
+		try
+		{
+			if (await Task.Run(() => notifications.ShowUserNotification(string.Empty, title, message)).ConfigureAwait(false))
+				channels.Add(Constants.Attention.ChannelDesktop);
+		}
+		catch (Exception ex)
+		{
+			_log.Warning(ex, "User notification: desktop channel failed");
+		}
+
+		return channels;
+	}
 }

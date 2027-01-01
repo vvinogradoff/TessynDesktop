@@ -20,13 +20,15 @@ internal sealed class TreeMutationWireEnv : IDisposable
 {
 	public TurnWireEnv Turn { get; } = new();
 	public FakeDirectoryGitOrigins Origins { get; } = new();
+	public SchedulerService Scheduler { get; }
 	public TdcpDispatcher Dispatcher { get; }
 	public TdcpTestHost Host { get; }
 
 	public TreeMutationWireEnv(bool withServices = true)
 	{
 		var labels   = new FakeDirectoryLabelService();
-		var tree     = new TreeMutationService(Turn.Registry, Turn.Settings, labels, Origins);
+		Scheduler    = new SchedulerService(Turn.Settings, new FakeTurnService(), Turn.Registry);   // never started: nothing fires
+		var tree     = new TreeMutationService(Turn.Registry, Turn.Settings, labels, Origins, scheduler: Scheduler, sessionFiles: Turn.Files);
 		var resolver = new TurnSettingsResolver(Turn.Settings, Turn.Turns, Turn.ProfileService, Turn.Models, new ProfileLabelService(Turn.ProfileService, Turn.Settings));
 		var options  = new SessionOptionsService(Turn.Registry, Turn.Settings, Turn.Engine, resolver, TestEngines.Claude(Turn.Streaming, Turn.Settings), Turn.Turns);
 		var local    = new LocalToolsService(Turn.Registry, Turn.Settings);

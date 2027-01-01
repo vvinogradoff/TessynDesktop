@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using TessynDesktop.Client;
 using TessynDesktop.Models.Remote;
@@ -18,14 +19,16 @@ public sealed class TreeOperations
 	private readonly IDialogService _dialogs;
 	private readonly IFolderPicker _folders;
 	private readonly ILogger<TreeOperations> _logger;
+	private readonly TimeZoneInfo _zone;
 	private TreeViewModel? _tree;
 
 	private int _busy;
 	private string? _dragSourceId;
 	private Task<HashSet<string>>? _dragTargets;
 
-	public TreeOperations(ITessynClient client, IDialogService dialogs, IFolderPicker folders, ILogger<TreeOperations> logger)
+	public TreeOperations(ITessynClient client, IDialogService dialogs, IFolderPicker folders, ILogger<TreeOperations> logger, TimeZoneInfo? zone = null)
 	{
+		_zone = zone ?? TimeZoneInfo.Local;
 		_client = client;
 		_dialogs = dialogs;
 		_folders = folders;
@@ -166,20 +169,26 @@ public sealed class TreeOperations
 		{
 			var result = await _client.TreeDeleteNodeAsync(node.Id, force: false);
 			if (!result.Deleted)
-				result = await DeleteBlockedAsync(node, result.BlockedBy);
+				result = await DeleteBlockedAsync(node, result);
 
 			if (result.Deleted)
 				await RefreshAsync();
 		});
 	}
 
-	private async Task<TreeDeleteResult> DeleteBlockedAsync(TreeNodeViewModel node, string? blockedBy)
+	private async Task<TreeDeleteResult> DeleteBlockedAsync(TreeNodeViewModel node, TreeDeleteResult refused)
 	{
-		var refused = new TreeDeleteResult(false, blockedBy);
+		var blockedBy = refused.BlockedBy;
 		switch (blockedBy)
 		{
-			case RemoteProtocol.TreeMutation.BlockedBy.SessionFile or RemoteProtocol.TreeMutation.BlockedBy.Workers:
-				var message = string.Format(blockedBy == RemoteProtocol.TreeMutation.BlockedBy.Workers ? TreeTexts.BlockedWorkers : TreeTexts.BlockedSessionFile, node.Label);
+			case RemoteProtocol.TreeMutation.BlockedBy.SessionFile or RemoteProtocol.TreeMutation.BlockedBy.Workers or RemoteProtocol.TreeMutation.BlockedBy.Schedules:
+				var text = blockedBy switch
+				{
+					RemoteProtocol.TreeMutation.BlockedBy.Workers => TreeTexts.BlockedWorkers,
+					RemoteProtocol.TreeMutation.BlockedBy.Schedules => TreeTexts.BlockedSchedules,
+					_ => TreeTexts.BlockedSessionFile,
+				};
+				var message = string.Format(text, node.Label) + ScheduleList(refused.Schedules);
 				var confirmed = await _dialogs.ConfirmAsync(new ConfirmDialogRequest(TreeTexts.DeleteTitle, message, TreeTexts.DeleteButton, IsDestructive: true));
 				return confirmed ? await _client.TreeDeleteNodeAsync(node.Id, force: true) : refused;
 			case RemoteProtocol.TreeMutation.BlockedBy.Running:
@@ -192,6 +201,35 @@ public sealed class TreeOperations
 				await ShowAsync(TreeTexts.DeleteTitle, string.Format(TreeTexts.BlockedUnknown, node.Label, blockedBy ?? "no reason given"));
 				return refused;
 		}
+	}
+
+	/// <summary>FR.14.18: the part of the delete confirmation that names the schedules which go with the session; empty when there are none.</summary>
+	private string ScheduleList(IReadOnlyList<TreeDeleteScheduleDto>? schedules)
+	{
+		if (schedules is not { Count: > 0 })
+			return string.Empty;
+
+		var lines = new List<string> { string.Format(TreeTexts.SchedulesRemoved, schedules.Count) };
+		lines.AddRange(schedules.Take(TreeTexts.SchedulesListed).Select(ScheduleLine));
+		if (schedules.Count > TreeTexts.SchedulesListed)
+			lines.Add(string.Format(TreeTexts.SchedulesMore, schedules.Count - TreeTexts.SchedulesListed));
+
+		// A blank line parts the list from the question above it.
+		return "\n\n" + string.Join('\n', lines);
+	}
+
+	private string ScheduleLine(TreeDeleteScheduleDto schedule)
+	{
+		var note = schedule.Note.Split('\n', 2)[0].Trim();
+		if (note.Length == 0)
+			note = schedule.Kind == ScheduleKindDto.Cron ? Constants.Schedules.CronLabel : Constants.Schedules.ScheduledLabel;
+		else if (note.Length > Constants.Schedules.PromptPreviewLength)
+			note = note[..Constants.Schedules.PromptPreviewLength] + "…";
+
+		var when = schedule.NextRunUtc is { } at
+			? TimeZoneInfo.ConvertTime(at, _zone).ToString(Constants.Schedules.TimeFormat, CultureInfo.InvariantCulture)
+			: Constants.Schedules.NoTime;
+		return string.Format(TreeTexts.ScheduleLine, note, when);
 	}
 
 	/// <summary>"Move to…": lists the places the daemon allows (the git-origin rule) and moves the session to the chosen one.</summary>

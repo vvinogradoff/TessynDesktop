@@ -38,4 +38,7 @@ public interface ITelegramBridgeService
 	/// failed — callers that need feedback (e.g. the notify_user tool) can report that to the caller.
 	/// </summary>
 	Task<bool> NotifyAsync(string nodeId, string message);
+
+	/// <summary>The same for a message that belongs to no session: sent to the chat itself, outside any topic. False when disabled or the send failed.</summary>
+	Task<bool> NotifyChatAsync(string message) => Task.FromResult(false);
 }
