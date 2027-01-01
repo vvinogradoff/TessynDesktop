@@ -80,19 +80,7 @@ public sealed class WpfElevatedRunE2ETests : IDisposable
 		return false;
 	}
 
-	private async Task<string?> WaitForOutcomeAsync(string nodeId, string runId)
-	{
-		var deadline = DateTime.UtcNow + StepTimeout;
-		while (DateTime.UtcNow < deadline)
-		{
-			if (_env.OutcomeFor(nodeId, runId) is { } text)
-				return text;
-
-			await Task.Delay(200);
-		}
-
-		return null;
-	}
+	private Task<string?> WaitForOutcomeAsync(string nodeId, string runId) => _env.WaitForOutcomeAsync(nodeId, runId, StepTimeout);
 
 	private void AssertNoErrors()
 	{

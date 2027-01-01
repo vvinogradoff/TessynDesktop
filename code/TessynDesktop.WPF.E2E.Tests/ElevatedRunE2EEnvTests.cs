@@ -50,15 +50,29 @@ public sealed class ElevatedRunE2EEnvTests : IDisposable
 		Assert.NotNull(done);
 		Assert.Equal(3, done.ExitCode);
 
-		var outcome = _env.OutcomeFor(_env.Lead.NodeId, id);
+		var outcome = await _env.WaitForOutcomeAsync(_env.Lead.NodeId, id, TimeSpan.FromSeconds(30));
 		Assert.NotNull(outcome);
 		Assert.Contains($"[Elevated run {id} completed]", outcome);
 		Assert.Contains("Exit code: 3", outcome);
 		Assert.Contains("hi", outcome);
 
+		// The change event follows the outcome and still has to cross the connection.
+		bool Completed(RemoteNotification n) => n.TryGetElevatedChanged(out var p) && p.RequestId == id && p.Status == ElevatedRunStatus.Completed;
+		var deadline = DateTime.UtcNow.AddSeconds(30);
+		while (DateTime.UtcNow < deadline)
+		{
+			lock (changes)
+			{
+				if (changes.Any(Completed))
+					break;
+			}
+
+			await Task.Delay(100);
+		}
+
 		lock (changes)
 		{
-			Assert.Contains(changes, n => n.TryGetElevatedChanged(out var p) && p.RequestId == id && p.Status == ElevatedRunStatus.Completed);
+			Assert.Contains(changes, Completed);
 			Assert.Contains(changes, n => n.Method == RemoteProtocol.Events.AttentionChanged);
 		}
 	}
