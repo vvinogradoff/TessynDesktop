@@ -599,10 +599,10 @@ public sealed class SettingsIntegrationsTests
 		Assert.Equal("https://other.example.com", web.Url);
 	}
 
-	// ---- Web access: the public site (FR.37.33)
+	// ---- Web access: the public site (FR.38.33)
 
 	[Fact]
-	public async Task Web_FR3733_WithNothingConfigured_OffersThePublicSite_WhichAloneIsNothingToSave()
+	public async Task Web_FR3833_WithNothingConfigured_OffersThePublicSite_WhichAloneIsNothingToSave()
 	{
 		var web = NewWeb();
 
@@ -618,7 +618,7 @@ public sealed class SettingsIntegrationsTests
 	[InlineData("https://tessyn.example.com", false)]
 	[InlineData("https://tessyn.example.com", true)]
 	[InlineData(null, true)]
-	public async Task Web_FR3733_WithAnAddressOrATokenStored_OffersNothing(string? storedUrl, bool hasToken)
+	public async Task Web_FR3833_WithAnAddressOrATokenStored_OffersNothing(string? storedUrl, bool hasToken)
 	{
 		_client.RelayStatus = new RelayStatusDto(false, RelayStateDto.Disabled, storedUrl, hasToken, DateTimeOffset.UnixEpoch);
 		var web = NewWeb();
@@ -629,7 +629,7 @@ public sealed class SettingsIntegrationsTests
 	}
 
 	[Fact]
-	public async Task Web_FR3733_ARefresh_DoesNotTakeTheOfferedAddressForTyping()
+	public async Task Web_FR3833_ARefresh_DoesNotTakeTheOfferedAddressForTyping()
 	{
 		var web = NewWeb();
 		await web.InitializeAsync();
@@ -642,7 +642,7 @@ public sealed class SettingsIntegrationsTests
 	}
 
 	[Fact]
-	public async Task Web_FR3733_ATypedToken_SavesTheOfferedAddressWithIt()
+	public async Task Web_FR3833_ATypedToken_SavesTheOfferedAddressWithIt()
 	{
 		var web = NewWeb();
 		await web.InitializeAsync();
@@ -656,7 +656,7 @@ public sealed class SettingsIntegrationsTests
 	}
 
 	[Fact]
-	public async Task Web_FR3733_SwitchingOnWithATypedToken_SavesTheOfferedAddress()
+	public async Task Web_FR3833_SwitchingOnWithATypedToken_SavesTheOfferedAddress()
 	{
 		var web = NewWeb();
 		await web.InitializeAsync();
@@ -669,7 +669,7 @@ public sealed class SettingsIntegrationsTests
 	}
 
 	[Fact]
-	public void Web_FR3733_TheLink_OpensTheRegistrationPageInTheBrowser()
+	public void Web_FR3833_TheLink_OpensTheRegistrationPageInTheBrowser()
 	{
 		var browser = new FakeSystemUrlLauncher();
 		var web = new WebAccessSectionViewModel(_client, NullLogger<WebAccessSectionViewModel>.Instance, browser);

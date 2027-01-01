@@ -6,7 +6,7 @@ using Tessyn.Web.Tests.Support;
 
 namespace Tessyn.Web.Tests;
 
-/// <summary>The limits for people (FR.37.12, contract section 5).</summary>
+/// <summary>The limits for people (FR.38.12, contract section 5).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AccountLimitTests
 {

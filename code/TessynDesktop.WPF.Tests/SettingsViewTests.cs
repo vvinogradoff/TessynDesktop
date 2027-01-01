@@ -193,7 +193,7 @@ public sealed class SettingsViewTests
 	}
 
 	[Fact]
-	public async Task FR3733_TheWebAccessTab_NamesTheSiteAboveTheAddress_WithALink_AndOffersIt()
+	public async Task FR3833_TheWebAccessTab_NamesTheSiteAboveTheAddress_WithALink_AndOffersIt()
 	{
 		var settings = await LoadedSettingsAsync(new FakeTessynClient().AnnouncingSettings());
 

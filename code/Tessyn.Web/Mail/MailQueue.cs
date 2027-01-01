@@ -5,7 +5,7 @@ using Tessyn.Web.Hosting;
 namespace Tessyn.Web.Mail;
 
 /// <summary>
-/// Sends the mails one at a time in the background (FR.37.42), so that no request waits for, or learns anything from, the mail server.
+/// Sends the mails one at a time in the background (FR.38.42), so that no request waits for, or learns anything from, the mail server.
 /// A failed mail is tried again after the delays in <see cref="Constants.Mail.RetryDelays"/> and then dropped. Mails still waiting when the server
 /// stops are lost; only the administrator's notice is made again at the next start.
 /// </summary>

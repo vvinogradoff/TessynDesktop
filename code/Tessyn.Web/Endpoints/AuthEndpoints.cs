@@ -75,7 +75,7 @@ public static class AuthEndpoints
 
 		throttle.Succeed(decision.Attempt!);
 
-		// Only someone who knows the password learns where the account stands, and a refusal looks like "still waiting" (FR.37.06).
+		// Only someone who knows the password learns where the account stands, and a refusal looks like "still waiting" (FR.38.06).
 		if (account.Status != AccountStatus.Approved)
 			return account.Status == AccountStatus.Suspended
 				? ErrorResults.Error(StatusCodes.Status403Forbidden, Constants.Auth.SuspendedMessage, Constants.ErrorCodes.Suspended)

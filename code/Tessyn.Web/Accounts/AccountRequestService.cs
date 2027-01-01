@@ -7,7 +7,7 @@ namespace Tessyn.Web.Accounts;
 
 /// <summary>
 /// What a registration or a password request does once the answer has gone out. Everything that depends on whether the address has an account
-/// happens here and nowhere else (FR.37.02). Runs one job at a time.
+/// happens here and nowhere else (FR.38.02). Runs one job at a time.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AccountRequestService

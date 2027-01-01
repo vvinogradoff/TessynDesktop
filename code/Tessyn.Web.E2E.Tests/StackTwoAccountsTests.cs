@@ -7,7 +7,7 @@ using TessynDesktop.Services;
 
 namespace Tessyn.Web.E2E.Tests;
 
-/// <summary>Two real desktops behind one server, one per account: each works as usual and nothing crosses (FR.37.21).</summary>
+/// <summary>Two real desktops behind one server, one per account: each works as usual and nothing crosses (FR.38.21).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class StackTwoAccountsTests
 {

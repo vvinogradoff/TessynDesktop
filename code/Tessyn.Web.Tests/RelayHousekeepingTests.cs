@@ -6,7 +6,7 @@ using Tessyn.Web.Tests.Support;
 
 namespace Tessyn.Web.Tests;
 
-/// <summary>What is held goes after its time, also when nothing happens (FR.37.24), and a dropped relay never loses events silently.</summary>
+/// <summary>What is held goes after its time, also when nothing happens (FR.38.24), and a dropped relay never loses events silently.</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class RelayHousekeepingTests
 {

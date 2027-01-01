@@ -1,6 +1,6 @@
 namespace Tessyn.Web.Options;
 
-/// <summary>Limits for people (FR.37.12).</summary>
+/// <summary>Limits for people (FR.38.12).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class ThrottleOptions
 {

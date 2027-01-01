@@ -380,7 +380,7 @@ public static partial class Constants
 		public const int MaxConcurrentUploads = 2;
 		public const long MaxBlobDirectoryBytes = 1024L * 1024 * 1024;
 
-		// What one account may make the server hold (FR.37.22). Sizes of JSON text are counted in characters, which is close enough to bytes.
+		// What one account may make the server hold (FR.38.22). Sizes of JSON text are counted in characters, which is close enough to bytes.
 		public const long MaxBlobBytesPerAccount = 400L * 1024 * 1024;
 		public const int MaxBrowserStreams = 20;
 		public const int MaxCallsInFlight = 64;

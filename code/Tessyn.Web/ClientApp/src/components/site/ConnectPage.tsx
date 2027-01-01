@@ -9,7 +9,7 @@ import { useSite } from './useSite';
 
 const POLL_MS = 3000;
 
-/** FR.37.31: how to get the desktop connected; it notices by itself when that has happened. */
+/** FR.38.31: how to get the desktop connected; it notices by itself when that has happened. */
 export function ConnectPage() {
 	const { actions } = useApp();
 	const site = useSite();

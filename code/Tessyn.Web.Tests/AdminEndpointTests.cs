@@ -7,7 +7,7 @@ using Tessyn.Web.Tests.Support;
 
 namespace Tessyn.Web.Tests;
 
-/// <summary>The administrator's decisions, deleting accounts and link tokens (FR.37.05, 06, 11, 20, 23).</summary>
+/// <summary>The administrator's decisions, deleting accounts and link tokens (FR.38.05, 06, 11, 20, 23).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AdminEndpointTests : IAsyncLifetime
 {

@@ -11,7 +11,7 @@ namespace Tessyn.Web.Link;
 /// relay then forwards the call (with the browser's request id, so the desktop runs it once) and retries while the link is
 /// offline or the desktop does not answer in time. Progress goes to every browser as a <c>request.progress</c> event, and the
 /// outcome is kept for a while for <c>GET /api/requests/{id}</c> (a browser that missed the event asks there).
-/// The remembered requests of an account are limited in number and in the size of their outcomes (FR.37.22).
+/// The remembered requests of an account are limited in number and in the size of their outcomes (FR.38.22).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class RequestDeliveryService : IDisposable

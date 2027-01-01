@@ -4,7 +4,7 @@ namespace Tessyn.Web.Link;
 
 /// <summary>
 /// The relay of one account: its desktop link with the pending calls and the event buffer, its accepted requests, its notifications and its upload slots.
-/// Nothing in here is shared with another account, which is what keeps accounts apart (FR.37.21).
+/// Nothing in here is shared with another account, which is what keeps accounts apart (FR.38.21).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AccountRuntime : IDisposable

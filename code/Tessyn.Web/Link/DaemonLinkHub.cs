@@ -8,7 +8,7 @@ namespace Tessyn.Web.Link;
 
 /// <summary>
 /// Relay core of one account: its one daemon link, pending request map, browser event fan-out and the resume ring buffer.
-/// Everything it holds is limited (FR.37.22). Event and request ids start at the current time in milliseconds, so those of a fresh relay (after a
+/// Everything it holds is limited (FR.38.22). Event and request ids start at the current time in milliseconds, so those of a fresh relay (after a
 /// restart, or after an idle one was removed) are above every earlier one: a browser that comes back with an earlier id is told to load again,
 /// and a late reply of the desktop matches no call.
 /// </summary>

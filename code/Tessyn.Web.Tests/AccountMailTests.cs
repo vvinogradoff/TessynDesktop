@@ -5,7 +5,7 @@ using Tessyn.Web.Tests.Support;
 
 namespace Tessyn.Web.Tests;
 
-/// <summary>The administrator's notice, retries, logs, links and the purge (FR.37.04, FR.37.42).</summary>
+/// <summary>The administrator's notice, retries, logs, links and the purge (FR.38.04, FR.38.42).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AccountMailTests
 {

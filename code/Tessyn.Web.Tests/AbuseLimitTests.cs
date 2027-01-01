@@ -4,7 +4,7 @@ using Tessyn.Web.Tests.Support;
 
 namespace Tessyn.Web.Tests;
 
-/// <summary>What one computer on the internet cannot do to other people: keep them out, close the registration, or stop their password mails (FR.37.12).</summary>
+/// <summary>What one computer on the internet cannot do to other people: keep them out, close the registration, or stop their password mails (FR.38.12).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AbuseLimitTests : IDisposable
 {

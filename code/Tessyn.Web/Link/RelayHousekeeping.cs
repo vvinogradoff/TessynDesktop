@@ -2,7 +2,7 @@ namespace Tessyn.Web.Link;
 
 /// <summary>
 /// Once a minute drops what has been held for long enough: buffered events, remembered requests, idle relays and uploads nobody fetched.
-/// Session content must leave memory also when nothing happens (FR.37.24).
+/// Session content must leave memory also when nothing happens (FR.38.24).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class RelayHousekeeping : BackgroundService

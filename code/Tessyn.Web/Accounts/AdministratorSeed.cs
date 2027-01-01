@@ -6,7 +6,7 @@ namespace Tessyn.Web.Accounts;
 
 /// <summary>
 /// The first account of an installation: the login and link token from the configuration, which is what the server used before it had accounts
-/// (FR.37.41). Read only while there is no accounts file; afterwards the account is changed on the site like any other.
+/// (FR.38.41). Read only while there is no accounts file; afterwards the account is changed on the site like any other.
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AdministratorSeed

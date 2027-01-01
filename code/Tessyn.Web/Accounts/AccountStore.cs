@@ -5,7 +5,7 @@ using Tessyn.Web.Link;
 namespace Tessyn.Web.Accounts;
 
 /// <summary>
-/// The one owner of the accounts (FR.37.43): all in memory, written to the accounts file in the state directory. A change is on disk before anyone
+/// The one owner of the accounts (FR.38.43): all in memory, written to the accounts file in the state directory. A change is on disk before anyone
 /// sees it, and changes run one after another, so a check and the change that depends on it belong in one <see cref="Update"/>.
 /// </summary>
 /// <remarks>Created by Claude</remarks>

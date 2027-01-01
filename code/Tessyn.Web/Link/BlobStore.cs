@@ -29,7 +29,7 @@ public sealed class BlobTooLargeException : Exception
 /// <summary>
 /// Temporary store for browser uploads: streamed to disk with a SHA-256 on the way in, fetched once by the daemon over the link,
 /// then deleted. No content is kept in memory, and a blob that nobody fetched is swept after its time to live.
-/// Every blob belongs to the account that uploaded it: for any other account its id means nothing (FR.37.21).
+/// Every blob belongs to the account that uploaded it: for any other account its id means nothing (FR.38.21).
 /// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class BlobStore

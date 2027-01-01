@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { expectNoHorizontalOverflow } from './helpers';
 
-// FR.37 in the client, against the mock (src/mock/accounts.ts): who signs in decides what the server answers.
+// FR.38 in the client, against the mock (src/mock/accounts.ts): who signs in decides what the server answers.
 
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { level: 1, name });
 const mock = <T = void>(page: Page, name: string, ...args: unknown[]) =>

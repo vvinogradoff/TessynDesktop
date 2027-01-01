@@ -3,7 +3,7 @@ using Tessyn.Web.Mail;
 
 namespace Tessyn.Web.Accounts;
 
-/// <summary>Sets the password behind a one-time mail link: confirming a registration, or replacing a forgotten password (FR.37.03, FR.37.08).</summary>
+/// <summary>Sets the password behind a one-time mail link: confirming a registration, or replacing a forgotten password (FR.38.03, FR.38.08).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class PasswordSetter
 {

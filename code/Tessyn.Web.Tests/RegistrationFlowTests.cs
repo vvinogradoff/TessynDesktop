@@ -8,7 +8,7 @@ using Tessyn.Web.Tests.Support;
 
 namespace Tessyn.Web.Tests;
 
-/// <summary>Registration, confirmation, approval and forgotten passwords (FR.37.01 to 09).</summary>
+/// <summary>Registration, confirmation, approval and forgotten passwords (FR.38.01 to 09).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class RegistrationFlowTests : IDisposable
 {

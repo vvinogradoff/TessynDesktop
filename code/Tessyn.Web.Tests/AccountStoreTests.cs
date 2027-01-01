@@ -8,7 +8,7 @@ using Tessyn.Web.Tests.Support;
 
 namespace Tessyn.Web.Tests;
 
-/// <summary>TC.WA.40: the accounts file: seeding, later starts, persistence, uniqueness, a damaged file and the backup (FR.37.41, FR.37.43).</summary>
+/// <summary>TC.WA.40: the accounts file: seeding, later starts, persistence, uniqueness, a damaged file and the backup (FR.38.41, FR.38.43).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AccountStoreTests : IDisposable
 {

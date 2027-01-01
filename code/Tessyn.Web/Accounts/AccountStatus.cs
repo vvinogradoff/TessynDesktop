@@ -1,6 +1,6 @@
 namespace Tessyn.Web.Accounts;
 
-/// <summary>Where an account stands between registration and use (FR.37). Only <see cref="Approved"/> can sign in or connect a desktop.</summary>
+/// <summary>Where an account stands between registration and use (FR.38). Only <see cref="Approved"/> can sign in or connect a desktop.</summary>
 /// <remarks>Created by Claude</remarks>
 public enum AccountStatus
 {

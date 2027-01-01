@@ -1,6 +1,6 @@
 namespace Tessyn.Web.Options;
 
-/// <summary>Who may register and where the site is reached (FR.37). Nothing is needed while registration is closed.</summary>
+/// <summary>Who may register and where the site is reached (FR.38). Nothing is needed while registration is closed.</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class RegistrationOptions
 {

@@ -1,6 +1,6 @@
 namespace Tessyn.Web.Options;
 
-/// <summary>Outgoing mail (FR.37.42). STARTTLS only: the client of the framework does not speak implicit TLS.</summary>
+/// <summary>Outgoing mail (FR.38.42). STARTTLS only: the client of the framework does not speak implicit TLS.</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class SmtpOptions
 {

@@ -7,7 +7,7 @@ using Tessyn.Web.Tests.Support;
 
 namespace Tessyn.Web.Tests;
 
-/// <summary>Nothing of one account can be read, claimed or triggered by another (FR.37.21).</summary>
+/// <summary>Nothing of one account can be read, claimed or triggered by another (FR.38.21).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class RelayIsolationTests
 {

@@ -7,7 +7,7 @@ using Tessyn.Web.Tests.Support;
 
 namespace Tessyn.Web.Tests;
 
-/// <summary>Two accounts with a desktop each on one server: neither ever sees or reaches anything of the other (FR.37.21).</summary>
+/// <summary>Two accounts with a desktop each on one server: neither ever sees or reaches anything of the other (FR.38.21).</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AccountIsolationTests : IAsyncLifetime
 {

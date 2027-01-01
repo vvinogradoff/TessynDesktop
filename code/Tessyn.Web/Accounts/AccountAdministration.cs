@@ -2,7 +2,7 @@ using Tessyn.Web.Mail;
 
 namespace Tessyn.Web.Accounts;
 
-/// <summary>What the administrator may do with accounts (FR.37.05). The account is changed first and disconnected afterwards.</summary>
+/// <summary>What the administrator may do with accounts (FR.38.05). The account is changed first and disconnected afterwards.</summary>
 /// <remarks>Created by Claude</remarks>
 public sealed class AccountAdministration
 {

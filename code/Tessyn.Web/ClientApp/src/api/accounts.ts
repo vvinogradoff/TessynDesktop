@@ -1,4 +1,4 @@
-// The account API of FR.37 (contract section 2). Missing values are left out by the server, never null.
+// The account API of FR.38 (contract section 2). Missing values are left out by the server, never null.
 
 export interface SiteInfo {
 	registrationOpen: boolean;
