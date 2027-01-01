@@ -1,6 +1,6 @@
 # ISSUE.022: Schedules end and scheduled runs are lost without anyone being told
 
-**Status:** Requirements approved 2027-01-01 (Focus A1 of "Schedules vanish without notice"). Fix on `fix/issue022-silent-schedules`.
+**Status:** Requirements approved 2027-01-01 (Focus A1 of "Schedules vanish without notice"). Fixed on `fix/issue022-silent-schedules`, merged to `master` 2027-01-01; in effect once that build is installed.
 **Affects:** every schedule (`schedule_wake`, Send later, `schedules.add`) and every Mailbox Delivery (worker results, elevated-run outcomes).
 **Requirements:** FR.14.15 to FR.14.19, which amend FR.14.4, FR.14.6, FR.14.13 and FR.15.5.
 
