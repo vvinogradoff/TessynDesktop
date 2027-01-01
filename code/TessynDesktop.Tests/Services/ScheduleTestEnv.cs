@@ -37,7 +37,8 @@ internal sealed class ScheduleTestEnv : IDisposable
 
 	public DateTimeOffset Now => Clock.GetUtcNow();
 
-	public List<ScheduleModel> Rows => Settings.Settings.Schedules;
+	/// <summary>A copy taken under the lock: the scheduler changes the list on other threads.</summary>
+	public IReadOnlyList<ScheduleModel> Rows { get { lock (Settings.SyncRoot) return [.. Settings.Settings.Schedules]; } }
 
 	public SessionNodeModel Session(string id, string? supervisor = null)
 	{
@@ -74,7 +75,8 @@ internal sealed class ScheduleTestEnv : IDisposable
 
 	public ScheduleModel Add(ScheduleModel schedule)
 	{
-		Rows.Add(schedule);
+		lock (Settings.SyncRoot)
+			Settings.Settings.Schedules.Add(schedule);
 		Settings.Save();
 		return schedule;
 	}
