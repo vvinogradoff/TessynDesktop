@@ -125,7 +125,7 @@ test.describe('mobile flows', () => {
 		await page.getByRole('tab', { name: /^Session/ }).click();
 		await page.getByRole('button', { name: 'Session settings' }).click();
 		await expect(page.getByTestId('settings-sheet')).toBeVisible();
-		await page.getByRole('dialog', { name: 'Session settings' }).getByRole('combobox').nth(0).selectOption('claude-sonnet-5-5');
+		await page.getByRole('dialog', { name: 'Session settings' }).getByRole('combobox').nth(0).selectOption('claude-sonnet-5-6');
 		await shot(page, '19-settings');
 		await page.getByRole('button', { name: 'Done' }).click();
 
@@ -174,7 +174,7 @@ test.describe('mobile flows', () => {
 		await shot(page, '24-settings-gpt');
 
 		// a Claude model: the Claude efforts and profiles, Streaming back; the GPT-only effort shows as Default
-		await model.selectOption('claude-opus-5-5');
+		await model.selectOption('claude-opus-5-6');
 		await expect(effort.locator('option')).toHaveText(['Default', 'Max', 'High', 'Medium', 'Low']);
 		await expect(effort).toHaveValue('default');
 		await expect(profile).toHaveValue('default');

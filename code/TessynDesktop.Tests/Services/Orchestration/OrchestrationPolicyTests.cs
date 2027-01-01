@@ -55,7 +55,7 @@ public sealed class OrchestrationPolicyTests : IAsyncLifetime
 
 		var refused = await _f.Worker(_f.ClS, "gpt-x-astra");
 		Assert.Equal(ReachRefusal.Tier, refused.Refusal);
-		Assert.Equal("Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-5', requested: 'gpt-x-astra'.", refused.Message);
+		Assert.Equal("Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-6', requested: 'gpt-x-astra'.", refused.Message);
 	}
 
 	[Fact]
@@ -185,7 +185,7 @@ public sealed class OrchestrationPolicyTests : IAsyncLifetime
 		var excerpt = await _f.Policy.RosterExcerptAsync(_f.Cl, CancellationToken.None);
 		Assert.DoesNotContain("qwen3", excerpt);
 		Assert.DoesNotContain("gemma3", excerpt);
-		Assert.Contains("claude-opus-5-5", excerpt);
+		Assert.Contains("claude-opus-5-6", excerpt);
 
 		var list = await _f.Policy.BuildModelListAsync(_f.Cl, all: false, CancellationToken.None);
 		var lines = list.Split('\n');
@@ -205,7 +205,7 @@ public sealed class OrchestrationPolicyTests : IAsyncLifetime
 	{
 		var excerpt = await _f.Policy.RosterExcerptAsync(_f.Cl, CancellationToken.None);
 		Assert.Equal(
-			"claude-opus-5-5 (tier 3, orchestrator), claude-sonnet-5-5 (tier 2, worker), claude-haiku-5-5 (tier 1, light worker), " +
+			"claude-opus-5-6 (tier 3, orchestrator), claude-sonnet-5-6 (tier 2, worker), claude-haiku-5-5 (tier 1, light worker), " +
 			"qwen3-coder:30b (tier 0, simplest tasks), gemma3:12b (tier 0, simplest tasks)",
 			excerpt);
 		Assert.DoesNotContain("claude-fable", excerpt);
@@ -252,7 +252,7 @@ public sealed class OrchestrationPolicyTests : IAsyncLifetime
 		{
 			var check = await _f.Policy.CheckModelGivenAsync(_f.Cl, model, CancellationToken.None);
 			Assert.Equal(ReachRefusal.ModelMissing, check.Refusal);
-			Assert.StartsWith("A worker needs a model. Pick one with list_models. You may use: claude-opus-5-5 (tier 3, orchestrator)", check.Message);
+			Assert.StartsWith("A worker needs a model. Pick one with list_models. You may use: claude-opus-5-6 (tier 3, orchestrator)", check.Message);
 			Assert.EndsWith(".", check.Message);
 		}
 
@@ -291,13 +291,13 @@ public sealed class OrchestrationPolicyTests : IAsyncLifetime
 		var clToGpt = await _f.Worker(_f.Cl, "gpt-x-sol");
 		Assert.Equal(ReachRefusal.Domain, clToGpt.Refusal);
 		var clRoster = await _f.Policy.RosterExcerptAsync(_f.Cl, CancellationToken.None);
-		Assert.Equal("Not allowed: a session on 'claude-opus-5-5' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan))" + tail + clRoster + end, clToGpt.Message);
+		Assert.Equal("Not allowed: a session on 'claude-opus-5-6' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan))" + tail + clRoster + end, clToGpt.Message);
 
 		var gpToSonnet = await _f.Worker(_f.Gp, Sonnet);
-		Assert.StartsWith("Not allowed: a session on 'gpt-x-astra' (GPT (ChatGPT plan)) may not start 'claude-sonnet-5-5' (Claude (Anthropic))" + tail, gpToSonnet.Message);
+		Assert.StartsWith("Not allowed: a session on 'gpt-x-astra' (GPT (ChatGPT plan)) may not start 'claude-sonnet-5-6' (Claude (Anthropic))" + tail, gpToSonnet.Message);
 
 		var apToOpus = await _f.Worker(_f.Ap, Opus);
-		Assert.StartsWith("Not allowed: a session on 'api:kimi-k3' (API: openrouter.ai, key 'openrouter') may not start 'claude-opus-5-5' (Claude (Anthropic))" + tail, apToOpus.Message);
+		Assert.StartsWith("Not allowed: a session on 'api:kimi-k3' (API: openrouter.ai, key 'openrouter') may not start 'claude-opus-5-6' (Claude (Anthropic))" + tail, apToOpus.Message);
 
 		var apToOtherKey = await _f.Worker(_f.Ap, "api:other-key");
 		Assert.StartsWith("Not allowed: a session on 'api:kimi-k3' (API: openrouter.ai, key 'openrouter') may not start 'api:other-key' (API: openrouter.ai, key 'deepseek')" + tail, apToOtherKey.Message);

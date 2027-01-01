@@ -166,7 +166,7 @@ public sealed class TessynClientTests
 	public async Task SessionEntries_and_SessionEntry_round_trip_and_a_rpc_error_surfaces_as_TessynRpcException()
 	{
 		using var env = new RemoteSessionEnv();
-		env.Files.Set(env.Session.FileName, [User("hello", 1, "Work"), Assistant("world", 2, "claude-opus-5-5", "high")]);
+		env.Files.Set(env.Session.FileName, [User("hello", 1, "Work"), Assistant("world", 2, "claude-opus-5-6", "high")]);
 		using var host = new ClientTestHost((run, log) => new TdcpDispatcher([new ClientRpcModule(runInfo: run, eventLog: log), env.Module]));
 		await using var client = NewClient(host);
 		await client.ConnectAsync();
@@ -179,7 +179,7 @@ public sealed class TessynClientTests
 
 		var full = await client.SessionEntryAsync(env.Session.NodeId, 1, page.Epoch);
 		Assert.Equal("world", full.Content);
-		Assert.Equal("claude-opus-5-5", full.ModelId);
+		Assert.Equal("claude-opus-5-6", full.ModelId);
 
 		var error = await Assert.ThrowsAsync<TessynRpcException>(() => client.SessionGetAsync("no-such-session"));
 		Assert.Equal(RemoteProtocol.ErrorCodes.DaemonError, error.Code);

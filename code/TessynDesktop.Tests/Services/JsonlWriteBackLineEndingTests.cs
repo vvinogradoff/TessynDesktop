@@ -58,7 +58,7 @@ public sealed class JsonlWriteBackLineEndingTests : IDisposable
 	{
 		var fileName = _files.CreateSessionFile();
 		_files.AppendMessage(fileName, Constants.SessionFile.RoleUser, MultiLinePrompt);
-		_files.AppendMessage(fileName, Constants.SessionFile.RoleAssistant, MultiLineAnswer, modelId: "claude-opus-5-5", effort: "default");
+		_files.AppendMessage(fileName, Constants.SessionFile.RoleAssistant, MultiLineAnswer, modelId: "claude-opus-5-6", effort: "default");
 
 		var jsonl = ParseJsonl(("user", MultiLinePrompt), ("assistant", MultiLineAnswer));
 		var tail  = _files.ReadEntries(fileName).TakeLast(Constants.SessionFile.WriteBackTailWindow).ToList();
@@ -74,7 +74,7 @@ public sealed class JsonlWriteBackLineEndingTests : IDisposable
 	{
 		// The watcher's own write path: plan, then AppendMessage every planned entry; run twice (a second debounce pass changes nothing).
 		var fileName = _files.CreateSessionFile();
-		_files.AppendMessage(fileName, Constants.SessionFile.RoleAssistant, MultiLineAnswer, modelId: "claude-opus-5-5", effort: "default");
+		_files.AppendMessage(fileName, Constants.SessionFile.RoleAssistant, MultiLineAnswer, modelId: "claude-opus-5-6", effort: "default");
 		var jsonl = ParseJsonl(("assistant", MultiLineAnswer));
 
 		var baseline = 0;

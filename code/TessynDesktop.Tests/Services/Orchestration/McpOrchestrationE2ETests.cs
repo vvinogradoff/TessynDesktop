@@ -48,8 +48,8 @@ public sealed class McpOrchestrationE2ETests : IAsyncLifetime
 	{
 		foreach (var (caller, first) in new[]
 		         {
-			         (_e.Cl, "You: claude-opus-5-5 (Opus 5.5), Claude (Anthropic), tier 3 (orchestrator)."),
-			         (_e.ClS, "You: claude-sonnet-5-5 (Sonnet 5.5), Claude (Anthropic), tier 2 (worker)."),
+			         (_e.Cl, "You: claude-opus-5-6 (Opus 5.6), Claude (Anthropic), tier 3 (orchestrator)."),
+			         (_e.ClS, "You: claude-sonnet-5-6 (Sonnet 5.6), Claude (Anthropic), tier 2 (worker)."),
 			         (_e.Gp, "You: gpt-x-astra (GPT-X-ASTRA), GPT (ChatGPT plan), tier 3 (orchestrator)."),
 			         (_e.Ap, "You: api:kimi-k3 (Kimi K3), API: openrouter.ai, key 'openrouter', tier 3 (orchestrator)."),
 			         (_e.Lo, "You: qwen3-coder:30b (qwen3-coder:30b), Local (Ollama), tier 0 (simplest tasks)."),
@@ -66,10 +66,10 @@ public sealed class McpOrchestrationE2ETests : IAsyncLifetime
 
 		var before  = _e.Count;
 		var refused = await _e.HttpCallAsync(_e.Cl, "spawn_session", Spawn("G", "gpt-x-sol"));
-		Assert.StartsWith("Error: Not allowed: a session on 'claude-opus-5-5' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).", refused);
+		Assert.StartsWith("Error: Not allowed: a session on 'claude-opus-5-6' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).", refused);
 		Assert.Equal(before, _e.Count);
 
-		Assert.StartsWith("Error: Not allowed: a session on 'gpt-x-astra' (GPT (ChatGPT plan)) may not start 'claude-sonnet-5-5' (Claude (Anthropic)).", await _e.HttpCallAsync(_e.Gp, "spawn_session", Spawn("A", Sonnet)));
+		Assert.StartsWith("Error: Not allowed: a session on 'gpt-x-astra' (GPT (ChatGPT plan)) may not start 'claude-sonnet-5-6' (Claude (Anthropic)).", await _e.HttpCallAsync(_e.Gp, "spawn_session", Spawn("A", Sonnet)));
 		Assert.StartsWith("Error: Not allowed: a session on 'api:kimi-k3' (API: openrouter.ai, key 'openrouter') may not start 'api:other-key' (API: openrouter.ai, key 'deepseek').", await _e.HttpCallAsync(_e.Ap, "spawn_session", Spawn("B", "api:other-key")));
 		Assert.StartsWith("Session 'C' created", await _e.HttpCallAsync(_e.Ap, "spawn_session", Spawn("C", "api:deepseek-flash")));
 		Assert.StartsWith("Error: Unknown model 'some-id'. You may use: ", await _e.HttpCallAsync(_e.Lo, "spawn_session", Spawn("D", "some-id")));

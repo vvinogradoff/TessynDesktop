@@ -213,7 +213,7 @@ public sealed class AgentMcpServerMoveSessionTests : IAsyncLifetime
 		var gptTier2 = Top("GptSol", "gpt-x-sol");
 		var apiTier2 = Top("ApiFlash", "api:deepseek-flash");
 
-		Assert.Equal("move_session needs an orchestration-level model (tier 3 or higher). Your model: 'claude-sonnet-5-5' (tier 2).", await MoveError(_e.ClS, target, _e.ClS.NodeId));
+		Assert.Equal("move_session needs an orchestration-level model (tier 3 or higher). Your model: 'claude-sonnet-5-6' (tier 2).", await MoveError(_e.ClS, target, _e.ClS.NodeId));
 		Assert.Equal("move_session needs an orchestration-level model (tier 3 or higher). Your model: 'gpt-x-sol' (tier 2).", await MoveError(gptTier2, target, gptTier2.NodeId));
 		Assert.Equal("move_session needs an orchestration-level model (tier 3 or higher). Your model: 'api:deepseek-flash' (tier 2).", await MoveError(apiTier2, target, apiTier2.NodeId));
 		AssertUnchanged(target, null, 0, Sonnet);
@@ -238,7 +238,7 @@ public sealed class AgentMcpServerMoveSessionTests : IAsyncLifetime
 		Assert.Null(w1.SupervisorNodeId);
 
 		using (_e.F.Turns.Track(_e.Cl.NodeId, Sonnet))   // stored Opus, running a Sonnet turn: may not
-			Assert.StartsWith("move_session needs an orchestration-level model (tier 3 or higher). Your model: 'claude-sonnet-5-5' (tier 2).", await MoveError(_e.Cl, w2, "top"));
+			Assert.StartsWith("move_session needs an orchestration-level model (tier 3 or higher). Your model: 'claude-sonnet-5-6' (tier 2).", await MoveError(_e.Cl, w2, "top"));
 		Assert.Equal(_e.Cl.NodeId, w2.SupervisorNodeId);
 	}
 
@@ -505,7 +505,7 @@ public sealed class AgentMcpServerMoveSessionTests : IAsyncLifetime
 		gpt.EngineId = Constants.SessionEngines.Codex;
 
 		Assert.Contains("cannot take 'gpt-x-sol'", await MoveError(_e.Cl, claude, "top", "gpt-x-sol"));
-		Assert.Contains("cannot take 'claude-opus-5-5'", await MoveError(_e.Cl, gpt, "top", Opus));
+		Assert.Contains("cannot take 'claude-opus-5-6'", await MoveError(_e.Cl, gpt, "top", Opus));
 		Assert.Contains("cannot take 'api:deepseek-flash'", await MoveError(_e.Cl, gpt, _e.Cl.NodeId, "api:deepseek-flash"));
 		Assert.Null(claude.EngineId);
 		Assert.Equal(Constants.SessionEngines.Codex, gpt.EngineId);

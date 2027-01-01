@@ -25,7 +25,7 @@ public sealed class TurnLoopReviewFixTests
 		};
 
 	private static CatalogResult Catalog() => new(
-		[new ModelOptionDto("default", "Default", null), new ModelOptionDto("opus", "Opus 5.5", null), new ModelOptionDto("sonnet", "Sonnet 5.5", null)],
+		[new ModelOptionDto("default", "Default", null), new ModelOptionDto("opus", "Opus 5.6", null), new ModelOptionDto("sonnet", "Sonnet 5.6", null)],
 		["default", "max", "high", "medium", "low"],
 		[new ProfileOptionDto("default", "[Sys] Default"), new ProfileOptionDto("work", "Work")]);
 

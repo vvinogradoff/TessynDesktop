@@ -152,7 +152,7 @@ public sealed class ApiRouteLaunchTests : IDisposable
 		try
 		{
 			await RunAsync(manager, Route(ApiRouteEnv.ModelId), ApiRouteEnv.ModelId);
-			await RunAsync(manager, ModelRoute.Anthropic, "claude-sonnet-5-5");
+			await RunAsync(manager, ModelRoute.Anthropic, "claude-sonnet-5-6");
 		}
 		finally
 		{
@@ -200,13 +200,13 @@ public sealed class ApiRouteLaunchTests : IDisposable
 		var profile = Profile("profile_1");
 
 		// The conversation starts on Claude, in profile_1.
-		var first = await RunAsync(manager, ModelRoute.Anthropic, "claude-sonnet-5-5", profile: profile);
+		var first = await RunAsync(manager, ModelRoute.Anthropic, "claude-sonnet-5-6", profile: profile);
 		var sessionId = first.Single(e => e.Type == "result").SessionId!;
 
 		// ...continues on the API model, then on a local model, then back on Claude; --resume finds it each time.
 		var onApi = await RunAsync(manager, Route(ApiRouteEnv.ModelId), ApiRouteEnv.ModelId, sessionId, profile);
 		var onOllama = await RunAsync(manager, ModelRoute.ForOllama("http://localhost:11434"), "gemma4:26b", sessionId, profile);
-		var back = await RunAsync(manager, ModelRoute.Anthropic, "claude-sonnet-5-5", sessionId, profile);
+		var back = await RunAsync(manager, ModelRoute.Anthropic, "claude-sonnet-5-6", sessionId, profile);
 
 		var runs = _cli.Runs();
 		Assert.All(runs, r => Assert.Equal(profile, r.Record.EnvOrNull("CLAUDE_CONFIG_DIR")));
@@ -224,7 +224,7 @@ public sealed class ApiRouteLaunchTests : IDisposable
 		Environment.SetEnvironmentVariable("CLAUDE_CONFIG_DIR", null);
 		try
 		{
-			await RunAsync(manager, ModelRoute.Anthropic, "claude-sonnet-5-5");
+			await RunAsync(manager, ModelRoute.Anthropic, "claude-sonnet-5-6");
 			await RunAsync(manager, ModelRoute.ForOllama("http://localhost:11434"), "gemma4:26b");
 			await RunAsync(manager, Route(ApiRouteEnv.ModelId), ApiRouteEnv.ModelId);
 		}
@@ -244,7 +244,7 @@ public sealed class ApiRouteLaunchTests : IDisposable
 		var manager = NewManager();
 		var events = new List<ClaudeStreamEvent>();
 
-		await manager.SendMessageAsync(_cli.Dir, _cli.ClaudePath, null, "hello", events.Add, model: "claude-sonnet-5-5");
+		await manager.SendMessageAsync(_cli.Dir, _cli.ClaudePath, null, "hello", events.Add, model: "claude-sonnet-5-6");
 
 		var record = _cli.Single();
 		Assert.Null(record.EnvOrNull("ANTHROPIC_BASE_URL"));

@@ -77,30 +77,30 @@ public sealed class SchedulePicksTests : IDisposable
 	[Fact]
 	public void TheAddRequestPicks_AreStoredAndAnsweredInTheDto()
 	{
-		var dto = _api.Add(Request("work", "claude-opus-5-5", "high"));
+		var dto = _api.Add(Request("work", "claude-opus-5-6", "high"));
 
 		Assert.Equal("work", dto.ProfileId);
-		Assert.Equal("claude-opus-5-5", dto.ModelId);
+		Assert.Equal("claude-opus-5-6", dto.ModelId);
 		Assert.Equal("high", dto.Effort);
 		var stored = Assert.Single(_scheduler.GetSchedules());
-		Assert.Equal(("work", "claude-opus-5-5", "high"), (stored.ProfileId, stored.ModelId, stored.Effort));
+		Assert.Equal(("work", "claude-opus-5-6", "high"), (stored.ProfileId, stored.ModelId, stored.Effort));
 		Assert.Equal("work", Assert.Single(_api.List(null).Schedules).ProfileId);
 	}
 
 	[Fact]
 	public void OnlyWhatWasPicked_IsStored_AndABlankPickIsNone()
 	{
-		var dto = _api.Add(Request(profile: "  ", model: "claude-opus-5-5"));
+		var dto = _api.Add(Request(profile: "  ", model: "claude-opus-5-6"));
 
 		Assert.Null(dto.ProfileId);
-		Assert.Equal("claude-opus-5-5", dto.ModelId);
+		Assert.Equal("claude-opus-5-6", dto.ModelId);
 		Assert.Null(dto.Effort);
 	}
 
 	[Fact]
 	public void ThePicks_SurviveASaveAndReload_AndAScheduleWithoutThemLoadsWithoutThem()
 	{
-		_api.Add(Request("work", "claude-opus-5-5", "high"));
+		_api.Add(Request("work", "claude-opus-5-6", "high"));
 		_api.Add(Request());
 
 		var fresh = new AppSettingsService(_env.Root);
@@ -108,7 +108,7 @@ public sealed class SchedulePicksTests : IDisposable
 		var reloaded = fresh.Settings.Schedules;
 
 		Assert.Equal(2, reloaded.Count);
-		Assert.Contains(reloaded, s => s is { ProfileId: "work", ModelId: "claude-opus-5-5", Effort: "high" });
+		Assert.Contains(reloaded, s => s is { ProfileId: "work", ModelId: "claude-opus-5-6", Effort: "high" });
 		Assert.Contains(reloaded, s => s is { ProfileId: null, ModelId: null, Effort: null });
 	}
 
@@ -139,7 +139,7 @@ public sealed class SchedulePicksTests : IDisposable
 	[Fact]
 	public async Task APickThatNoLongerResolves_StillRunsTheTurnOnTheSessionsOwnSettings()
 	{
-		_api.Add(Request(profile: "gone", model: "claude-opus-5-5"));
+		_api.Add(Request(profile: "gone", model: "claude-opus-5-6"));
 
 		await FireDueAsync(_scheduler.GetSchedules().Single());
 
@@ -194,7 +194,7 @@ public sealed class SchedulePicksTests : IDisposable
 	[Fact]
 	public async Task SchedulesAdd_PicksNotStored()
 	{
-		_api.Add(Request("work", "claude-opus-5-5", "high"));
+		_api.Add(Request("work", "claude-opus-5-6", "high"));
 		await FireDueAsync(_scheduler.GetSchedules().Single());
 
 		Assert.Null(_session.ModelId);

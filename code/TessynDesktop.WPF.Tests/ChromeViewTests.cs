@@ -247,12 +247,12 @@ public sealed class ChromeViewTests
 
 			vm.HasUsage = true;
 			vm.FiveHourPercent = 42.0;
-			vm.ModelText = "claude-opus-5-5";
+			vm.ModelText = "claude-opus-5-6";
 			view.UpdateLayout();
 
 			Assert.Equal(Visibility.Visible, ((FrameworkElement)view.FindName("Meters")!).Visibility);
 			Assert.Equal(42.0, ((ProgressBar)view.FindName("FiveHourMeter")!).Value);
-			Assert.Equal("claude-opus-5-5", ((TextBlock)view.FindName("ModelLine")!).Text);
+			Assert.Equal("claude-opus-5-6", ((TextBlock)view.FindName("ModelLine")!).Text);
 			PresentationTraceSources.DataBindingSource.Listeners.Remove(listener);
 		});
 

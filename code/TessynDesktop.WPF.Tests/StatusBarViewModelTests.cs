@@ -31,7 +31,7 @@ public sealed class StatusBarViewModelTests : IDisposable
 		_client.Directories = [_b.Directory("d1", "Repo", [], _b.Session("s1", "Top"))];
 		_client.Sessions["s1"] = FakeSession.WithEntries(3, "Session s1");
 		_client.Catalog = new CatalogResult(
-			[new ModelOptionDto("default", "Default", null), new ModelOptionDto("claude-opus-5-5", "Opus 5.5", ModelProvider.Anthropic), new ModelOptionDto("qwen3", "Qwen 3", ModelProvider.Ollama),
+			[new ModelOptionDto("default", "Default", null), new ModelOptionDto("claude-opus-5-6", "Opus 5.6", ModelProvider.Anthropic), new ModelOptionDto("qwen3", "Qwen 3", ModelProvider.Ollama),
 				new ModelOptionDto("api:deepseek-v4-flash", "DeepSeek V4 Flash", ModelProvider.Api)],
 			["default"], [new ProfileOptionDto("default", "Default"), new ProfileOptionDto("p2", "Work")]);
 
@@ -166,8 +166,8 @@ public sealed class StatusBarViewModelTests : IDisposable
 		Assert.Equal(string.Empty, bar.ModelText);
 
 		await main.Session!.OpenAsync("s1", "Top");
-		main.Session.SelectedModel = main.Session.Models.Single(m => m.Id == "claude-opus-5-5");
-		Assert.Equal("claude-opus-5-5", bar.ModelText);
+		main.Session.SelectedModel = main.Session.Models.Single(m => m.Id == "claude-opus-5-6");
+		Assert.Equal("claude-opus-5-6", bar.ModelText);
 
 		main.Session.SelectedModel = main.Session.Models.Single(m => m.Id == "qwen3");
 		Assert.Equal("qwen3  ·  local", bar.ModelText);
@@ -180,7 +180,7 @@ public sealed class StatusBarViewModelTests : IDisposable
 	[Fact]
 	public void TC_AM_31_ModelText_HasNoPrice_AnApiModelShowsItsDisplayNameAndApi()
 	{
-		Assert.Equal("claude-opus-5-5", StatusBarText.Model("claude-opus-5-5", ModelProvider.Anthropic));
+		Assert.Equal("claude-opus-5-6", StatusBarText.Model("claude-opus-5-6", ModelProvider.Anthropic));
 		Assert.Equal("qwen3  ·  local", StatusBarText.Model("qwen3", ModelProvider.Ollama));
 		Assert.Equal("DeepSeek V4 Flash  ·  API", StatusBarText.Model("api:deepseek-v4-flash", ModelProvider.Api, "DeepSeek V4 Flash"));
 		Assert.Equal("api:x  ·  API", StatusBarText.Model("api:x", ModelProvider.Api));
@@ -214,7 +214,7 @@ public sealed class StatusBarViewModelTests : IDisposable
 		_client.RaiseNotification(RemoteProtocol.Events.UsageChanged, new UsageChangedPayload("api:deepseek-v4-flash"));
 		Assert.Equal("USD: 50%", bar.FiveHourLabel);
 
-		main.Session.SelectedModel = main.Session.Models.Single(m => m.Id == "claude-opus-5-5");
+		main.Session.SelectedModel = main.Session.Models.Single(m => m.Id == "claude-opus-5-6");
 		Assert.Null(_client.UsageModelRequests[^1]);
 		Assert.Equal(37, bar.FiveHourPercent);
 		Assert.StartsWith("5h: 37%  resets ", bar.FiveHourLabel);

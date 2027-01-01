@@ -25,7 +25,7 @@ public sealed class TurnModelRegistryTests
 	[Fact]
 	public void Overlapping_turns_each_keep_their_own_entry_and_the_most_recent_live_one_wins()
 	{
-		var first  = _registry.Track("n", "claude-opus-5-5");
+		var first  = _registry.Track("n", "claude-opus-5-6");
 		var second = _registry.Track("n", "api:kimi-k3");
 
 		Assert.True(_registry.TryGetRunning("n", out var model));
@@ -43,12 +43,12 @@ public sealed class TurnModelRegistryTests
 	[Fact]
 	public void The_newer_turn_ending_first_hands_back_to_the_older_one()
 	{
-		var first  = _registry.Track("n", "claude-opus-5-5");
+		var first  = _registry.Track("n", "claude-opus-5-6");
 		var second = _registry.Track("n", "gpt-x-sol");
 
 		second.Dispose();
 		Assert.True(_registry.TryGetRunning("n", out var model));
-		Assert.Equal("claude-opus-5-5", model);
+		Assert.Equal("claude-opus-5-6", model);
 
 		first.Dispose();
 		Assert.False(_registry.TryGetRunning("n", out _));
@@ -57,8 +57,8 @@ public sealed class TurnModelRegistryTests
 	[Fact]
 	public void Disposing_twice_removes_nothing_else()
 	{
-		var first  = _registry.Track("n", "claude-opus-5-5");
-		var second = _registry.Track("n", "claude-opus-5-5"); // the same model id: a distinct entry all the same
+		var first  = _registry.Track("n", "claude-opus-5-6");
+		var second = _registry.Track("n", "claude-opus-5-6"); // the same model id: a distinct entry all the same
 
 		second.Dispose();
 		second.Dispose();
@@ -73,12 +73,12 @@ public sealed class TurnModelRegistryTests
 	[Fact]
 	public void Nodes_are_independent()
 	{
-		using var a = _registry.Track("a", "claude-opus-5-5");
+		using var a = _registry.Track("a", "claude-opus-5-6");
 		using var b = _registry.Track("b", "gpt-x-sol");
 
 		Assert.True(_registry.TryGetRunning("a", out var ma));
 		Assert.True(_registry.TryGetRunning("b", out var mb));
-		Assert.Equal("claude-opus-5-5", ma);
+		Assert.Equal("claude-opus-5-6", ma);
 		Assert.Equal("gpt-x-sol", mb);
 		Assert.False(_registry.TryGetRunning("c", out _));
 	}

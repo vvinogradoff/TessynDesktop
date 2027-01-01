@@ -44,7 +44,7 @@ public sealed class CommandBarViewTests
 			var client = new FakeTessynClient
 			{
 				Catalog = new CatalogResult(
-					[new ModelOptionDto("default", "Default", null), new ModelOptionDto("opus", "Opus 5.5", null)],
+					[new ModelOptionDto("default", "Default", null), new ModelOptionDto("opus", "Opus 5.6", null)],
 					["default", "high"],
 					[new ProfileOptionDto("default", "[Sys] Default"), new ProfileOptionDto("work", "Work")]),
 			};

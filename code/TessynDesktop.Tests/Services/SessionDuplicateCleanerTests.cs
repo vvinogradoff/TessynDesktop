@@ -31,14 +31,14 @@ public sealed class SessionDuplicateCleanerTests : IDisposable
 	[Fact]
 	public void WriteBackCopyOfAMultiLineAnswer_IsRemoved_OriginalKept()
 	{
-		var raw = Entry("09:00:02", "ASSISTANT", Answer, "model=\"claude-opus-5-5\" effort=\"default\"")
+		var raw = Entry("09:00:02", "ASSISTANT", Answer, "model=\"claude-opus-5-6\" effort=\"default\"")
 		          + Entry("09:00:03", "ASSISTANT", Answer)
 		          + Entry("09:01:11", "USER", "next", "profile=\"p\"");
 
 		var result = SessionDuplicateCleaner.Clean(raw);
 
 		Assert.Single(result.Removed);
-		Assert.Equal(Entry("09:00:02", "ASSISTANT", Answer, "model=\"claude-opus-5-5\" effort=\"default\"") + Entry("09:01:11", "USER", "next", "profile=\"p\""),
+		Assert.Equal(Entry("09:00:02", "ASSISTANT", Answer, "model=\"claude-opus-5-6\" effort=\"default\"") + Entry("09:01:11", "USER", "next", "profile=\"p\""),
 			result.CleanedText);
 	}
 

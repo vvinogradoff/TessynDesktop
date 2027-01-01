@@ -57,18 +57,18 @@ public sealed class TurnModelHookTests : IDisposable
 	{
 		var turns = Headless(_h.Streaming, out _);
 		var node  = TurnEngineHarness.Node();
-		node.ModelId = "claude-sonnet-5-5";
+		node.ModelId = "claude-sonnet-5-6";
 
 		string? seen = "unset";
 		_h.Process.OnLaunch = _ => _models.Registry.TryGetRunning(node.NodeId, out seen);
 		_h.Process.ScriptEvents(Evt.Assistant("ok"), Evt.Result("s1"));
 
-		var result = await turns.RunTurnAsync(node, "go", TurnSource.Scheduled, new TurnOptionsModel { ModelId = "claude-opus-5-5" }).Within();
+		var result = await turns.RunTurnAsync(node, "go", TurnSource.Scheduled, new TurnOptionsModel { ModelId = "claude-opus-5-6" }).Within();
 
 		Assert.False(result.IsError, result.ErrorMessage);
-		Assert.Equal("claude-opus-5-5", seen); // the schedule's pick, not the stored model
+		Assert.Equal("claude-opus-5-6", seen); // the schedule's pick, not the stored model
 		Assert.False(_models.Registry.TryGetRunning(node.NodeId, out _));
-		Assert.Equal(["claude-opus-5-5"], _models.Tracked);
+		Assert.Equal(["claude-opus-5-6"], _models.Tracked);
 	}
 
 	[Fact]
@@ -77,17 +77,17 @@ public sealed class TurnModelHookTests : IDisposable
 		var live  = new LiveProcessStreamingManager();
 		var turns = Headless(live, out var engine);
 		var node  = TurnEngineHarness.Node(streaming: true);
-		node.ModelId = "claude-sonnet-5-5";
+		node.ModelId = "claude-sonnet-5-6";
 
 		live.ScriptTurn(Evt.Assistant("first"), Evt.Result("s1"));
-		await engine.RunAsync(new TurnRequest(node, "Hi", TurnEngineHarness.Chosen(model: "claude-sonnet-5-5"))).Within();
+		await engine.RunAsync(new TurnRequest(node, "Hi", TurnEngineHarness.Chosen(model: "claude-sonnet-5-6"))).Within();
 		Assert.False(_models.Registry.TryGetRunning(node.NodeId, out _));
 
 		live.ScriptTurn(Evt.Assistant("headless"), Evt.Result("s1"));
-		await turns.RunTurnAsync(node, "do it", TurnSource.Scheduled, new TurnOptionsModel { ModelId = "claude-opus-5-5" }).Within();
+		await turns.RunTurnAsync(node, "do it", TurnSource.Scheduled, new TurnOptionsModel { ModelId = "claude-opus-5-6" }).Within();
 
 		// Interactive turn, then the headless pick, then the redirect (the live process ignores the pick: the session's model governs).
-		Assert.Equal(["claude-sonnet-5-5", "claude-opus-5-5", "claude-sonnet-5-5"], _models.Tracked);
+		Assert.Equal(["claude-sonnet-5-6", "claude-opus-5-6", "claude-sonnet-5-6"], _models.Tracked);
 		Assert.False(_models.Registry.TryGetRunning(node.NodeId, out _));
 	}
 

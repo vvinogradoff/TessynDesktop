@@ -62,14 +62,14 @@ public sealed class ProviderUsageSendHookTests : IDisposable
 	public async Task TC_AM_96_TheStoredModelDecides_NotThePerTurnSettings()
 	{
 		var venice = _env.AddNode("n-venice", UsageEnv.Venice);
-		var claude = _env.AddNode("n-claude", "claude-opus-5-5");
+		var claude = _env.AddNode("n-claude", "claude-opus-5-6");
 
 		// A temporary reply on another model does not make a Claude session a tracked one, nor a tracked one an untracked one.
 		_turnSend.Send(claude, "hi", Settings with { ModelId = UsageEnv.Venice }, clientRequestId: null);
 		await Task.Delay(300);
 		Assert.Empty(_env.Keys.Requests);
 
-		_turnSend.Send(venice, "hi", Settings with { ModelId = "claude-opus-5-5" }, clientRequestId: null);
+		_turnSend.Send(venice, "hi", Settings with { ModelId = "claude-opus-5-6" }, clientRequestId: null);
 		await WaitForRequests(1);
 	}
 
@@ -84,7 +84,7 @@ public sealed class ProviderUsageSendHookTests : IDisposable
 	}
 
 	[Theory]
-	[InlineData("claude-opus-5-5")]
+	[InlineData("claude-opus-5-6")]
 	[InlineData("default")]
 	[InlineData(null)]
 	[InlineData("api:local-x")]      // an API model on an untracked host
@@ -278,7 +278,7 @@ public sealed class ProviderUsagePollTests : IDisposable
 		_env.Service.Start();
 		await SendAndSettle(node);
 		var before = Venice;
-		node.ModelId = "claude-opus-5-5";
+		node.ModelId = "claude-opus-5-6";
 
 		_env.Clock.Advance(Constants.ApiModels.Usage.PollInterval);
 		await Task.Delay(300);

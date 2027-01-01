@@ -32,10 +32,10 @@ public sealed class ModelListTests : IAsyncLifetime
 		var text = await List(_f.Cl);
 
 		Assert.Equal(string.Join('\n',
-			"You: claude-opus-5-5 (Opus 5.5), Claude (Anthropic), tier 3 (orchestrator).",
+			"You: claude-opus-5-6 (Opus 5.6), Claude (Anthropic), tier 3 (orchestrator).",
 			Header,
-			"| claude-opus-5-5 | Opus 5.5 | Claude (Anthropic) | 3 orchestrator |  |",
-			"| claude-sonnet-5-5 | Sonnet 5.5 | Claude (Anthropic) | 2 worker |  |",
+			"| claude-opus-5-6 | Opus 5.6 | Claude (Anthropic) | 3 orchestrator |  |",
+			"| claude-sonnet-5-6 | Sonnet 5.6 | Claude (Anthropic) | 2 worker |  |",
 			"| claude-haiku-5-5 | Haiku 5.5 | Claude (Anthropic) | 1 light worker |  |",
 			"| qwen3-coder:30b | qwen3-coder:30b | Local (Ollama) | 0 simplest tasks | free, tools |",
 			"| gemma3:12b | gemma3:12b | Local (Ollama) | 0 simplest tasks | free, no tools: put everything in the prompt |",
@@ -142,6 +142,6 @@ public sealed class ModelListTests : IAsyncLifetime
 		var text = await List(node);
 		Assert.StartsWith("You: default, Claude (Anthropic), tier 2 (worker).", text);
 		Assert.DoesNotContain("claude-opus", text);
-		Assert.Contains("claude-sonnet-5-5", text);
+		Assert.Contains("claude-sonnet-5-6", text);
 	}
 }

@@ -38,7 +38,7 @@ public sealed class SessionRegistryReparentTests : IDisposable
 		var dir = Dir();
 		var supervisor = _registry.AddSession(dir, "Sup");
 		var moved      = _registry.AddSession(dir, "Moved");
-		moved.ModelId           = "claude-opus-5-5";
+		moved.ModelId           = "claude-opus-5-6";
 		moved.Effort            = "high";
 		moved.ProfileId         = "p1";
 		moved.ProfileName       = "Account A";
@@ -47,13 +47,13 @@ public sealed class SessionRegistryReparentTests : IDisposable
 		var directory = moved.WorkingDirectory;
 		var saves     = _settings.SaveCount;
 
-		var done = _registry.ReparentSession(moved, supervisor, "claude-sonnet-5-5");
+		var done = _registry.ReparentSession(moved, supervisor, "claude-sonnet-5-6");
 
 		Assert.Equal(ReparentOutcome.Moved, done.Outcome);
 		Assert.Equal(saves + 1, _settings.SaveCount);
 		Assert.Equal(supervisor.NodeId, moved.SupervisorNodeId);
 		Assert.Equal(1, moved.OrchestrationDepth);
-		Assert.Equal("claude-sonnet-5-5", moved.ModelId);
+		Assert.Equal("claude-sonnet-5-6", moved.ModelId);
 		Assert.Equal("high", moved.Effort);
 		Assert.Equal("p1", moved.ProfileId);
 		Assert.Equal("Account A", moved.ProfileName);
@@ -88,11 +88,11 @@ public sealed class SessionRegistryReparentTests : IDisposable
 		var dir = Dir();
 		var supervisor = _registry.AddSession(dir, "Sup");
 		var moved      = _registry.AddSession(dir, "Moved");
-		moved.ModelId = "claude-opus-5-5";
+		moved.ModelId = "claude-opus-5-6";
 
 		_registry.ReparentSession(moved, supervisor, null);
 
-		Assert.Equal("claude-opus-5-5", moved.ModelId);
+		Assert.Equal("claude-opus-5-6", moved.ModelId);
 	}
 
 	[Fact]
@@ -124,7 +124,7 @@ public sealed class SessionRegistryReparentTests : IDisposable
 		var saves = _settings.SaveCount;
 		_events.Clear();
 
-		Assert.Equal(ReparentOutcome.NotInTree, _registry.ReparentSession(moved, ghost, "claude-sonnet-5-5").Outcome);
+		Assert.Equal(ReparentOutcome.NotInTree, _registry.ReparentSession(moved, ghost, "claude-sonnet-5-6").Outcome);
 		Assert.Equal(ReparentOutcome.NotInTree, _registry.ReparentSession(ghost, null, null).Outcome);
 
 		Assert.Null(moved.SupervisorNodeId);
@@ -145,7 +145,7 @@ public sealed class SessionRegistryReparentTests : IDisposable
 		var saves = _settings.SaveCount;
 		_events.Clear();
 
-		var result = _registry.ReparentSession(moved, supervisor, "claude-sonnet-5-5");
+		var result = _registry.ReparentSession(moved, supervisor, "claude-sonnet-5-6");
 
 		Assert.Equal(new ReparentResultModel(ReparentOutcome.HasWorkers, WorkerCount: 1), result);
 		Assert.Null(moved.SupervisorNodeId);

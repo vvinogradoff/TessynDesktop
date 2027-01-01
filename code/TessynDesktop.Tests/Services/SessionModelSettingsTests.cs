@@ -14,8 +14,8 @@ namespace TessynDesktop.Tests.Services;
 /// <remarks>Created by Claude</remarks>
 public sealed class SessionModelSettingsTests : IDisposable
 {
-	private const string Opus   = "claude-opus-5-5";
-	private const string Sonnet = "claude-sonnet-5-5";
+	private const string Opus   = "claude-opus-5-6";
+	private const string Sonnet = "claude-sonnet-5-6";
 
 	private readonly string _tempDir;
 	private readonly AppSettingsService _settings;
@@ -162,14 +162,14 @@ public sealed class SessionModelSettingsTests : IDisposable
 
 	// ── What a client is shown, and picks compared with it (M1, L3 of the review) ──
 
-	private SessionModelSettings WithCatalog() => new(_settings, new ScriptedModelService());   // claude-opus-5-5, claude-sonnet-5-5
+	private SessionModelSettings WithCatalog() => new(_settings, new ScriptedModelService());   // claude-opus-5-6, claude-sonnet-5-6
 
 	[Fact]
 	public void ResolveShown_UnlistedModelIsDefault_ListedMatchedCaseInsensitively()
 	{
 		var sut = WithCatalog();
 
-		_node.ModelId = "CLAUDE-OPUS-5-5";
+		_node.ModelId = "CLAUDE-OPUS-5-6";
 		Assert.Equal(Opus, sut.ResolveShown(_node).ModelId);
 
 		_node.ModelId = "claude-retired-1";
@@ -192,10 +192,10 @@ public sealed class SessionModelSettingsTests : IDisposable
 	public void RecordPicks_ComparesInCatalogForm_AndStoresIt()
 	{
 		var sut = WithCatalog();
-		_node.ModelId = "CLAUDE-OPUS-5-5";
+		_node.ModelId = "CLAUDE-OPUS-5-6";
 
 		Assert.False(sut.RecordPicks(_node, new TurnOptionsModel(Opus)));
-		Assert.True(sut.RecordPicks(_node, new TurnOptionsModel("CLAUDE-SONNET-5-5")));
+		Assert.True(sut.RecordPicks(_node, new TurnOptionsModel("CLAUDE-SONNET-5-6")));
 
 		Assert.Equal(Sonnet, _node.ModelId);
 	}

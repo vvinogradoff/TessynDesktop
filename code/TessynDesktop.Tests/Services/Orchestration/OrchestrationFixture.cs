@@ -18,8 +18,8 @@ namespace TessynDesktop.Tests.Services.Orchestration;
 /// <remarks>Created by Claude</remarks>
 internal sealed class OrchestrationFixture : IDisposable
 {
-	public const string Opus = "claude-opus-5-5";
-	public const string Sonnet = "claude-sonnet-5-5";
+	public const string Opus = "claude-opus-5-6";
+	public const string Sonnet = "claude-sonnet-5-6";
 	public const string Haiku = "claude-haiku-5-5";
 	public const string Fable = "claude-fable-5-2";
 	public const string Qwen = "qwen3-coder:30b";

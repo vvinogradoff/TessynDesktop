@@ -508,20 +508,20 @@ public sealed class TurnLoopViewModelTests
 	public void SelectorOption_CutsTheStartOfALongLabel_AndMarksSystemProfiles()
 	{
 		var shortOne = new SelectorOptionViewModel("m", "Opus 5");
-		var longOne = new SelectorOptionViewModel("m", "A very long provider prefix / claude-opus-5-5-20261101");
+		var longOne = new SelectorOptionViewModel("m", "A very long provider prefix / claude-opus-5-6-20261101");
 		var system = new SelectorOptionViewModel("default", "[Sys] Default");
 
 		Assert.Equal("Opus 5", shortOne.ShortLabel);
 		Assert.Equal(Constants.TurnLimits.SelectorLabelChars, longOne.ShortLabel.Length);
 		Assert.StartsWith("...", longOne.ShortLabel);
-		Assert.EndsWith("claude-opus-5-5-20261101", longOne.ShortLabel);
-		Assert.Equal("A very long provider prefix / claude-opus-5-5-20261101", longOne.Label);
+		Assert.EndsWith("claude-opus-5-6-20261101", longOne.ShortLabel);
+		Assert.Equal("A very long provider prefix / claude-opus-5-6-20261101", longOne.Label);
 		Assert.True(system.IsSystem);
 		Assert.False(shortOne.IsSystem);
 	}
 
 	private static CatalogResult Catalog() => new(
-		[new ModelOptionDto("default", "Default", null), new ModelOptionDto("opus", "Opus 5.5", null), new ModelOptionDto("sonnet", "Sonnet 5.5", null)],
+		[new ModelOptionDto("default", "Default", null), new ModelOptionDto("opus", "Opus 5.6", null), new ModelOptionDto("sonnet", "Sonnet 5.6", null)],
 		["default", "max", "high", "medium", "low"],
 		[new ProfileOptionDto("default", "[Sys] Default"), new ProfileOptionDto("work", "Work")]);
 }

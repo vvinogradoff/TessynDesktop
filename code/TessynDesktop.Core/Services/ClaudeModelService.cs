@@ -19,8 +19,8 @@ public sealed class ClaudeModelService : IClaudeModelService
     private static readonly IReadOnlyList<ClaudeModelInfo> CuratedAnthropicModels =
     [
         new("claude-fable-5-2",          "fable",   "Fable 5.2"),
-        new("claude-opus-5-5",           "opus",    "Opus 5.5"),
-        new("claude-sonnet-5-5",         "sonnet",  "Sonnet 5.5"),
+        new("claude-opus-5-6",           "opus",    "Opus 5.6"),
+        new("claude-sonnet-5-6",         "sonnet",  "Sonnet 5.6"),
         new(Constants.ClaudeAssist.PreferredModelId, "haiku", "Haiku 5.5"),
     ];
 

@@ -117,7 +117,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	public async Task TC_AM_69_spawn_session_accepts_an_api_id_and_stores_it()
 	{
 		Define("DeepSeek V4 Flash", 2);
-		var sup = Supervisor("claude-opus-5-5");
+		var sup = Supervisor("claude-opus-5-6");
 
 		await Call("spawn_session", sup, ("name", "W"), ("model", "api:deepseek-v4-flash"));
 
@@ -129,7 +129,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	{
 		Define("DeepSeek V4 Flash", 2);
 		Define("Big One", 3);
-		var sup    = Supervisor("claude-sonnet-5-5");
+		var sup    = Supervisor("claude-sonnet-5-6");
 		var target = _sessions.AddSession(_dir, "T");
 
 		await Call("set_session_model", sup, ("nodeId", target.NodeId), ("model", "api:deepseek-v4-flash"));
@@ -144,7 +144,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	public async Task TC_AM_69_amended_set_session_model_checks_reach_on_a_descendant_and_not_on_the_caller_itself_or_another_session()
 	{
 		Define("DeepSeek V4 Flash", 2);
-		var sup    = Supervisor("claude-opus-5-5");
+		var sup    = Supervisor("claude-opus-5-6");
 		var child  = _sessions.AddSession(_dir, "Child");
 		child.SupervisorNodeId = sup.NodeId;
 		var other  = _sessions.AddSession(_dir, "Other");
@@ -158,7 +158,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 		_settings.Settings.OrchestrationReach = [new() { Caller = ModelDomainKind.Claude, Targets = [ReachTarget.Claude, ReachTarget.Local] }];
 		child.ModelId = "claude-haiku-4-5-20251001";
 		var error = await ErrorOf(() => Call("set_session_model", sup, ("nodeId", child.NodeId), ("model", "api:deepseek-v4-flash")));
-		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-5' (Claude (Anthropic)) may not start 'api:deepseek-v4-flash'", error);
+		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-6' (Claude (Anthropic)) may not start 'api:deepseek-v4-flash'", error);
 		Assert.Equal("claude-haiku-4-5-20251001", child.ModelId);
 		other.ModelId = "claude-haiku-4-5-20251001";
 		await Call("set_session_model", sup, ("nodeId", other.NodeId), ("model", "api:deepseek-v4-flash"));
@@ -194,7 +194,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	[Fact]
 	public async Task TC_AM_69_amended_the_three_worker_tools_need_a_model()
 	{
-		var sup = Supervisor("claude-opus-5-5");
+		var sup = Supervisor("claude-opus-5-6");
 
 		var spawn    = await ErrorOf(() => Call("spawn_session", sup, ("name", "W")));
 		var parallel = await ErrorOf(() => Call("orchestrate_parallel", sup, ("tasks", Tasks("P1"))));
@@ -208,7 +208,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	public async Task TC_AM_69_create_session_accepts_an_api_id()
 	{
 		Define("DeepSeek V4 Flash", 2);
-		var sup = Supervisor("claude-opus-5-5");
+		var sup = Supervisor("claude-opus-5-6");
 
 		await Call("create_session", sup, ("name", "Created"), ("model", "api:deepseek-v4-flash"));
 
@@ -220,7 +220,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	public async Task TC_AM_69_orchestrate_parallel_and_pipeline_accept_an_api_id()
 	{
 		Define("DeepSeek V4 Flash", 2);
-		var sup = Supervisor("claude-opus-5-5");
+		var sup = Supervisor("claude-opus-5-6");
 
 		await Call("orchestrate_parallel", sup, ("model", "api:deepseek-v4-flash"), ("tasks", Tasks("P1", "P2", "P3")));
 		await Call("orchestrate_pipeline", sup, ("model", "api:deepseek-v4-flash"), ("items", new JsonArray("a")), ("stages", new JsonArray(new JsonObject { ["prompt"] = "do {{item}}" })));
@@ -234,9 +234,9 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	{
 		Define("DeepSeek V4 Flash", 2);
 		Define("GLM OA", 1);
-		var sup    = Supervisor("claude-opus-5-5");
+		var sup    = Supervisor("claude-opus-5-6");
 		var target = _sessions.AddSession(_dir, "T");
-		target.ModelId = "claude-sonnet-5-5";
+		target.ModelId = "claude-sonnet-5-6";
 		const string expected = "Unknown API model 'api:gone'. API models: api:deepseek-v4-flash (DeepSeek V4 Flash), api:glm-oa (GLM OA)";
 
 		Assert.Equal(expected, await ErrorOf(() => Call("spawn_session", sup, ("name", "W"), ("model", "api:gone"))));
@@ -247,7 +247,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 			("stages", new JsonArray(new JsonObject { ["prompt"] = "x" })))));
 
 		Assert.False(Exists("W") || Exists("C") || Exists("P1"));
-		Assert.Equal("claude-sonnet-5-5", target.ModelId);
+		Assert.Equal("claude-sonnet-5-6", target.ModelId);
 		Assert.Empty(_turns.Runs);
 	}
 
@@ -256,7 +256,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	{
 		for (var i = 1; i <= 14; i++)
 			Define($"Model {i:00}", 1);
-		var sup = Supervisor("claude-opus-5-5");
+		var sup = Supervisor("claude-opus-5-6");
 
 		var error = await ErrorOf(() => Call("spawn_session", sup, ("name", "W"), ("model", "api:gone")));
 
@@ -269,7 +269,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	[Fact]
 	public async Task TC_AM_69_with_no_api_models_defined_the_error_says_so()
 	{
-		var sup = Supervisor("claude-opus-5-5");
+		var sup = Supervisor("claude-opus-5-6");
 
 		var error = await ErrorOf(() => Call("spawn_session", sup, ("name", "W"), ("model", "api:gone")));
 
@@ -280,7 +280,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	public async Task TC_AM_69_a_model_whose_key_is_not_stored_is_refused_with_the_missing_key_message_and_creates_nothing()
 	{
 		Define("No Key", 1, key: "gone");
-		var sup = Supervisor("claude-opus-5-5");
+		var sup = Supervisor("claude-opus-5-6");
 		const string expected = "API model 'No Key': key 'gone' is not stored.";
 
 		Assert.Equal(expected, await ErrorOf(() => Call("spawn_session", sup, ("name", "W"), ("model", "api:no-key"))));
@@ -295,7 +295,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	{
 		Define("DeepSeek V4 Flash", 2);
 		Define("Big One", 3);
-		var sup = Supervisor("claude-sonnet-5-5");
+		var sup = Supervisor("claude-sonnet-5-6");
 
 		await Call("spawn_session", sup, ("name", "Ok"), ("model", "api:deepseek-v4-flash"));
 		var error = await ErrorOf(() => Call("spawn_session", sup, ("name", "Too"), ("model", "api:big-one")));
@@ -311,7 +311,7 @@ public sealed class ApiOrchestrationTests : IAsyncLifetime
 	public async Task TC_AM_70_an_api_worker_runs_on_the_supervisor_s_claude_profile_and_the_model_is_its_own()
 	{
 		Define("DeepSeek V4 Flash", 2);
-		var sup = Supervisor("claude-opus-5-5");
+		var sup = Supervisor("claude-opus-5-6");
 
 		await Call("orchestrate_parallel", sup, ("model", "api:deepseek-v4-flash"), ("tasks", Tasks("W1", "W2", "W3")));
 

@@ -14,8 +14,8 @@ public sealed class LastUsedSettingsResolverTests
 
 	private static readonly ClaudeModelInfo[] KnownModels =
 	[
-		new("claude-opus-5-5", "opus", "Opus 5.5"),
-		new("claude-sonnet-5-5", "sonnet", "Sonnet 5.5"),
+		new("claude-opus-5-6", "opus", "Opus 5.6"),
+		new("claude-sonnet-5-6", "sonnet", "Sonnet 5.6"),
 	];
 
 	private static readonly ClaudeProfileModel[] Profiles =
@@ -42,11 +42,11 @@ public sealed class LastUsedSettingsResolverTests
 	public void ModelAndEffort_ComeFromTheLastAssistantEntryThatRecordedAModel()
 	{
 		var last = Resolve(
-			Assistant("a", 1, "claude-sonnet-5-5", "low"),
-			Assistant("b", 2, "claude-opus-5-5", "high"),
+			Assistant("a", 1, "claude-sonnet-5-6", "low"),
+			Assistant("b", 2, "claude-opus-5-6", "high"),
 			Assistant("no stamp", 3));
 
-		Assert.Equal("claude-opus-5-5", last.ModelId);
+		Assert.Equal("claude-opus-5-6", last.ModelId);
 		Assert.Equal("high", last.Effort);
 	}
 
@@ -72,7 +72,7 @@ public sealed class LastUsedSettingsResolverTests
 	public void Effort_IsTakenFromTheSameEntryAsTheModel_NotFromALaterOneWithoutModel()
 	{
 		var last = Resolve(
-			Assistant("a", 1, "claude-opus-5-5", "max"),
+			Assistant("a", 1, "claude-opus-5-6", "max"),
 			Entry(Constants.SessionFile.RoleAssistant, "b", 2, effort: "low"));
 
 		Assert.Equal("max", last.Effort);
@@ -102,8 +102,8 @@ public sealed class LastUsedSettingsResolverTests
 	public void OtherRoles_AreIgnored()
 	{
 		var last = Resolve(
-			Entry(Constants.SessionFile.RoleSystem, "s", 1, profile: "Work", model: "claude-opus-5-5", effort: "high"),
-			Entry(Constants.SessionFile.RoleUser, "u", 2, model: "claude-opus-5-5"),
+			Entry(Constants.SessionFile.RoleSystem, "s", 1, profile: "Work", model: "claude-opus-5-6", effort: "high"),
+			Entry(Constants.SessionFile.RoleUser, "u", 2, model: "claude-opus-5-6"),
 			Entry(Constants.SessionFile.RoleAssistant, "a", 3, profile: "Work"));
 
 		Assert.Equal("default", last.ModelId);

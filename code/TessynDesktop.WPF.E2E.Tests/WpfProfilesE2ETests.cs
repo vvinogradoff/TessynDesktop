@@ -33,11 +33,11 @@ public sealed class WpfProfilesE2ETests : IDisposable
 	{
 		Directory.CreateDirectory(_root);
 
-		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-5", "high")]);
+		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-6", "high")]);
 		_worker = _env.Registry.AddSession(_env.Directory, "Worker one");
 		lock (_env.Settings.SyncRoot)
 			_worker.SupervisorNodeId = _env.Session.NodeId;
-		_env.Files.Set(_worker.FileName, [User("work", 0), Assistant("done", 1, "claude-opus-5-5", "high")]);
+		_env.Files.Set(_worker.FileName, [User("work", 0), Assistant("done", 1, "claude-opus-5-6", "high")]);
 
 		var activity = new ActivityByNodeService();
 		var states = new SessionStateBuilder(_env.Registry, TestEngines.Claude(_env.Streaming), _env.Attention, activity);
