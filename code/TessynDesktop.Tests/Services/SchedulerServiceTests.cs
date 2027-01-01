@@ -499,25 +499,6 @@ public sealed class SchedulerServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ScheduledTurnRefused_ForATopLevelSession_IsOnlyLogged_NoMailboxNote()
-    {
-        _registry.AddNode(MakeNode("top-1"));
-        _turnService.Result = new TurnResultModel(string.Empty, null, IsError: true, ErrorMessage: "refused", Refused: true);
-        var svc = BuildService();
-        _appSettings.Settings.Schedules.Add(new ScheduleModel
-        {
-            ScheduleId = "due", TargetNodeId = "top-1", Kind = ScheduleKind.At,
-            FireAtUtc = DateTimeOffset.UtcNow.AddMinutes(-5), Prompt = "x", MissedFirePolicy = MissedFirePolicy.FireOnce,
-        });
-
-        svc.Start();
-        await WaitForAsync(() => _turnService.Calls.Count > 0);
-        await Task.Delay(100);
-
-        Assert.DoesNotContain(_appSettings.Settings.Schedules, s => s.IsMailboxDelivery);
-    }
-
-    [Fact]
     public async Task Poll_DueMailboxDelivery_TargetBusy_StaysPendingAndRunsNoTurn()
     {
         const string nodeId = "node-busy";

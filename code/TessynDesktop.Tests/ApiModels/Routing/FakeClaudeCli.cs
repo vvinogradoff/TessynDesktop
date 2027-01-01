@@ -99,6 +99,7 @@ internal sealed class FakeClaudeCli : IDisposable
 			$first = $true
 			while ($null -ne ($line = [Console]::In.ReadLine())) {
 				Add-Content -Encoding UTF8 $stdinLog $line
+				if ($mode[0] -eq 'die') { exit 1 }
 				$text = [string]($line | ConvertFrom-Json).message.content[0].text
 				Write-Output ('{"isReplay":true,' + $line.Substring(1))
 				if ($mode[0] -eq 'cumulative') {
@@ -197,7 +198,7 @@ internal sealed class FakeClaudeCli : IDisposable
 	/// <summary>
 	/// Makes the persistent fake behave like the CLI with an injected message (FR.12.40): <c>"absorb:N"</c> waits in a tool call for N lines and
 	/// ends with one result; <c>"followon"</c> answers, reads one line, emits the first result and runs the line as a follow-on turn that ends when
-	/// <see cref="Release"/> is called; <c>"followon-error"</c> is the same with a failed first result. <c>"swallow"</c> answers, reads one line, emits the result and never echoes the line. Not set: the behaviour above.
+	/// <see cref="Release"/> is called; <c>"followon-error"</c> is the same with a failed first result. <c>"swallow"</c> answers, reads one line, emits the result and never echoes the line. <c>"die"</c> exits as soon as it has read a line. Not set: the behaviour above.
 	/// </summary>
 	public string TurnMode
 	{

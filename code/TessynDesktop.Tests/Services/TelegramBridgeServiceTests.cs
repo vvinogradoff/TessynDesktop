@@ -385,6 +385,24 @@ public sealed partial class TelegramBridgeServiceTests : IDisposable
 	}
 
 	[Fact]
+	public async Task NotifyChatAsync_SendsOutsideAnyTopic_CutToOneMessage()
+	{
+		var svc = BuildService();
+		_appSettings.Settings.TelegramMentionHandle = "@someone";
+
+		Assert.True(await svc.NotifyChatAsync("gone " + new string('x', Constants.Telegram.MaxMessageLength)));
+
+		var sent = Assert.Single(_client.SentMessages);
+		Assert.Null(sent.threadId);
+		Assert.StartsWith("@someone gone", sent.text);
+		Assert.Equal(Constants.Telegram.MaxMessageLength, sent.text.Length);
+		Assert.False(sent.disableNotification);
+
+		_appSettings.Settings.TelegramEnabled = false;
+		Assert.False(await svc.NotifyChatAsync("no"));
+	}
+
+	[Fact]
 	public async Task NotifyAsync_UnknownNodeId_ReturnsFalse_DoesNotThrow()
 	{
 		var svc = BuildService();

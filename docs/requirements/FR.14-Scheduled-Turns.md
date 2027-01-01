@@ -106,7 +106,7 @@ Background, evidence and root causes: [ISSUE.022](/docs/issues/ISSUE.022.schedul
 - **A run has failed** when its turn throws, ends in an error or is refused. The cause is not guessed from the error text, because the texts change and the lost wake of 2026-12-27 matched none of the known ones.
 - **Two ends are not retried:**
   - a Stop: nothing is reported either (FR.14.15);
-  - the 1-hour time limit of a scheduled turn: reported at once, because the turn had already done an hour of work.
+  - the 1-hour time limit of a scheduled turn: reported at once, because the turn had already done an hour of work. A turn whose hour ran out while it still waited in the queue never started, so it is retried.
 - **Retry times:** 1 minute, 5 minutes and 30 minutes after the failures, then hourly for the first day, then every 6 hours. Retrying ends **7 days** after the first failure, which outlasts a weekly usage limit.
 - **Repeating schedules:** a retry never competes with the next regular run. When that run comes first, it replaces the retry and counts as the next attempt. Retries don't count as runs.
 - **The retried prompt** starts with a line that gives the time it was due, the last error, and the request to check what was already done before redoing anything, because a failed turn may have done part of its work (as FR.36.4 does).

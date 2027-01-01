@@ -14,6 +14,15 @@ public interface ISchedulerService
 	/// <summary>Raised whenever a schedule is added, removed, or fires. Used to refresh session UI.</summary>
 	event EventHandler? ScheduleChanged;
 
+	/// <summary>
+	/// Raised per schedule or delivery when a run ends as <see cref="ScheduledRunOutcome.Completed"/>, <see cref="ScheduledRunOutcome.GivenUp"/>,
+	/// <see cref="ScheduledRunOutcome.Stopped"/> or <see cref="ScheduledRunOutcome.TimedOut"/>, or as <see cref="ScheduledRunOutcome.Failed"/> with a retry planned.
+	/// </summary>
+	event EventHandler<ScheduledRunEndedEventArgs>? ScheduledRunEnded { add { } remove { } }
+
+	/// <summary>Takes over the end of a schedule or delivery turn that was resumed after a restart (FR.36.5, FR.14.17).</summary>
+	void CompleteResumedRun(TurnJournalRecordModel record, TurnResultModel result) { }
+
 	/// <summary>Starts the polling timer. Checks missed fires on startup.</summary>
 	void Start();
 

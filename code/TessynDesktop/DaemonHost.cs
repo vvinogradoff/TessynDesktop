@@ -465,6 +465,9 @@ public sealed class DaemonHost
 		services.AddSingleton<ISessionCompactionService, SessionCompactionService>();
 		services.AddSingleton<ITurnEngine, TurnEngine>();
 		services.AddSingleton<IAgentMcpServer, AgentMcpServer>();
+		// FR.14.15: the one place that raises the alerts of schedules. Stateless, so transient; the channels are lazy because they reach back to the scheduler.
+		services.AddTransient(sp => new ScheduleAlertService(sp.GetRequiredService<IAttentionService>(), sp.GetRequiredService<ISessionRegistry>(),
+			new Lazy<IUserMessageChannels>(sp.GetRequiredService<IUserMessageChannels>)));
 		services.AddSingleton<ISchedulerService, SchedulerService>();
 		services.AddSingleton<IResumedTurnRouter, ResumedTurnRouter>();
 		services.AddSingleton<ISkillProvisioningService, SkillProvisioningService>();

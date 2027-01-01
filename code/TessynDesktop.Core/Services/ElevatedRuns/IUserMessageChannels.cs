@@ -13,4 +13,7 @@ public interface IUserMessageChannels
 {
 	/// <summary>Sends <paramref name="message"/> for <paramref name="node"/>; returns the channels that delivered (<see cref="Constants.Attention.ChannelTelegram"/>, <see cref="Constants.Attention.ChannelDesktop"/>).</summary>
 	Task<IReadOnlyList<string>> NotifyAsync(SessionNodeModel node, string message);
+
+	/// <summary>Sends a message that belongs to no session (FR.14.18: the session is gone): the Telegram chat itself and the desktop.</summary>
+	Task<IReadOnlyList<string>> NotifyWithoutSessionAsync(string title, string message) => Task.FromResult<IReadOnlyList<string>>([]);
 }

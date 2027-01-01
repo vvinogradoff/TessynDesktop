@@ -37,6 +37,9 @@ public interface ITurnJournal
 	/// <summary>The records whose daemon run id is not <paramref name="currentRunId"/>: the interrupted turns of earlier runs.</summary>
 	IReadOnlyList<TurnJournalRecordModel> LoadInterrupted(string currentRunId);
 
+	/// <summary>True while a stop of the daemon or of the Windows session protects the records (FR.36.1): a turn that fails now belongs to the recovery.</summary>
+	bool IsFrozen => false;
+
 	/// <summary>Deletes a record; the recovery service calls it when it has dealt with an interrupted turn.</summary>
 	void Remove(string turnId);
 }
