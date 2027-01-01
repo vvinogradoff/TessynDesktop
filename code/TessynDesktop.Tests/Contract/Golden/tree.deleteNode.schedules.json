@@ -1,0 +1,17 @@
+{
+  "deleted": false,
+  "blockedBy": "sessionFile",
+  "schedules": [
+    {
+      "note": "Look again",
+      "kind": "at",
+      "nextRunUtc": "2099-05-01T09:00:00+00:00"
+    },
+    {
+      "note": "",
+      "kind": "cron",
+      "nextRunUtc": "2099-05-01T10:00:00+00:00",
+      "cron": "0 10 * * *"
+    }
+  ]
+}

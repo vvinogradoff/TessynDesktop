@@ -81,5 +81,13 @@ public static partial class Constants
 		public const string BlockedRunning = "\"{0}\" is running. Stop it first, then delete it.";
 		public const string BlockedNotEmpty = "\"{0}\" is not empty. Move or delete what is in it first.";
 		public const string BlockedUnknown = "\"{0}\" cannot be deleted ({1}).";
+
+		public const string BlockedSchedules = "Delete \"{0}\"?";
+		public const string SchedulesRemoved = "It has {0} schedule(s), which will be removed too:";
+		public const string ScheduleLine = "{0} ({1})";
+		public const string SchedulesMore = "and {0} more";
+
+		/// <summary>The most schedules the delete confirmation names; the rest are counted (FR.14.18).</summary>
+		public const int SchedulesListed = 5;
 	}
 }

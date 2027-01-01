@@ -13,9 +13,14 @@ public sealed class TreeMutationService : ITreeMutationService
 	private readonly IDirectoryGitOrigins _origins;
 	private readonly TreeMoveRules _rules = new();
 	private readonly BroadDirectoryRules _broad;
+	private readonly ISchedulerService? _scheduler;
+	private readonly ISessionFileService? _sessionFiles;
 
-	public TreeMutationService(ISessionRegistry registry, IAppSettingsService appSettings, IDirectoryLabelService labels, IDirectoryGitOrigins origins, BroadDirectoryRules? broad = null)
+	public TreeMutationService(ISessionRegistry registry, IAppSettingsService appSettings, IDirectoryLabelService labels, IDirectoryGitOrigins origins, BroadDirectoryRules? broad = null,
+		ISchedulerService? scheduler = null, ISessionFileService? sessionFiles = null)
 	{
+		_scheduler    = scheduler;
+		_sessionFiles = sessionFiles;
 		_broad       = broad ?? new BroadDirectoryRules();
 		_registry    = registry;
 		_appSettings = appSettings;
@@ -121,6 +126,7 @@ public sealed class TreeMutationService : ITreeMutationService
 		var located = Find(nodeId);
 		var blocked = RemoteProtocol.TreeMutation.BlockedBy.NotEmpty;
 		bool deleted;
+		IReadOnlyList<TreeDeleteScheduleDto>? schedules = null;
 
 		switch (located.Kind)
 		{
@@ -136,11 +142,18 @@ public sealed class TreeMutationService : ITreeMutationService
 
 			default:
 				var session = located.Session!;
+				schedules = SchedulesOf(session.NodeId);
 				if (_registry.IsSessionRunning(session.NodeId))
 					return Blocked(RemoteProtocol.TreeMutation.BlockedBy.Running);
 
 				if (!force && HasWorkers(session.NodeId))
 					return Blocked(RemoteProtocol.TreeMutation.BlockedBy.Workers);
+
+				// FR.14.18: the user is asked before schedules go. Checked here because the registry deletes a session without a transcript at once.
+				if (!force && schedules != null)
+					return Blocked(_sessionFiles?.SessionFileExists(session.FileName) == true
+						? RemoteProtocol.TreeMutation.BlockedBy.SessionFile
+						: RemoteProtocol.TreeMutation.BlockedBy.Schedules);
 
 				blocked = RemoteProtocol.TreeMutation.BlockedBy.SessionFile;
 				deleted = located.ParentGroup == null
@@ -152,11 +165,43 @@ public sealed class TreeMutationService : ITreeMutationService
 		if (!deleted)
 			return Blocked(blocked);
 
+		// Only now: a refused delete must not lose schedules. Without force only Mailbox Deliveries can be left.
+		if (located.Kind == RemoteProtocol.TreeMutation.NodeKinds.Session)
+			RemoveSchedules(located.Session!.NodeId);
+
 		_registry.RaiseDaemonTreeMutation();
 		return new TreeDeleteResult(true, null);
 
-		static TreeDeleteResult Blocked(string reason) => new(false, reason);
+		TreeDeleteResult Blocked(string reason) => new(false, reason, schedules);
 	}
+
+	/// <summary>The user schedules of a session, earliest first; null when there are none. Mailbox Deliveries are not listed.</summary>
+	private IReadOnlyList<TreeDeleteScheduleDto>? SchedulesOf(string nodeId)
+	{
+		var found = _scheduler?.GetSchedules(nodeId)
+			.Where(s => !s.IsMailboxDelivery)
+			.OrderBy(s => s.FireAtUtc ?? DateTimeOffset.MaxValue)
+			.Select(s => new TreeDeleteScheduleDto(s.Note, ToDto(s.Kind), s.FireAtUtc, s.CronExpression))
+			.ToList();
+		return found is { Count: > 0 } ? found : null;
+	}
+
+	private void RemoveSchedules(string nodeId)
+	{
+		if (_scheduler == null)
+			return;
+
+		foreach (var schedule in _scheduler.GetSchedules(nodeId))
+			_scheduler.RemoveSchedule(schedule.ScheduleId);
+	}
+
+	private static ScheduleKindDto ToDto(ScheduleKind kind) => kind switch
+	{
+		ScheduleKind.Delay => ScheduleKindDto.Delay,
+		ScheduleKind.At => ScheduleKindDto.At,
+		ScheduleKind.Cron => ScheduleKindDto.Cron,
+		_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+	};
 
 	/// <inheritdoc />
 	public TreeMoveResult MoveNode(string nodeId, string parentId, int? index)
