@@ -166,7 +166,7 @@ Every 429 carries `Retry-After`. The daily limits per IP are there so that one c
 
 ### Operations
 
-**FR.38.40 — Address.** The public address is `https://tessyn.pro`; `www` and `http` redirect to it. The address used before is switched off once the Architect's phone and desktop have moved (decision of 2027-01-01).
+**FR.38.40 — Address.** The public address is `https://tessyn.pro`; `www` and `http` redirect to it. The address used before was switched off on 2027-01-01, after the Architect's phone and desktop had moved.
 
 **FR.38.41 — First start.** On the first start without an accounts file the configured login and link token become the administrator's account; later the configured values are ignored. The configured link token is optional: the administrator can make one on the site. Notification addresses from before there were accounts belong to the administrator.
 

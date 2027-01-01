@@ -1519,11 +1519,12 @@ Requirements: `docs/requirements/FR.38-Web-Accounts.md`. Use cases: `UC.WA.01`. 
 - [DONE] Server: accounts, registration, confirmation, approval, password reset, account and administration endpoints, mail, limits (FR.38.01–FR.38.13, FR.38.41–FR.38.43; TC.WA.01–13, 20–25, 40)
 - [DONE] Relay: one relay per account, upload ownership, per-account limits, housekeeping, push service list (FR.38.20–FR.38.24; TC.WA.30–39, 50)
 - [DONE] Web client: start page, register, password, connect desktop, account, administration, privacy, terms (FR.38.30–FR.38.34; TC.WA.60–69)
-- [ ] Desktop: Settings > Web access names the site (FR.38.33). Built and unit-tested; the WPF end-to-end run is open
+- [DONE] Desktop: Settings > Web access names the site (FR.38.33); unit tests and the WPF end-to-end tests passed (2027-01-01)
 - [DONE] Privacy and terms text approved; contact address and operator name configured
 - [DONE] Security review and all web test suites; rehearsal of the deployment and the rollback on a copy of the server layout
 - [DONE] Deploy to tessyn.pro with mail and registration settings (FR.38.40, FR.38.42), 2027-01-01
-- [ ] Manual checks on the live server (TC.WA.80–85). Done: a registration up to the wait for approval, the mail to the administrator, the redirects
-- [ ] Move the phone and the desktop to https://tessyn.pro, then switch the old address off: nginx site, certificate, DNS record, `deploy/nginx-tessyn.vvinogradoff.com.conf`
-- [ ] Mail from an address of tessyn.pro: the domain must be authenticated at the mail provider first
+- [ ] Manual checks on the live server (TC.WA.80–85). Done: TC.WA.80, 81, 84 and 85. Open: a second person's PC (TC.WA.82), notifications on the phone (TC.WA.83)
+- [DONE] Phone and desktop moved to https://tessyn.pro, old address switched off: nginx site, certificate, DNS record, its file in `deploy/` (2027-01-01)
+- [DONE] Mail comes from an address of tessyn.pro; the domain is authenticated at the mail provider (2027-01-01)
+- [DONE] A restart of the site takes seconds instead of half a minute: open streams end at once (TC.WEB.106)
 - [ ] Found on the way, not part of this work: `NotificationPresenceTests.ASoundAcknowledgedWithinTheTimeout_AfterTheCall_IsNotPlayedByTheHost` can fail on a busy computer (it waits a quarter of the time limit and then acknowledges; seen once on 2027-01-01, then six clean runs)

@@ -125,6 +125,21 @@ internal sealed class ElevatedRunE2EEnv : IDisposable
 			return Scheduler.ElevatedDeliveries.FirstOrDefault(d => d.target == nodeId && d.runId == runId).text;
 	}
 
+	/// <summary>Waits for the outcome turn: the daemon hands it over after the status has changed. Null on timeout.</summary>
+	public async Task<string?> WaitForOutcomeAsync(string nodeId, string runId, TimeSpan timeout)
+	{
+		var deadline = DateTime.UtcNow + timeout;
+		while (DateTime.UtcNow < deadline)
+		{
+			if (OutcomeFor(nodeId, runId) is { } text)
+				return text;
+
+			await Task.Delay(200);
+		}
+
+		return null;
+	}
+
 	/// <summary>Every delivery of the run, to whichever session.</summary>
 	public IReadOnlyList<(string target, string runId, string text)> DeliveriesOf(string runId)
 	{
