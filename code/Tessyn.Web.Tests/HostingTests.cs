@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Tessyn.Web.Tests.Support;
 
 namespace Tessyn.Web.Tests;
@@ -45,6 +47,22 @@ public sealed class HostingTests : IDisposable
 		Assert.True(offline.RootElement.GetProperty("ok").GetBoolean());
 		Assert.False(offline.RootElement.GetProperty("linkOnline").GetBoolean());
 		Assert.True(online.RootElement.GetProperty("linkOnline").GetBoolean());
+	}
+
+	/// <summary>TC.WEB.106: an open stream is a running request, and the server would wait 30 s for it at every restart.</summary>
+	[Fact]
+	public async Task A_stop_of_the_server_ends_the_open_streams_at_once()
+	{
+		using var factory = new TessynWebFactory();
+		using var browser = await factory.CreateLoggedInBrowserAsync();
+		await using var daemon = await FakeDaemon.ConnectAsync(factory);
+		await using var events = await SseClient.OpenAsync(browser, Constants.Paths.Events);
+		await events.NextDataAsync();
+
+		factory.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+
+		Assert.True(await events.EndsAsync(), "the browser's stream");
+		Assert.True(await daemon.Stream.EndsAsync(), "the desktop's link");
 	}
 
 	[Fact]

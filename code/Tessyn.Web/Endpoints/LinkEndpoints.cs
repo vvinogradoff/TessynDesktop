@@ -24,6 +24,7 @@ public static class LinkEndpoints
 		LinkTokenValidator tokens,
 		AccountRuntimes runtimes,
 		SseWriter sse,
+		IHostApplicationLifetime host,
 		IOptions<TessynWebOptions> options)
 	{
 		if (tokens.Authenticate(context.Request) is not { } account)
@@ -39,7 +40,9 @@ public static class LinkEndpoints
 			return;
 		}
 
-		var cancellation = context.RequestAborted;
+		// Ends when the daemon goes away and when the server stops: it waits up to 30 s for running requests, and the site is down for that long.
+		using var stop = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, host.ApplicationStopping);
+		var cancellation = stop.Token;
 		using var lease = runtimes.Lease(account);
 		var hub = lease.Runtime.Hub;
 		var link = hub.Connect(context.Request.Headers[Constants.Headers.Daemon].ToString());
@@ -66,7 +69,7 @@ public static class LinkEndpoints
 		}
 		catch (OperationCanceledException)
 		{
-			// Daemon went away.
+			// Daemon went away, or the server stops.
 		}
 		catch (IOException)
 		{
