@@ -1506,7 +1506,7 @@ Fixed 2026-12-04, test-only, and merged with FR.36 as `351fcac1`. Three clean ru
 - [DONE] `list_schedules` and the 2-minute minimum of `schedule_wake` (FR.14.16, FR.14.19)
 - [DONE] WPF: the delete confirmation lists the schedules (FR.14.18)
 - [DONE] Merge to `master`
-- [ ] Install the merged build before 2027-01-05 06:07 UTC, when schedule `be3eb8c3` reaches run 100
+- [DONE] Install the merged build (2027-01-01, `ddfae308`)
 - [ ] Tests that fail now and then because they read a state just before it is complete: `ElevatedRunE2EEnvTests` (reads the delivery right after the status `Completed`), `SessionOptionsMidRunWireTests.ResetConversation_IsRefusedWhileTheTurnRuns_AndWorksAfterStop` (the turn lock is released after the engine is idle), `ConnectionViewModelTests.ConnectFailure_ShowsDaemonUnreachableAndRetries` (100 ms limit)
 - [ ] Found on the way, not part of this fix: `SessionTurnService.CancelTurn` can throw `ObjectDisposedException` when a Stop meets the end of the turn (seen once in `StopSession_DoesWhatStopDoes`)
 - [ ] Found on the way, needs a decision: an interrupted scheduled turn that FR.36 does not resume (too old, resuming off, interrupted twice) is only named in a SYSTEM line of its session (FR.36.3)
