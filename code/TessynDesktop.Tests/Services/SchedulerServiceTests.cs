@@ -167,8 +167,10 @@ public sealed class SchedulerServiceTests : IDisposable
     public void Dispose()
     {
         _service?.Stop();
-        if (Directory.Exists(_tempDir))
-            Directory.Delete(_tempDir, recursive: true);
+        // A save that is still running holds its temp file; a folder left in %TEMP% must not fail the test.
+        try { Directory.Delete(_tempDir, recursive: true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
