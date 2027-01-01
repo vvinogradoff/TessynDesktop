@@ -71,6 +71,17 @@ public sealed class TreeMutationScheduleTests : IDisposable
 	}
 
 	[Fact]
+	public void AFailedRunWaitingForItsRetry_IsListedWithTheRetryTime()
+	{
+		Add("a", _session.NodeId, ScheduleKind.At, "wake", Later);
+		_scheduler.GetSchedules().Single().RetryAtUtc = Later.AddMinutes(5);
+
+		var result = _tree.DeleteNode(_session.NodeId, force: false);
+
+		Assert.Equal(Later.AddMinutes(5), Assert.Single(result.Schedules!).NextRunUtc);
+	}
+
+	[Fact]
 	public void TheWorkersReason_CarriesTheSchedules()
 	{
 		_env.AddSession(_directory, "Worker", supervisorNodeId: _session.NodeId);

@@ -52,6 +52,7 @@ public sealed class RemoteActivityThreadTests : IDisposable
 		finally
 		{
 			done.Set();
+			caller.Join(); // the event must not be disposed before this thread has waited on it: that crashed the test host
 		}
 
 		async Task<JsonNode> CallAsync() => await _env.CallAsync(method, parameters.Replace("$TOP", top.NodeId));

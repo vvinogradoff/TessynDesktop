@@ -1502,7 +1502,9 @@ Fixed 2026-12-04, test-only, and merged with FR.36 as `351fcac1`. Three clean ru
 
 ## ISSUE.022 — Schedules and deliveries are never lost silently (FR.14.15 to FR.14.19, FR.15.5)
 
-- [ ] Scheduler: review marks and explicit limits (FR.14.16), retry and one alert (FR.14.17), safety net for missing sessions (FR.14.18)
-- [ ] `list_schedules` and the 2-minute minimum of `schedule_wake` (FR.14.16, FR.14.19)
-- [ ] WPF: the delete confirmation lists the schedules (FR.14.18)
+- [DONE] Scheduler: review marks and explicit limits (FR.14.16), retry and one alert (FR.14.17), safety net for missing sessions (FR.14.18)
+- [DONE] `list_schedules` and the 2-minute minimum of `schedule_wake` (FR.14.16, FR.14.19)
+- [DONE] WPF: the delete confirmation lists the schedules (FR.14.18)
 - [ ] Merge, then tell the session "Follow-ups: act when a condition is met" the name of the delivery outcome
+- [ ] Found on the way, not part of this fix: `SessionTurnService.CancelTurn` can throw `ObjectDisposedException` when a Stop meets the end of the turn (seen once in `StopSession_DoesWhatStopDoes`)
+- [ ] Found on the way, needs a decision: an interrupted scheduled turn that FR.36 does not resume (too old, resuming off, interrupted twice) is only named in a SYSTEM line of its session (FR.36.3)

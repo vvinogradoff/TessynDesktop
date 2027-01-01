@@ -180,8 +180,8 @@ public sealed class TreeMutationService : ITreeMutationService
 	{
 		var found = _scheduler?.GetSchedules(nodeId)
 			.Where(s => !s.IsMailboxDelivery)
-			.OrderBy(s => s.FireAtUtc ?? DateTimeOffset.MaxValue)
-			.Select(s => new TreeDeleteScheduleDto(s.Note, ToDto(s.Kind), s.FireAtUtc, s.CronExpression))
+			.OrderBy(s => s.NextDueUtc() ?? DateTimeOffset.MaxValue)
+			.Select(s => new TreeDeleteScheduleDto(s.Note, ToDto(s.Kind), s.NextDueUtc(), s.CronExpression))
 			.ToList();
 		return found is { Count: > 0 } ? found : null;
 	}
