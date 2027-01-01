@@ -24,7 +24,7 @@ Related requirements: FR.25.01–FR.25.39, and the amended FR.1.8, FR.1.17, FR.3
 **Preconditions:** The User has no valid cookie.
 
 **Main flow:**
-1. The User opens `https://tessyn.vvinogradoff.com`. The Web app calls `GET /api/auth/me`, gets 401 and shows the login page (email, password).
+1. The User opens `https://tessyn.pro`. The Web app calls `GET /api/auth/me`, gets 401 and shows the login page (email, password).
 2. The User enters the email and password from the server config and taps **Log in**.
 3. The Web Relay checks the password against the PBKDF2 hash in constant time and answers 200 with the `__Host-Tessyn.Auth` cookie (and the trusted-device cookie `__Host-Tessyn.Device`).
 4. The Web app shows the main screen: top bar, empty state with a button that opens the sessions panel, no usage strip.
@@ -448,7 +448,7 @@ Related requirements: FR.25.01–FR.25.39, and the amended FR.1.8, FR.1.17, FR.3
 **Preconditions:** The server runs. The User has the Link Token from `Tessyn.Web new-link-token`, and its hash is in the server config.
 
 **Main flow:**
-1. In the desktop Settings, section **Web access**, the User ticks Enabled, enters `https://tessyn.vvinogradoff.com`, pastes the Link Token and taps **Save**.
+1. In the desktop Settings, section **Web access**, the User ticks Enabled, enters `https://tessyn.pro`, pastes the Link Token and taps **Save**.
 2. The desktop writes `web-relay.dat` (DPAPI) and starts the Relay Connector without restarting.
 3. The status moves from Connecting to Connected; the web app shows the green dot.
 

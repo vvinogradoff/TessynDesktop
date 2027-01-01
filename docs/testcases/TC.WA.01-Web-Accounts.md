@@ -90,7 +90,7 @@ Two accounts, A and B, each with a fake desktop.
 
 ## Manual checks on the live server
 
-Status: **open**.
+Status: TC.WA.80, 81, 84 and 85 passed on 2027-01-01; TC.WA.82 and TC.WA.83 are **open**.
 
 | ID | Precondition | Steps | Expected | Level |
 |---|---|---|---|---|

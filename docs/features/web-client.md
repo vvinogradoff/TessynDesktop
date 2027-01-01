@@ -4,7 +4,7 @@ Requirements: [FR.25](/docs/requirements/FR.25-Web-Client.md) (web client), [FR.
 
 > Synced with the built system on 2026-11-13 (deployed to `safe`, hardened with the dedicated `tessyn-web` user). Paths and names below are the real ones, taken from `code/Tessyn.Web/deploy/` and the work reports. The live positive login from the phone has not been done yet (todo Phase 40).
 >
-> **2026-12-30:** rewritten in parts for accounts (FR.38) and the address https://tessyn.pro. Live since 2027-01-01, with registration open.
+> **2026-12-30:** rewritten in parts for accounts (FR.38) and the address https://tessyn.pro. Live since 2027-01-01, with registration open. The address before it, `tessyn.vvinogradoff.com`, was switched off the same day.
 
 ## 1. What runs where
 
@@ -31,9 +31,9 @@ https://tessyn.pro ──► nginx :443 (TLS, certbot)
 | Server config (secrets) | `/etc/tessyn-web/appsettings.Production.json` (`root:tessyn-web` 640; the directory `root:tessyn-web` 750) |
 | State | `/var/lib/tessyn-web` (`tessyn-web`, 700): `keys/` (Data Protection keys, 700), `accounts.json` and `accounts.json.bak`, `vapid-keys.json`, `push-subscriptions.json` |
 | systemd unit | `/etc/systemd/system/tessyn-web.service` (installed by `redeploy.sh` from `deploy/tessyn-web.service`) |
-| nginx sites | `/etc/nginx/sites-available/tessyn.pro` (linked in `sites-enabled`; copy in `deploy/nginx-tessyn.pro.conf`). The old `tessyn.vvinogradoff.com` site (`deploy/nginx-tessyn.vvinogradoff.com.conf`) answers only until the Architect's phone and desktop have moved, then it goes |
+| nginx sites | `/etc/nginx/sites-available/tessyn.pro` (linked in `sites-enabled`; copy in `deploy/nginx-tessyn.pro.conf`) |
 | Certificates | Let's Encrypt (certbot), renewed by the existing certbot timer |
-| Build and deploy assets | `code/Tessyn.Web/deploy/` (`publish.ps1`, `redeploy.sh`, `tessyn-web.service`, `nginx-tessyn.pro.conf`, `nginx-tessyn.vvinogradoff.com.conf`, `appsettings.Production.example.json`) |
+| Build and deploy assets | `code/Tessyn.Web/deploy/` (`publish.ps1`, `redeploy.sh`, `tessyn-web.service`, `nginx-tessyn.pro.conf`, `appsettings.Production.example.json`) |
 | Desktop relay config | `%AppData%\TessynDesktop\web-relay.dat` |
 | Fleet inventory | the vhost, the unit and port 5320 are listed in the fleet's `server-matrix.md` (QuickBooksSQL `Docs/operations`) |
 
@@ -151,7 +151,7 @@ bash code/Tessyn.Web/deploy/redeploy.sh         # Git Bash; optional argument: p
 - The public check uses `https://tessyn.pro/healthz`.
 - The config, the keys and the accounts file are outside `/var/www/tessyn`, so a redeploy does not touch them and users stay logged in.
 - There is no `.old` folder: to roll back, check out the previous commit, publish again and redeploy.
-- The desktop reconnects by itself (backoff up to 30 s) while the server restarts.
+- A restart takes a few seconds: the server ends the open streams of browsers and desktops at once instead of waiting for them. The desktop reconnects by itself (backoff up to 30 s), and so do the browsers.
 - A new web version reaches the phone on the next launch (`index.html` is fetched network-first).
 
 ## 7. Change a password

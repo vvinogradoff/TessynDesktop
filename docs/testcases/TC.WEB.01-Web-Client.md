@@ -8,7 +8,7 @@ Related requirements: FR.25.01–FR.25.40, and the amended FR.1.8, FR.1.17, FR.3
 - **SPA** — Vitest unit tests in `code/Tessyn.Web/ClientApp/src/lib` (`lib.test.ts`, `markdown.test.ts`; 26 tests).
 - **PW** — Playwright in `code/Tessyn.Web/ClientApp` (chromium, 390×844): `e2e/flows.spec.ts` (3 flows, mock build via `vite preview`, 23 screenshots reviewed by a person), `e2e-real/real.spec.ts` (the real Tessyn.Web server, `npm run test:e2e:real`) and `e2e-fullstack/fullstack.spec.ts` (the whole stack, started by `FullStackTests`).
 - **E2E** — xUnit in `code/Tessyn.Web.E2E.Tests` (`StackReadFlowTests`, `StackTurnFlowTests`, `FullStackTests`: the real Relay Connector against an in-memory Tessyn.Web and the real Core daemon with a fake `claude` process, temp data root; the full-stack fact needs `TESSYN_FULLSTACK=1`).
-- **MANUAL** — done by the Architect on the iPhone against the deployed site `https://tessyn.vvinogradoff.com`, with the real TessynDesktop.
+- **MANUAL** — done by the Architect on the iPhone against the deployed site `https://tessyn.pro`, with the real TessynDesktop.
 
 Notation: `<n>` = node id (32 hex digits).
 
@@ -121,6 +121,7 @@ Notation: `<n>` = node id (32 hex digits).
 | TC.WEB.103 | Desktop: interactive turn shows running on the web, back to idle (also two queued sends) | MANUAL | UC.WEB.09 | FR.1.8, FR.25.19 |
 | TC.WEB.104 | Desktop: scheduled or Telegram turn shows the profile name on its USER bubble; Focus Reply and Send answers unchanged | MANUAL | UC.WEB.11, UC.WEB.12 | FR.25.33 |
 | TC.WEB.105 | Desktop: auto-compact (with and without a prompt, forced failure) unchanged | MANUAL | UC.WEB.16 | FR.11.6, FR.25.26 |
+| TC.WEB.106 | A stop of the server ends the open streams at once | AUTOMATED (Server) | UC.WEB.24 | FR.25.38 |
 
 ## FR → TC coverage
 
@@ -168,7 +169,7 @@ Notation: `<n>` = node id (32 hex digits).
 | FR.25.35 | TC.WEB.45, TC.WEB.46, TC.WEB.47, TC.WEB.70 |
 | FR.25.36 | TC.WEB.34–TC.WEB.39, TC.WEB.70, TC.WEB.80 |
 | FR.25.37 | TC.WEB.39, TC.WEB.81, TC.WEB.99 |
-| FR.25.38 | TC.WEB.50, TC.WEB.52, TC.WEB.53, TC.WEB.82, TC.WEB.90, TC.WEB.100 |
+| FR.25.38 | TC.WEB.50, TC.WEB.52, TC.WEB.53, TC.WEB.82, TC.WEB.90, TC.WEB.100, TC.WEB.106 |
 | FR.25.39 | no test (a list of exclusions); TC.WEB.61 and TC.WEB.63 check that Add directory and context menus are absent |
 | FR.25.40 | TC.WEB.84 (performance); the other items are known limits and follow-ups with no test |
 
@@ -382,7 +383,7 @@ These cases came from the security review (`96-review-security`), the core revie
 
 **TC.WEB.81 — Desktop Settings "Web access".** Enter URL and token, Save: the status goes to Connected without restarting the app; untick and Save: the phone shows offline; a wrong token shows Failed with a reason; the token is not shown again after saving. Restart TessynDesktop: the Connector starts by itself.
 
-**TC.WEB.82 — Deployed site: TLS, headers, throttling.** `curl -I https://tessyn.vvinogradoff.com` shows a valid certificate, HSTS, CSP and `Referrer-Policy`; `http://` redirects to `https://`; `/healthz` shows `linkOnline`; six wrong logins from the phone's network give the 429 message and, after waiting, a normal login works; the unit survives `systemctl restart tessyn-web` with the phone still logged in.
+**TC.WEB.82 — Deployed site: TLS, headers, throttling.** `curl -I https://tessyn.pro` shows a valid certificate, HSTS, CSP and `Referrer-Policy`; `http://` redirects to `https://`; `/healthz` shows `linkOnline`; six wrong logins from the phone's network give the 429 message and, after waiting, a normal login works; the unit survives `systemctl restart tessyn-web` with the phone still logged in.
 
 **TC.WEB.83 — Search, Recent and Tags on the real tree.** On the real tree (about 2,700 sessions): search answers in a few seconds and shows the ancestors expanded; Recent matches the desktop's dropdown; Tags matches the desktop's Tags tab for the same selection.
 
@@ -390,7 +391,7 @@ These cases came from the security review (`96-review-security`), the core revie
 
 Status: **open**, together with TC.WEB.72–TC.WEB.83, which make up the phone pass (no real-device run has been done; the live positive login was not done by the workers, who had no password).
 
-**TC.WEB.97 — First positive login on the live site, device cookie, logout everywhere.** On the phone log in at `https://tessyn.vvinogradoff.com` with the real credentials: the cookie is accepted, the app opens. Open the site on a second browser and log in there too. Log out on the second: the first device is logged out as well (security stamp), and its next request shows the login page. Log in again. Then close and reopen the home-screen app after a few days: still signed in (14-day idle limit).
+**TC.WEB.97 — First positive login on the live site, device cookie, logout everywhere.** On the phone log in at `https://tessyn.pro` with the real credentials: the cookie is accepted, the app opens. Open the site on a second browser and log in there too. Log out on the second: the first device is logged out as well (security stamp), and its next request shows the login page. Log in again. Then close and reopen the home-screen app after a few days: still signed in (14-day idle limit).
 
 **TC.WEB.98 — Changing the password logs out every device.** Follow section 4 of `docs/features/web-client.md`: new hash, restart. Every device is signed out; the old password gets 401; the new works; the previously trusted device still needs the new password (its device cookie is bound to the old password stamp).
 
@@ -407,3 +408,5 @@ Status: **open**, together with TC.WEB.72–TC.WEB.83, which make up the phone p
 **TC.WEB.104 — Desktop paths that were touched.** A scheduled or Telegram turn shows the profile name on its USER bubble; the desktop Focus view's **Reply** and **Send answers** behave as before (they now share `AttentionReplyComposer`).
 
 **TC.WEB.105 — Desktop compaction unchanged.** Auto-compact with a prompt, with an empty prompt (it now takes the turn lock and shows the running flag) and with a forced failure: the same SYSTEM messages, the file replaced only on success.
+
+**TC.WEB.106 — A stop of the server ends the open streams at once.** Class `HostingTests`. With a browser on `/api/events` and a desktop on `/link/stream`, the host is told to stop: both streams end by themselves. Otherwise the server waits 30 s for them and the site is down for that long at every restart.
