@@ -1499,3 +1499,10 @@ Fixed 2026-12-04, test-only, and merged with FR.36 as `351fcac1`. Three clean ru
 - [DONE] `AgentMcpServer.Start` reports a failed port bind instead of keeping `Port` set and returning silently. Expose the listening state or throw; better, bind port 0 and read the port back (FR.15).
 - [ ] `list_models` hides embedding-only Ollama models (for example `nomic-embed-text`), which are offered as workers today. Filter by the model's capabilities (FR.16.14).
 - [ ] A lean instruction block for small local models. `ornith:9b` answered the instruction block instead of a one-line task in TC.DOM.43 and TC.DOM.44 (FR.11, FR.16).
+
+## ISSUE.022 — Schedules and deliveries are never lost silently (FR.14.15 to FR.14.19, FR.15.5)
+
+- [ ] Scheduler: review marks and explicit limits (FR.14.16), retry and one alert (FR.14.17), safety net for missing sessions (FR.14.18)
+- [ ] `list_schedules` and the 2-minute minimum of `schedule_wake` (FR.14.16, FR.14.19)
+- [ ] WPF: the delete confirmation lists the schedules (FR.14.18)
+- [ ] Merge, then tell the session "Follow-ups: act when a condition is met" the name of the delivery outcome

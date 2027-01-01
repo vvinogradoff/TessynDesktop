@@ -26,7 +26,7 @@
 | FR.11-Session-Instruction-Toolbar | Instruction toolbar, profile adoption | FR.11.1–11.13 | FR.11.14 |
 | FR.12-Input-and-Composer | Input bar, model selection, composer | FR.12.1–12.29 | FR.12.30–12.34 |
 | FR.13-Session-Import | Session import | FR.13.1–13.15 | — |
-| FR.14-Scheduled-Turns | Scheduled turns | FR.14.1–14.12 | FR.14.13 |
+| FR.14-Scheduled-Turns | Scheduled turns | FR.14.1–14.12 | FR.14.13–14.19 |
 | FR.15-Agent-Orchestration | Orchestration | FR.15.1–15.14 | — |
 | FR.16-Model-Tier-Governance | Model tiers | FR.16.1–16.5 | FR.16.6–16.17 |
 | FR.17-Token-Capture | Token capture | FR.17.1–17.3 | — |
