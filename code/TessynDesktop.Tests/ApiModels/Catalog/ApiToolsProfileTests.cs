@@ -13,7 +13,7 @@ public sealed class ApiToolsProfileTests : IDisposable
 {
 	private static ClaudeModelInfo ApiModel() => new("api:deepseek-v4-flash", string.Empty, "DeepSeek V4 Flash", ModelProvider.Api);
 	private static ClaudeModelInfo OllamaModel() => new("qwen3:8b", string.Empty, "qwen3:8b", ModelProvider.Ollama);
-	private static ClaudeModelInfo ClaudeModel() => new("claude-opus-5-5", "opus", "Opus 5.5");
+	private static ClaudeModelInfo ClaudeModel() => new("claude-opus-5-6", "opus", "Opus 5.6");
 
 	private readonly TreeMutationTestEnv _env = new();
 	private readonly LocalToolsService _service;

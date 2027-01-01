@@ -37,8 +37,8 @@ A plan without a cap on a given window (e.g. an Ultra-tier plan has no 5-hour se
 | Model ID | Display Name |
 |---|---|
 | claude-fable-5-2 | Fable 5.2 |
-| claude-opus-5-5 | Opus 5.5 |
-| claude-sonnet-5-5 | Sonnet 5.5 |
+| claude-opus-5-6 | Opus 5.6 |
+| claude-sonnet-5-6 | Sonnet 5.6 |
 | claude-haiku-5-5 | Haiku 5.5 |
 
 Only the latest model of each family is listed. A session whose stored model is no longer listed keeps sending that id; its picker shows Default until another model is chosen.

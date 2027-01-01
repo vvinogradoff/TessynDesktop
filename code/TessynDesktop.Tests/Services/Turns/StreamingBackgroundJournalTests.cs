@@ -235,7 +235,7 @@ public sealed class StreamingBackgroundJournalTests : IDisposable
 		_live.Kill();
 		_live.ScriptTurn(Init("conv-9"), Evt.Assistant("back"), Evt.Result("conv-9"));
 
-		var result = await Headless().RunTurnAsync(node, "[Resumed] check", TurnSource.Resumed, new TurnOptionsModel(ModelId: "claude-opus-5-5"), default, origin).Within();
+		var result = await Headless().RunTurnAsync(node, "[Resumed] check", TurnSource.Resumed, new TurnOptionsModel(ModelId: "claude-opus-5-6"), default, origin).Within();
 
 		Assert.False(result.IsError);
 		var spawn = Assert.Single(_live.EnsureCalls);

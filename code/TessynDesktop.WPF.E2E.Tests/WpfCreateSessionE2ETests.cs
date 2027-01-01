@@ -19,7 +19,7 @@ namespace TessynDesktop.WPF.E2E.Tests;
 [Collection("wpf-app-e2e")]
 public sealed class WpfCreateSessionE2ETests : IDisposable
 {
-	private const string Opus = "claude-opus-5-5";
+	private const string Opus = "claude-opus-5-6";
 	private const string NewName = "Root level sessions";
 
 	private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(60);
@@ -40,7 +40,7 @@ public sealed class WpfCreateSessionE2ETests : IDisposable
 	{
 		Directory.CreateDirectory(_root);
 		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, Opus, "high")]);
-		_env.Models.Models = [new ClaudeModelInfo(Opus, "opus", "Opus 5.5")];
+		_env.Models.Models = [new ClaudeModelInfo(Opus, "opus", "Opus 5.6")];
 
 		// Group "UI": First, Anchor, Last (the new session goes between Anchor and Last).
 		_ui = _env.Registry.AddGroup(_env.Directory, "UI");
@@ -54,7 +54,7 @@ public sealed class WpfCreateSessionE2ETests : IDisposable
 		var tree = new TreeRemoteRpcModule(new RemoteTreeReader(_env.Settings), _env.Registry, states, activity, versions,
 			new FakeDirectoryLabelService(), new InProcFakeIndexService(), new FakeSessionSearchService());
 		var catalog = new CatalogResult(
-			[new ModelOptionDto("default", "Default", null), new ModelOptionDto(Opus, "Opus 5.5", null)],
+			[new ModelOptionDto("default", "Default", null), new ModelOptionDto(Opus, "Opus 5.6", null)],
 			["default", "max", "high", "medium", "low"],
 			[new ProfileOptionDto("default", "[Sys] Default")]);
 		_host = new ClientTestHost((run, log) => new TdcpDispatcher([new ClientRpcModule(runInfo: run, eventLog: log), _env.Module, tree, new CatalogTestModule([], catalog)]));
@@ -159,7 +159,7 @@ public sealed class WpfCreateSessionE2ETests : IDisposable
 			Assert.True(await _rows.SelectAsync(process, NewName, StepTimeout), "The new row could not be selected. Log:\n" + _app.ReadLog());
 			Assert.True(await _app.WaitForLogAsync(process, StepTimeout, $"Session {created.NodeId} opened"), "The new session did not open. Log:\n" + _app.ReadLog());
 
-			await WaitForAsync(() => _bar.GetSelectedItem(process, "Model") == "Opus 5.5", $"Model shows '{_bar.GetSelectedItem(process, "Model")}', not its own model");
+			await WaitForAsync(() => _bar.GetSelectedItem(process, "Model") == "Opus 5.6", $"Model shows '{_bar.GetSelectedItem(process, "Model")}', not its own model");
 			await WaitForAsync(() => _bar.GetSelectedItem(process, "Effort") == "Max", $"Effort shows '{_bar.GetSelectedItem(process, "Effort")}', not its own effort");
 			await WaitForAsync(() => _bar.GetToggleState(process, "Streaming Session Mode") == ToggleState.On, "Streaming Session Mode is not on");
 

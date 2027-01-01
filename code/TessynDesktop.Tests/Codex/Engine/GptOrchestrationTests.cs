@@ -123,7 +123,7 @@ public sealed class GptOrchestrationTests : IAsyncLifetime
 		var error = await ErrorOf(() => _env.Call("spawn_session", Args(("name", "Astra W"), ("model", "gpt-x-astra")), sonnet));
 
 		Assert.Equal("codex", _env.Named("Sol W").EngineId);
-		Assert.Equal("Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-5', requested: 'gpt-x-astra'.", error);
+		Assert.Equal("Tier violation: a Sonnet session cannot spawn a Opus worker. Caller model: 'claude-sonnet-5-6', requested: 'gpt-x-astra'.", error);
 	}
 
 	[Fact]
@@ -139,10 +139,10 @@ public sealed class GptOrchestrationTests : IAsyncLifetime
 		await _env.Call("spawn_session", Args(("name", "Luna W"), ("model", "gpt-x-luna")), sol);
 		await _env.Call("spawn_session", Args(("name", "Local W"), ("model", FixedClaudeModels.Local)), sol);
 
-		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-5' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).", sol1);
-		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-5' (Claude (Anthropic)) may not start 'gpt-x-astra' (GPT (ChatGPT plan)).", astra);
-		Assert.StartsWith("Not allowed: a session on 'gpt-x-sol' (GPT (ChatGPT plan)) may not start 'claude-sonnet-5-5' (Claude (Anthropic)).", toSonnet);
-		Assert.StartsWith("Not allowed: a session on 'gpt-x-sol' (GPT (ChatGPT plan)) may not start 'claude-opus-5-5' (Claude (Anthropic)).", toOpus);
+		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-6' (Claude (Anthropic)) may not start 'gpt-x-sol' (GPT (ChatGPT plan)).", sol1);
+		Assert.StartsWith("Not allowed: a session on 'claude-opus-5-6' (Claude (Anthropic)) may not start 'gpt-x-astra' (GPT (ChatGPT plan)).", astra);
+		Assert.StartsWith("Not allowed: a session on 'gpt-x-sol' (GPT (ChatGPT plan)) may not start 'claude-sonnet-5-6' (Claude (Anthropic)).", toSonnet);
+		Assert.StartsWith("Not allowed: a session on 'gpt-x-sol' (GPT (ChatGPT plan)) may not start 'claude-opus-5-6' (Claude (Anthropic)).", toOpus);
 		Assert.Equal(["Luna W", "Local W"], _env.Settings.Settings.Tree.SelectMany(d => d.Sessions).Where(s => s.SupervisorNodeId is not null).Select(s => s.Name));
 	}
 

@@ -548,7 +548,7 @@ public sealed class CodexWireContractTests : IAsyncLifetime
 	public void An_older_daemon_s_payload_reads_as_claude_in_this_client()
 	{
 		var state   = JsonSerializer.Deserialize<SessionStateDto>("""{"id":"n","running":false,"streamingAlive":false,"favorite":false,"hasDraft":false}""", TdcpJsonOptions.Default)!;
-		var model   = JsonSerializer.Deserialize<ModelOptionDto>("""{"id":"claude-opus-5-5","displayName":"Opus","provider":"anthropic"}""", TdcpJsonOptions.Default)!;
+		var model   = JsonSerializer.Deserialize<ModelOptionDto>("""{"id":"claude-opus-5-6","displayName":"Opus","provider":"anthropic"}""", TdcpJsonOptions.Default)!;
 		var profile = JsonSerializer.Deserialize<ProfileOptionDto>("""{"id":"p1","displayName":"Work"}""", TdcpJsonOptions.Default)!;
 		var window  = JsonSerializer.Deserialize<UsageWindowDto>("""{"utilization":5,"resetsAtUtc":"2026-11-22T12:00:00+00:00","isStale":false}""", TdcpJsonOptions.Default)!;
 		var hello   = JsonSerializer.Deserialize<HelloResult>("""{"protocolVersion":1,"daemonVersion":"1","machineName":"m","runId":"r","serverTimeUtc":"2026-11-22T12:00:00+00:00","capabilities":[],"minProtocolVersion":1,"eventSeq":0}""", TdcpJsonOptions.Default)!;

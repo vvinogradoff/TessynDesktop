@@ -38,7 +38,7 @@ public sealed class CatalogRpcModuleTests : IDisposable
 	{
 		_models.Models =
 		[
-			new ClaudeModelInfo("claude-opus-5-5", "opus", "Opus 5.5"),
+			new ClaudeModelInfo("claude-opus-5-6", "opus", "Opus 5.6"),
 			new ClaudeModelInfo("llama3", "llama3", "Llama 3", ModelProvider.Ollama, SupportsTools: false),
 		];
 
@@ -49,8 +49,8 @@ public sealed class CatalogRpcModuleTests : IDisposable
 		Assert.Equal("default", (string?)models[0]!["id"]);
 		Assert.Equal("Default", (string?)models[0]!["displayName"]);
 		Assert.False(models[0]!.AsObject().ContainsKey("provider"));
-		Assert.Equal("claude-opus-5-5", (string?)models[1]!["id"]);
-		Assert.Equal("Opus 5.5", (string?)models[1]!["displayName"]);
+		Assert.Equal("claude-opus-5-6", (string?)models[1]!["id"]);
+		Assert.Equal("Opus 5.6", (string?)models[1]!["displayName"]);
 		Assert.Equal("anthropic", (string?)models[1]!["provider"]);
 		Assert.Equal("ollama", (string?)models[2]!["provider"]);
 	}

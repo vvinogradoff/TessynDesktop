@@ -73,7 +73,7 @@ test.describe('portrait: nothing is wider than the screen', () => {
 		expect(sheet!.x).toBeGreaterThanOrEqual(-1);
 		expect(sheet!.x + sheet!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 		const dlg = page.getByRole('dialog', { name: 'Session settings' });
-		await dlg.getByRole('combobox').nth(0).selectOption('claude-opus-5-5-1m');
+		await dlg.getByRole('combobox').nth(0).selectOption('claude-opus-5-6-1m');
 		await dlg.getByRole('combobox').nth(1).selectOption('sys2');
 		await check('settings sheet long options');
 		await page.getByTestId('profile-switch').click(); // the move question with the long profile name and the workers choice

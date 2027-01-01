@@ -193,7 +193,7 @@ public sealed class ApiCrossPartTests : IDisposable
 	public async Task TC_AM_70_three_orchestrated_api_workers_run_at_once_each_with_its_own_gateway_token()
 	{
 		var sup = _sessions.AddSession(_dir, "Sup");
-		sup.ModelId = "claude-opus-5-5";
+		sup.ModelId = "claude-opus-5-6";
 
 		var result = await _server.HandleToolCallAsync(Call("orchestrate_parallel", ("model", _env.ModelAId), ("tasks", Tasks(3))), sup);
 
@@ -212,7 +212,7 @@ public sealed class ApiCrossPartTests : IDisposable
 	public async Task TC_AM_62_the_budget_counts_the_tokens_the_cli_reported_and_stops_further_workers()
 	{
 		var sup = _sessions.AddSession(_dir, "Sup");
-		sup.ModelId = "claude-opus-5-5";
+		sup.ModelId = "claude-opus-5-6";
 		var slots = Constants.Agent.MaxConcurrentWorkers;
 
 		// Each worker uses 7 + 9 = 16 tokens; the first slots are all taken at once, the worker after them finds the budget spent.

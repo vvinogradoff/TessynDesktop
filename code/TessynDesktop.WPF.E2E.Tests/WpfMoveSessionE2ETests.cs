@@ -41,7 +41,7 @@ public sealed class WpfMoveSessionE2ETests : IDisposable
 	public WpfMoveSessionE2ETests()
 	{
 		Directory.CreateDirectory(_root);
-		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-5", "high")]);
+		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-6", "high")]);
 
 		// proj: Main, Supervisor (expanded, workers A and B), Tail, Loose. Top-level order: Main, Supervisor, Tail, Loose.
 		_supervisor = _env.Registry.AddSession(_env.Directory, "Supervisor");

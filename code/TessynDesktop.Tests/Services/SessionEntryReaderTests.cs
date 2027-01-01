@@ -138,14 +138,14 @@ public sealed class SessionEntryReaderTests : IDisposable
 	[Fact]
 	public void Entry_MapsRoleAndHeaderAttributes()
 	{
-		_files.Set(File, [User("q", profile: "Work"), Assistant("a", model: "claude-opus-5-5", effort: "high")]);
+		_files.Set(File, [User("q", profile: "Work"), Assistant("a", model: "claude-opus-5-6", effort: "high")]);
 
 		var page = _sut.GetPage("n", File, null, null, 50);
 
 		Assert.Equal("user", page.Entries[0].Role);
 		Assert.Equal("Work", page.Entries[0].ProfileName);
 		Assert.Equal("assistant", page.Entries[1].Role);
-		Assert.Equal("claude-opus-5-5", page.Entries[1].ModelId);
+		Assert.Equal("claude-opus-5-6", page.Entries[1].ModelId);
 		Assert.Equal("high", page.Entries[1].Effort);
 		Assert.Equal(T0, page.Entries[0].Timestamp);
 	}

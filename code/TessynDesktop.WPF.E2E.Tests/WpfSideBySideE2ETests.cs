@@ -31,7 +31,7 @@ public sealed class WpfSideBySideE2ETests : IDisposable
 	public WpfSideBySideE2ETests()
 	{
 		Directory.CreateDirectory(_root);
-		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-5", "high")]);
+		_env.Files.Set(_env.Session.FileName, [User("hello", 0), Assistant("hi", 1, "claude-opus-5-6", "high")]);
 		var clients = Directory.CreateDirectory(Path.Combine(_root, "clients"));
 		File.WriteAllText(Path.Combine(clients.FullName, "wpf.json"),
 			$"{{\"lastSelectedNodeId\":\"{_env.Session.NodeId}\",\"expandedNodeIds\":[\"{_env.Directory.NodeId}\"]}}");
