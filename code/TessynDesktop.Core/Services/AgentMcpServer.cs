@@ -1027,6 +1027,9 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 					// FR.15.25: a caller that did the stopping already knows; it gets no echo delivery.
 					if (result.Stopped?.BySupervisorNodeId == callerSnapshot.NodeId)
 						return;
+					// FR.12.41: a report that went into the running turn needs no echo; it would only wake the worker.
+					if (result.Stopped?.Reason == TurnStopReason.Injected && IsDescendantOf(callerSnapshot, targetSnapshot))
+						return;
 					var delivered = CancelledBy(result, targetSnapshot.Name)
 					                ?? (result.IsError ? result.AssistantText : ShapeResult(callerSnapshot, targetSnapshot.Name, result.AssistantText, brief).Text);
 					_scheduler.Value.AddOrMergeMailboxDelivery(callerSnapshot.NodeId, targetSnapshot.Name, delivered);
@@ -1043,6 +1046,8 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			var result = await _turnService.Value.RunTurnAsync(
 				targetModel, augmentedPrompt, TurnSource.Orchestrated, options: null,
 				origin: WorkerOrigin(TurnJournalKind.WorkerSendWait, callerNode, targetModel.Name, brief));
+			if (result.Stopped?.Reason == TurnStopReason.Injected && IsDescendantOf(callerNode, targetModel))
+				return BuildTextContent(string.Format(Constants.Stop.DeliveredIntoTurnFormat, targetModel.Name) + profileNote?.Footer);
 			return BuildTextContent((CancelledBy(result, targetModel.Name) ?? (result.IsError
 				? $"Error: {result.ErrorMessage}"
 				: ShapeResult(callerNode, targetModel.Name, result.AssistantText, brief).Text)) + profileNote?.Footer);
@@ -1845,23 +1850,8 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 	}
 
 	/// <summary>True when <paramref name="target"/> is below <paramref name="caller"/> in the supervisor chain.</summary>
-	private bool IsDescendantOf(SessionNodeModel target, SessionNodeModel caller)
-	{
-		var current = target;
-		for (var hops = 0; hops < 64 && !string.IsNullOrEmpty(current.SupervisorNodeId); hops++)
-		{
-			if (string.Equals(current.SupervisorNodeId, caller.NodeId, StringComparison.OrdinalIgnoreCase))
-				return true;
+	private bool IsDescendantOf(SessionNodeModel target, SessionNodeModel caller) => SupervisorChain.IsBelow(_registry, target, caller.NodeId);
 
-			var next = _registry.FindModelByNodeId(current.SupervisorNodeId);
-			if (next is null)
-				return false;
-
-			current = next;
-		}
-
-		return false;
-	}
 
 	private async Task<JsonNode> ListModelsAsync(JsonNode? args, SessionNodeModel callerNode)
 	{
@@ -2168,7 +2158,7 @@ public sealed partial class AgentMcpServer : IAgentMcpServer
 			"properties": {
 				"nodeId":       { "type": "string", "description": "Session to resume. A full NodeId or a unique prefix of at least 6 characters is accepted." },
 				"prompt":       { "type": "string" },
-				"mode":         { "type": "string", "enum": ["wait", "async"], "description": "wait=block for result, async=return immediately and post the result back to you via mailbox. Async results that arrive while you are busy are delivered together in one turn once you are idle." },
+				"mode":         { "type": "string", "enum": ["wait", "async"], "description": "wait=block for result, async=return immediately and post the result back to you via mailbox. Async results that arrive while you are busy are delivered together in one turn once you are idle, or into your running turn when you run in Streaming Mode. A message to a session above you that is in a running streaming turn goes into that turn: no result comes back, it writes to you if a reply is needed." },
 				"outputFormat": { "type": "string", "description": "Optional markdown/free-text description of the desired response shape. Advisory guidance appended to the prompt — not validated (FR.15.7)." },
 				"migrate":      { "type": "boolean", "description": "Move the target to your own profile before running (transcript and session folder, then the pin). Allowed only when the target is one of your own descendants; use it when the target pinned profile is removed or logged out." }
 			},

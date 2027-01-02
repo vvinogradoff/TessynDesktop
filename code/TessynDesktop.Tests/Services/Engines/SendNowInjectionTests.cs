@@ -223,7 +223,7 @@ public sealed class SendNowInjectionTests : IDisposable
 	}
 
 	[Fact]
-	public async Task SendNow_InjectionNeverEchoed_TurnEndsWithTheWithheldResult_AndSaysSo()
+	public async Task SendNow_InjectionNeverEchoed_TurnEndsWithTheWithheldResult_AndReportsIt()
 	{
 		var manager = new ClaudeStreamingSessionManager(new ClaudeProcessLauncher(_h.Settings), TimeSpan.FromSeconds(1));
 		var claude  = new ClaudeSessionEngine(_h.Process, manager, _h.Files, _h.Settings, _h.Status, new Lazy<IAgentMcpServer>(() => _h.Mcp));
@@ -236,13 +236,14 @@ public sealed class SendNowInjectionTests : IDisposable
 			var run = engine.RunAsync(new TurnRequest(_node, "Hi", TurnEngineHarness.Chosen(profileDir: null)), null, CancellationToken.None);
 			await Waits.Until(() => Said("first answer"));
 
-			Assert.True(await claude.TryInjectAsync(_node, "BANANA\nsecond line").Within());
+			var reports = new List<string>();
+			Assert.True(await claude.TryInjectAsync(_node, "BANANA\nsecond line",
+				new InjectionCallbacks(() => reports.Add("confirmed"), () => reports.Add(manager.IsTurnPending(_node.NodeId) ? "unconfirmed" : "too late"))).Within());
 			var outcome = await run.Within();
 
 			Assert.False(outcome.Cancelled);
 			Assert.Null(outcome.ErrorText);
-			Assert.Equal(["[Sent now] the running turn ended before the message was confirmed; it may not have been read: \"BANANA\""],
-				Entries(Constants.SessionFile.RoleSystem));
+			Assert.Equal(["unconfirmed"], reports); // before the turn ended, so the message is first in the queue when the next turn starts
 			Assert.Single(_h.Files.Completions);
 			var usage = Assert.Single(_progress.Items.OfType<TurnUsageProgress>());
 			Assert.Equal((11, 22, 0.11), (usage.InputTokens, usage.OutputTokens, usage.CostUsd));
@@ -294,11 +295,35 @@ public sealed class SendNowInjectionTests : IDisposable
 		StartProcess(events);
 		var turn = _manager.SendTurnAsync(_node.NodeId, "Hi", CancellationToken.None);
 		await Waits.Until(() => Has(events, "first answer"));
-		Assert.True(await _manager.InjectAsync(_node.NodeId, "BANANA").Within());
+		var reports = new List<string>();
+		Assert.True(await _manager.InjectAsync(_node.NodeId, "BANANA", new InjectionCallbacks(() => Add("confirmed"), () => Add("unconfirmed"))).Within());
 
 		_manager.Stop(_node.NodeId);
 
 		await Assert.ThrowsAsync<InvalidOperationException>(() => turn.Within());
+		lock (reports)
+			Assert.Single(reports); // one of the two, whichever came first: never none, never both
+
+		void Add(string report)
+		{
+			lock (reports)
+				reports.Add(report);
+		}
+	}
+
+	[Fact]
+	public async Task The_echo_confirms_the_message_once()
+	{
+		_cli.TurnMode = "absorb:1";
+		var run = Run();
+		await Waits.Until(() => Said("working"));
+		var confirmed = 0;
+		var unconfirmed = 0;
+
+		Assert.True(await _claude.TryInjectAsync(_node, "BANANA", new InjectionCallbacks(() => confirmed++, () => unconfirmed++)).Within());
+		await run.Within();
+
+		Assert.Equal((1, 0), (confirmed, unconfirmed));
 	}
 
 	[Fact]

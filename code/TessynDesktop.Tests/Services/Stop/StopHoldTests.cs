@@ -23,7 +23,7 @@ public sealed class StopHoldTests : IDisposable
 	private bool Exists(ScheduleModel schedule) => _env.Settings.Settings.Schedules.Any(s => s.ScheduleId == schedule.ScheduleId);
 
 	[Fact]
-	public async Task Hold_MailboxDeliveryForHeldSession_DoesNotFire_StaysListedAsHeld()
+	public async Task Hold_MailboxDeliveryForHeldSession_DoesNotFire_StaysHeld_AndIsNotListed()
 	{
 		var node = _env.Session("S");
 		_env.Hold(node);
@@ -34,8 +34,7 @@ public sealed class StopHoldTests : IDisposable
 
 		Assert.Empty(_env.Process.Launches);
 		Assert.True(Exists(delivery));
-		var row = Assert.Single(_env.Stop.GetQueue(node.NodeId).Items);
-		Assert.Equal((delivery.ScheduleId, "held"), (row.Id, row.State));
+		Assert.Empty(_env.Stop.GetQueue(node.NodeId).Items);
 	}
 
 	[Fact]

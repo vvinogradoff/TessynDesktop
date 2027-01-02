@@ -47,10 +47,10 @@ public interface IClaudeStreamingSessionManager
 	/// <summary>
 	/// FR.12.40 Send now: writes <paramref name="userMessage"/> into the running turn of the node's live process without replacing its
 	/// pending turn or observer. The turn then ends only at a <c>result</c> with no injected message outstanding. False when no process is
-	/// alive or no turn is pending, or for a manager without injection. <paramref name="onUnconfirmed"/> is called, before the turn ends, when
-	/// the CLI never echoed the message and the turn ends without it (<c>Constants.Turns.UnconfirmedInjectionTimeout</c>).
+	/// alive or no turn is pending, or for a manager without injection; <paramref name="callbacks"/> are then never called. Otherwise one of them is:
+	/// unconfirmed, before the turn ends, when its process died or the turn ends without the echo (<c>Constants.Turns.UnconfirmedInjectionTimeout</c>).
 	/// </summary>
-	Task<bool> InjectAsync(string nodeId, string userMessage, CancellationToken cancellationToken = default, Action? onUnconfirmed = null) =>
+	Task<bool> InjectAsync(string nodeId, string userMessage, InjectionCallbacks? callbacks = null, CancellationToken cancellationToken = default) =>
 		Task.FromResult(false);
 
 	/// <summary>True when a streaming process is currently alive for this node.</summary>

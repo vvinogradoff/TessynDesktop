@@ -6,7 +6,10 @@ using TessynDesktop.Models;
 
 namespace TessynDesktop.Services;
 
-/// <summary>What a caller puts into the queue.</summary>
+/// <summary>
+/// What a caller puts into the queue. <paramref name="JoinsRunningTurn"/>: in Streaming Mode the message goes into the running turn by itself (FR.12.41).
+/// <paramref name="TextIntoTurn"/>: what the process gets then, when it differs from <paramref name="Text"/>.
+/// </summary>
 /// <remarks>Created by Claude</remarks>
 public sealed record TurnQueueRequest(
 	string NodeId,
@@ -18,7 +21,9 @@ public sealed record TurnQueueRequest(
 	Action? OnStarted = null,
 	Action<TurnStopReason>? OnCancelled = null,
 	bool IsHeldDelivery = false,
-	bool HasUserEntry = false);
+	bool HasUserEntry = false,
+	bool JoinsRunningTurn = false,
+	string? TextIntoTurn = null);
 
 /// <summary>
 /// The one registry of the turns of a session that run or wait (ISSUE.018, FR.12.38, FR.12.40), fed by both turn paths. It is the Stop barrier:
@@ -66,13 +71,19 @@ public interface ISessionTurnQueue
 	/// <summary>Marks the running turn stopped and cancels its token.</summary>
 	void CancelRunning(TurnTicket running, TurnStopModel stop);
 
-	/// <summary>Takes a waiting turn out of the run order without cancelling it yet; null when it is not waiting.</summary>
+	/// <summary>
+	/// Takes a waiting turn out of the run order without cancelling it yet; null when it is not waiting. Until it is cancelled, restored or finished, a Stop
+	/// still finds it (<see cref="Drain"/>): its message may be written into the running turn and not be confirmed yet.
+	/// </summary>
 	TurnTicket? Claim(string nodeId, string ticketId);
+
+	/// <summary>Puts a claimed turn back where it was.</summary>
+	void Restore(TurnTicket ticket);
 
 	/// <summary>Puts a claimed turn back, first in the queue.</summary>
 	void RestoreFirst(TurnTicket ticket);
 
-	/// <summary>Cancels a claimed (or waiting) turn.</summary>
+	/// <summary>Cancels a claimed (or waiting) turn; does nothing when a Stop already did.</summary>
 	void Cancel(TurnTicket ticket, TurnStopModel stop);
 
 	/// <summary>Publishes <c>session.queue.changed</c> (the hold and the held items changed).</summary>
@@ -80,6 +91,9 @@ public interface ISessionTurnQueue
 
 	/// <summary>The queue of a node changed.</summary>
 	event Action<string>? Changed;
+
+	/// <summary>A turn of the node began to wait: its transcript entry and its journal record are written.</summary>
+	event Action<string>? WaitStarted;
 
 	/// <summary>A releasing turn ended: the hold is to be released and the held items delivered next.</summary>
 	event Action<string>? HoldReleaseRequested;

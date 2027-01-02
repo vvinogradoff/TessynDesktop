@@ -45,7 +45,9 @@ public sealed class TurnSendService : ITurnSendService
 		// FR.12.40: the send takes its queue place here, synchronously, so it is listed in the order it arrived. A compaction-only send is not listed.
 		var ticket = _queue == null || text.Length == 0
 			? null
-			: _queue.Enqueue(new TurnQueueRequest(nodeId, TurnQueueKind.User, Constants.Stop.LabelYou, text, ReleasesHold: true, HasUserEntry: true));
+			: _queue.Enqueue(new TurnQueueRequest(nodeId, TurnQueueKind.User, Constants.Stop.LabelYou, text, ReleasesHold: true, HasUserEntry: true,
+				// A new branch and Auto-Compact belong to a turn of their own.
+				JoinsRunningTurn: !newBranch && !autoCompact && TurnQueueTexts.MayJoin(text)));
 		var turn = new TurnRequest(node, text, settings, IsNewBranch: newBranch, turnId, clientRequestId, AutoCompact: autoCompact);
 		_ = Task.Run(() => RunAsync(turn, ticket));
 

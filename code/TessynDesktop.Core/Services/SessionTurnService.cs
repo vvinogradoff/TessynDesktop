@@ -445,7 +445,14 @@ public sealed class SessionTurnService : ISessionTurnService
 	private TurnQueueRequest Request(SessionNodeModel node, string prompt, TurnSource source, TurnOriginModel? origin, TurnQueueHints? hints)
 	{
 		var (kind, label, releases) = TurnQueueTexts.Classify(source, origin, id => _registry.FindModelByNodeId(id)?.Name);
-		return new TurnQueueRequest(node.NodeId, kind, label, prompt, releases, OnStarted: hints?.OnStarted);
+		var sender = source == TurnSource.Orchestrated && origin is { Kind: TurnJournalKind.WorkerSendWait or TurnJournalKind.WorkerSendAsync, SupervisorNodeId: { } senderId }
+			? _registry.FindModelByNodeId(senderId)
+			: null;
+		// FR.12.41: what a worker reports to a session above it joins that session's running turn. A task sent down waits for a turn of its own, whose answer the sender needs.
+		var isReport = SupervisorChain.IsBelow(_registry, sender, node.NodeId);
+		return new TurnQueueRequest(node.NodeId, kind, label, prompt, releases, OnStarted: hints?.OnStarted,
+			JoinsRunningTurn: isReport || (source == TurnSource.Web && TurnQueueTexts.MayJoin(prompt)),
+			TextIntoTurn: isReport ? prompt + string.Format(Constants.Stop.WorkerMessageNoteFormat, sender!.Name, sender.NodeId) : null);
 	}
 
 	/// <summary>The result of a turn that never ran because the queue cancelled it; a message sent into the running turn is not a failure.</summary>

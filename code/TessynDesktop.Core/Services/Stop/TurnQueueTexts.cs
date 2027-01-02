@@ -15,6 +15,9 @@ public static class TurnQueueTexts
 		return line.Length <= Constants.Stop.FirstLineMaxChars ? line : line[..Constants.Stop.FirstLineMaxChars];
 	}
 
+	/// <summary>A slash command is run by the CLI as a turn of its own; anything else may go into a running turn (FR.12.41).</summary>
+	public static bool MayJoin(string text) => !text.TrimStart().StartsWith('/');
+
 	/// <summary>The kind and label of a turn from its source and origin; <paramref name="sessionName"/> looks up a supervisor's name.</summary>
 	public static (TurnQueueKind Kind, string Label, bool ReleasesHold) Classify(TurnSource source, TurnOriginModel? origin, Func<string, string?> sessionName)
 	{

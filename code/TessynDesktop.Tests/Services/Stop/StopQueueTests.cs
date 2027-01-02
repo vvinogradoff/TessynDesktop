@@ -45,7 +45,7 @@ public sealed class StopQueueTests : IDisposable
 		var queued = _env.Run(node, "queued", TurnSource.Scheduled);
 		await _env.WaitQueued(node, 1);
 		_env.Hold(node);
-		_env.Delivery(node, "held result");
+		_env.OneShot(node, "held reminder");
 
 		var queue = _env.Stop.GetQueue(node.NodeId);
 

@@ -58,7 +58,7 @@ public sealed class SessionSendService : ISessionSendService
 		return _queue.Enqueue(new TurnQueueRequest(nodeId,
 			focus == null ? TurnQueueKind.Web : TurnQueueKind.FocusAnswers,
 			focus == null ? Constants.Stop.LabelWeb : TurnQueueTexts.FocusLabel(focus.Select(a => a.ItemId)),
-			text, ReleasesHold: true, focus, hints?.OnStarted));
+			text, ReleasesHold: true, focus, hints?.OnStarted, JoinsRunningTurn: TurnQueueTexts.MayJoin(text)));
 	}
 
 	private async Task RunAsync(SessionNodeModel node, string text, TurnOptionsModel? options, TurnTicket? ticket)
