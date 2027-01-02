@@ -128,10 +128,20 @@ internal sealed class ScriptedStreamingManager : IClaudeStreamingSessionManager
 	public bool InjectResult { get; set; }
 	public List<(string NodeId, string Message)> Injections { get; } = [];
 
-	public Task<bool> InjectAsync(string nodeId, string userMessage, CancellationToken cancellationToken = default, Action? onUnconfirmed = null)
+	/// <summary>True: a taken message is confirmed at once. False: the test calls the callbacks of <see cref="InjectionReports"/> itself.</summary>
+	public bool ConfirmInjections { get; set; } = true;
+	public List<InjectionCallbacks?> InjectionReports { get; } = [];
+
+	public Task<bool> InjectAsync(string nodeId, string userMessage, InjectionCallbacks? callbacks = null, CancellationToken cancellationToken = default)
 	{
 		if (InjectResult)
+		{
 			Injections.Add((nodeId, userMessage));
+			InjectionReports.Add(callbacks);
+			if (ConfirmInjections)
+				callbacks?.Confirmed();
+		}
+
 		return Task.FromResult(InjectResult);
 	}
 

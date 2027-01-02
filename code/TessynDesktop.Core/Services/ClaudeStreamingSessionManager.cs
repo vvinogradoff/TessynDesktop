@@ -31,7 +31,7 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		/// <summary>One stdin writer at a time: <see cref="StreamWriter"/> does not allow concurrent writes (FR.12.40).</summary>
 		public readonly SemaphoreSlim WriteLock = new(1, 1);
 		/// <summary>FR.12.40: the uuids of injected messages the CLI has not echoed yet. Guarded by <see cref="Lock"/>.</summary>
-		public readonly Dictionary<string, Action?> Injected = new(StringComparer.Ordinal);
+		public readonly List<(string Uuid, InjectionCallbacks? Callbacks)> Injected = [];
 		/// <summary>FR.12.40: the last result withheld for them, and the timer that ends the turn with it if the process stays silent. Guarded by <see cref="Lock"/>.</summary>
 		public ClaudeStreamEvent? Withheld;
 		public CancellationTokenSource? Silence;
@@ -124,7 +124,7 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 			{
 				handle.PendingTurn  = tcs;
 				handle.TurnObserver = onTurnEvent;
-				handle.Injected.Clear();
+				// A message written into a turn that was cancelled (not its process) stays outstanding: the process still reads it.
 				handle.Withheld = null;
 				handle.Silence?.Cancel();
 				handle.CarriedInputTokens  = 0;
@@ -147,7 +147,7 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 	}
 
 	/// <inheritdoc />
-	public async Task<bool> InjectAsync(string nodeId, string userMessage, CancellationToken cancellationToken = default, Action? onUnconfirmed = null)
+	public async Task<bool> InjectAsync(string nodeId, string userMessage, InjectionCallbacks? callbacks = null, CancellationToken cancellationToken = default)
 	{
 		if (!_handles.TryGetValue(nodeId, out var handle))
 			return false;
@@ -162,7 +162,7 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 					return false;
 
 				// Recorded before the write: the echo can arrive before the write returns.
-				handle.Injected.Add(uuid, onUnconfirmed);
+				handle.Injected.Add((uuid, callbacks));
 			}
 
 			try
@@ -176,8 +176,8 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 			catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
 			{
 				_log.Warning(ex, "Failed to inject a message into the streaming process for node {NodeId}", nodeId);
-				lock (handle.Lock) handle.Injected.Remove(uuid);
-				return false;
+				// Already gone: the process died and its reader reported the message as unconfirmed, so the caller must not handle it a second time.
+				lock (handle.Lock) return handle.Injected.RemoveAll(i => i.Uuid == uuid) == 0;
 			}
 		}
 		finally
@@ -259,7 +259,16 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 			_handles.TryRemove(new KeyValuePair<string, Handle>(nodeId, handle));
 
 			TaskCompletionSource<bool>? pending;
-			lock (handle.Lock) pending = handle.PendingTurn;
+			(string Uuid, InjectionCallbacks? Callbacks)[] lost;
+			lock (handle.Lock)
+			{
+				pending = handle.PendingTurn;
+				lost    = [.. handle.Injected];
+				handle.Injected.Clear();
+			}
+
+			// Before the turn fails, so the messages are first in the queue when the next turn starts.
+			ReportUnconfirmed(nodeId, lost);
 			pending?.TrySetException(new InvalidOperationException("Streaming process exited before this turn completed"));
 
 			try { if (!handle.Process.HasExited) handle.Process.Kill(entireProcessTree: true); }
@@ -275,11 +284,19 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 	{
 		if (ClaudeStreamEventParser.TryParseReplayedUuid(line) is { } echoed)
 		{
+			InjectionCallbacks? callbacks = null;
 			lock (handle.Lock)
 			{
-				if (handle.Injected.Remove(echoed))
-					_log.Debug("Injected message {Uuid} delivered to node {NodeId}", echoed, nodeId);
+				var index = handle.Injected.FindIndex(i => i.Uuid == echoed);
+				if (index >= 0)
+				{
+					callbacks = handle.Injected[index].Callbacks;
+					handle.Injected.RemoveAt(index);
+					_log.Information("Injected message {Uuid} confirmed by node {NodeId}", echoed, nodeId);
+				}
 			}
+
+			Report(nodeId, callbacks?.Confirmed);
 		}
 
 		foreach (var parsed in ClaudeStreamEventParser.ParseEvents(line))
@@ -374,14 +391,14 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 			await Task.Delay(_unconfirmedTimeout, silence);
 			lock (handle.DeliveryLock)
 			{
-				Action?[] unconfirmed;
+				(string Uuid, InjectionCallbacks? Callbacks)[] unconfirmed;
 				ClaudeStreamEvent result;
 				lock (handle.Lock)
 				{
 					if (silence.IsCancellationRequested || handle.PendingTurn == null || handle.Withheld == null || handle.Injected.Count == 0)
 						return;
 
-					unconfirmed = [.. handle.Injected.Values];
+					unconfirmed = [.. handle.Injected];
 					handle.Injected.Clear();
 					// The carried usage already counts the withheld result.
 					result = new ClaudeStreamEvent
@@ -404,8 +421,7 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 
 				_log.Warning("Node {NodeId}: {Count} injected message(s) were not echoed within {Timeout}; the turn ends without them",
 					nodeId, unconfirmed.Length, _unconfirmedTimeout);
-				foreach (var report in unconfirmed)
-					report?.Invoke();
+				ReportUnconfirmed(nodeId, unconfirmed);
 				Deliver(handle, result);
 				CompleteTurn(handle);
 			}
@@ -417,6 +433,25 @@ public sealed class ClaudeStreamingSessionManager : IClaudeStreamingSessionManag
 		catch (Exception ex)
 		{
 			_log.Warning(ex, "Ending the turn of node {NodeId} after an unconfirmed injection failed", nodeId);
+		}
+	}
+
+	/// <summary>Last message first: each one goes back to the front of the queue, so they keep their order.</summary>
+	private static void ReportUnconfirmed(string nodeId, IReadOnlyList<(string Uuid, InjectionCallbacks? Callbacks)> injected)
+	{
+		for (var i = injected.Count - 1; i >= 0; i--)
+			Report(nodeId, injected[i].Callbacks?.Unconfirmed);
+	}
+
+	private static void Report(string nodeId, Action? callback)
+	{
+		try
+		{
+			callback?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			_log.Warning(ex, "Reporting an injected message of node {NodeId} failed", nodeId);
 		}
 	}
 

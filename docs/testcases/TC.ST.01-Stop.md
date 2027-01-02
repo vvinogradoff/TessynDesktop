@@ -111,6 +111,27 @@ Stop is not shown. This guards existing behaviour.
    - the turn continues and ends once;
    - the strip is empty.
 
+## Messages into a running streaming turn (integration tests, `RunningTurnInjectorTests`)
+
+### TC.ST.01.15 — Messages join the running turn — FR.12.41, UC.ST.01.7
+1. A streaming session's fake turn runs. Send a typed message, a web message and Focus answers.
+2. Expected: all three are written into the turn in that order, the item is answered, nothing is stopped and no second turn starts.
+3. A worker of the session sends it a message (wait and async). Expected: it joins with the worker's name; the worker is not woken by an echo.
+
+### TC.ST.01.16 — What waits for its own turn — FR.12.41
+- A supervisor's task, a Telegram message, a schedule and a slash command stay queued while a later web message joins.
+- A one-shot turn takes nothing. With a queued profile switch nothing joins.
+- A turn that takes nothing yet is tried again; the order holds.
+
+### TC.ST.01.17 — No message is lost before the confirmation — FR.12.41
+- The journal record stays until the echo.
+- The turn ends without the echo: the messages run as their own turns, in order, with a SYSTEM line each.
+- Stop before the echo: the message is listed as not sent and its Focus item is open again.
+- The process dies: each message is reported exactly once (`SendNowInjectionTests`).
+
+### TC.ST.01.18 — The strip without messages between sessions — FR.12.42
+A worker's message, worker results and a held result are not listed; the User's own message is.
+
 ## Tessyn Web (SPA tests, `Tessyn.Web.E2E.Tests`)
 
 ### TC.ST.01.14 — Web strip and Stop — FR.12.40, FR.25

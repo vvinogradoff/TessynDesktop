@@ -245,16 +245,17 @@ public sealed class SessionStopService : ISessionStopService
 
 	public SessionQueueResult GetQueue(string nodeId)
 	{
+		// FR.12.40: what sessions send each other is their own business; the strip lists only what the user (or a schedule) put there.
 		var node = _registry.FindModelByNodeId(nodeId);
 		var items = _queue.Waiting(nodeId)
-			.Where(t => t.IsVisible && t.Kind != TurnQueueKind.Compaction)
+			.Where(t => t.IsVisible && t.Kind is not (TurnQueueKind.Compaction or TurnQueueKind.Supervisor or TurnQueueKind.WorkerResults))
 			.Select(t => new SessionQueueItemDto(t.Id, RemoteProtocol.SessionQueue.StateQueued, t.Label, t.FirstLine, t.QueuedAtUtc,
 				t.FocusItemIds.Length == 0 ? null : t.FocusItemIds))
 			.ToList();
 
-		foreach (var schedule in _held?.Value.GetHeld(nodeId) ?? [])
+		foreach (var schedule in (_held?.Value.GetHeld(nodeId) ?? []).Where(s => !s.IsMailboxDelivery))
 			items.Add(new SessionQueueItemDto(schedule.ScheduleId, RemoteProtocol.SessionQueue.StateHeld,
-				schedule.IsMailboxDelivery ? Constants.Stop.LabelWorkerResults : Constants.Stop.LabelSchedule,
+				Constants.Stop.LabelSchedule,
 				TurnQueueTexts.FirstLine(string.IsNullOrEmpty(schedule.Note) ? schedule.Prompt : schedule.Note),
 				schedule.FireAtUtc ?? _clock.GetUtcNow()));
 
@@ -289,35 +290,11 @@ public sealed class SessionStopService : ISessionStopService
 		if (ticket == null)
 			return RemoteProtocol.SessionQueue.OutcomeNotFound;
 
-		var node    = _registry.FindModelByNodeId(nodeId);
-		var running = _queue.Running(nodeId);
-		var injected = false;
-		// Nothing goes into a compaction: the message would become part of the summary request instead of the conversation.
-		if (node != null && running != null && !_queue.IsCompacting(nodeId) && _engines?.IsAlive(nodeId) == true)
-		{
-			try
-			{
-				injected = await _engines.For(node).TryInjectAsync(node, ticket.Request.Text);
-			}
-			catch (Exception ex)
-			{
-				_log.Warning(ex, "Send now: injecting into the running turn of node {NodeId} failed", nodeId);
-			}
-		}
-
-		if (injected)
-		{
-			// A typed message is in the transcript since it was sent; a second USER entry would repeat it.
-			if (ticket.Request.HasUserEntry)
-				Write(node!, Constants.SessionFile.RoleSystem, string.Format(Constants.Stop.SentNowFormat, ticket.FirstLine));
-			else
-				Write(node!, Constants.SessionFile.RoleUser, ticket.Request.Text + Constants.Stop.SentDuringTurnSuffix);
-			ticket.Request.OnStarted?.Invoke(); // its Focus items count as answered now
-			_queue.Cancel(ticket, new TurnStopModel(TurnStopReason.Injected));
+		if (await InjectClaimedAsync(nodeId, ticket))
 			return RemoteProtocol.SessionQueue.OutcomeInjected;
-		}
 
 		// Stop only the running turn (no cascade, no hold); this message runs next.
+		var running = _queue.Running(nodeId);
 		_queue.RestoreFirst(ticket);
 		if (running != null)
 		{
@@ -327,6 +304,67 @@ public sealed class SessionStopService : ISessionStopService
 		}
 
 		return RemoteProtocol.SessionQueue.OutcomeInterrupted;
+	}
+
+	public async Task<bool> TryInjectAsync(string nodeId, string itemId)
+	{
+		if (!CanInject(_registry.FindModelByNodeId(nodeId)) || _queue.Claim(nodeId, itemId) is not { } ticket)
+			return false;
+
+		if (await InjectClaimedAsync(nodeId, ticket))
+			return true;
+
+		_queue.Restore(ticket);
+		return false;
+	}
+
+	/// <summary>
+	/// Writes a claimed message into the running turn. It stays claimed, with its journal record, until the CLI confirms it; when the turn ends without that
+	/// it goes back to the front of the queue and runs as its own turn (FR.12.41).
+	/// </summary>
+	private async Task<bool> InjectClaimedAsync(string nodeId, TurnTicket ticket)
+	{
+		var node     = _registry.FindModelByNodeId(nodeId);
+		var request  = ticket.Request;
+		var injected = false;
+		// Nothing goes into a compaction: the message would become part of the summary request instead of the conversation.
+		if (node != null && _queue.Running(nodeId) != null && !_queue.IsCompacting(nodeId) && _engines?.IsAlive(nodeId) == true)
+		{
+			try
+			{
+				injected = await _engines.For(node).TryInjectAsync(node, request.TextIntoTurn ?? request.Text, new InjectionCallbacks(
+					// Not on the process's reader: what waits for the message goes on from here.
+					Confirmed: () => _ = Task.Run(() => _queue.Cancel(ticket, new TurnStopModel(TurnStopReason.Injected))),
+					Unconfirmed: () => SendAgain(node, ticket)));
+			}
+			catch (Exception ex)
+			{
+				_log.Warning(ex, "Injecting into the running turn of node {NodeId} failed", nodeId);
+			}
+		}
+
+		if (!injected)
+			return false;
+
+		// A typed message is in the transcript since it was sent; a second USER entry would repeat it.
+		if (request.HasUserEntry)
+			Write(node!, Constants.SessionFile.RoleSystem, string.Format(Constants.Stop.SentNowFormat, ticket.FirstLine));
+		else
+			Write(node!, Constants.SessionFile.RoleUser, request.Text + Constants.Stop.SentDuringTurnSuffix);
+		request.OnStarted?.Invoke(); // its Focus items count as answered now
+		return true;
+	}
+
+	/// <summary>The turn ended without confirming the message: nothing says it was read, so it runs as its own turn. After a Stop it is listed as not sent instead.</summary>
+	private void SendAgain(SessionNodeModel node, TurnTicket ticket)
+	{
+		if (ticket.Stop != null)
+			return;
+
+		_log.Warning("Node {NodeId}: a message written into the running turn was not confirmed; it is sent again", node.NodeId);
+		Write(node, Constants.SessionFile.RoleSystem, string.Format(Constants.Stop.SentNowUnconfirmedFormat, ticket.FirstLine));
+		ticket.WasReturned = true;
+		_queue.RestoreFirst(ticket);
 	}
 
 	public bool Deliver(string nodeId, string itemId) =>

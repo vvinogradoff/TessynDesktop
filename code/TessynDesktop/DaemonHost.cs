@@ -93,6 +93,7 @@ public sealed class DaemonHost
 
 		// FR.12.39: the scheduler releases a hold, so it exists even when the agent tools are off.
 		_ = Services.GetRequiredService<ISchedulerService>();
+		_ = Services.GetRequiredService<RunningTurnInjector>(); // FR.12.41: watches the queue from here on
 
 		// Start agent MCP server and scheduler (FR.14, FR.15).
 		if (appSettings.Settings.AgentToolsEnabled)
@@ -458,6 +459,7 @@ public sealed class DaemonHost
 		services.AddSingleton<ISessionTurnQueue, SessionTurnQueue>();
 		services.AddSingleton<FocusQueueTracker>();
 		services.AddSingleton<ISessionStopService, SessionStopService>();
+		services.AddSingleton<RunningTurnInjector>();
 		services.AddSingleton(sp => new Lazy<ISessionStopService>(sp.GetRequiredService<ISessionStopService>));
 		services.AddSingleton<IHeldDeliveries>(sp => (SchedulerService)sp.GetRequiredService<ISchedulerService>());
 		services.AddSingleton(sp => new Lazy<IHeldDeliveries>(sp.GetRequiredService<IHeldDeliveries>));

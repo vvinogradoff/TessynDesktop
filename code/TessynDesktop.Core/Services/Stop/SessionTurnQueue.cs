@@ -18,6 +18,10 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 	private sealed class NodeQueue
 	{
 		public readonly List<TurnTicket> Waiting = [];
+
+		/// <summary>Claimed: being written into the running turn, or written and not confirmed yet.</summary>
+		public readonly List<TurnTicket> Claimed = [];
+
 		public TurnTicket? Running;
 		public int Stops;
 
@@ -33,6 +37,7 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 
 	public event Action<string>? Changed;
 	public event Action<string>? HoldReleaseRequested;
+	public event Action<string>? WaitStarted;
 
 	public SessionTurnQueue(IRemoteEventBus? bus = null, TimeProvider? clock = null)
 	{
@@ -65,6 +70,8 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 	{
 		using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ticket.Token);
 		var ct = linked.Token;
+		ticket.IsAwaitingTurn = true;
+		WaitStarted?.Invoke(ticket.NodeId);
 
 		while (true)
 		{
@@ -152,6 +159,7 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 
 			var node = NodeLocked(ticket.NodeId);
 			changed = node.Waiting.Remove(ticket) && ticket.IsVisible;
+			node.Claimed.Remove(ticket);
 			if (ReferenceEquals(node.Running, ticket))
 				node.Running = null;
 			ReorderedLocked(node);
@@ -234,7 +242,7 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 	public bool IsBusy(string nodeId)
 	{
 		lock (_lock)
-			return _nodes.TryGetValue(nodeId, out var node) && (node.Running != null || node.Waiting.Count > 0);
+			return _nodes.TryGetValue(nodeId, out var node) && (node.Running != null || node.Waiting.Count > 0 || node.Claimed.Count > 0);
 	}
 
 	public (IReadOnlyList<TurnTicket> Drained, TurnTicket? Running) Drain(string nodeId, TurnStopModel stop)
@@ -246,7 +254,8 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 			var node = NodeLocked(nodeId);
 			if (stop.Reason == TurnStopReason.Stopped)
 				node.Stops++;
-			drained = node.Waiting.ToList();
+			drained = [.. node.Claimed, .. node.Waiting];
+			node.Claimed.Clear();
 			node.Waiting.Clear();
 			foreach (var ticket in drained)
 			{
@@ -285,7 +294,9 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 			if (ticket == null)
 				return null;
 
+			ticket.ClaimedBehind = node.Waiting.TakeWhile(t => t != ticket).ToArray();
 			node.Waiting.Remove(ticket);
+			node.Claimed.Add(ticket);
 			ticket.Yield?.Cancel();
 			ticket.Yield = null;
 			ReorderedLocked(node);
@@ -295,7 +306,11 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 		return ticket;
 	}
 
-	public void RestoreFirst(TurnTicket ticket)
+	public void Restore(TurnTicket ticket) => Restore(ticket, node => node.Waiting.FindLastIndex(t => ticket.ClaimedBehind.Contains(t)) + 1);
+
+	public void RestoreFirst(TurnTicket ticket) => Restore(ticket, _ => 0);
+
+	private void Restore(TurnTicket ticket, Func<NodeQueue, int> position)
 	{
 		lock (_lock)
 		{
@@ -303,10 +318,12 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 				return;
 
 			var node = NodeLocked(ticket.NodeId);
+			node.Claimed.Remove(ticket);
 			node.Waiting.Remove(ticket);
-			if (node.Waiting.Count > 0)
+			var index = position(node);
+			if (index == 0 && node.Waiting.Count > 0)
 				node.Waiting[0].Yield?.Cancel();
-			node.Waiting.Insert(0, ticket);
+			node.Waiting.Insert(index, ticket);
 			ReorderedLocked(node);
 		}
 
@@ -317,9 +334,12 @@ public sealed class SessionTurnQueue : ISessionTurnQueue
 	{
 		lock (_lock)
 		{
+			if (ticket.Stop != null)
+				return;
 			ticket.Stop                 = stop;
 			ticket.CancelledWhileQueued = true;
 			var node = NodeLocked(ticket.NodeId);
+			node.Claimed.Remove(ticket);
 			node.Waiting.Remove(ticket);
 			ReorderedLocked(node);
 		}

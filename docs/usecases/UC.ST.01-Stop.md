@@ -99,3 +99,16 @@ Related requirements: [FR.12.38–FR.12.40](/docs/requirements/FR.12-Input-and-C
 5. If the Supervisor passes its own id, the call is refused: `A session cannot stop itself; finish the turn instead.`
 
 **Outcome:** a supervisor can halt a worker completely, with the same effect as the User's Stop.
+
+---
+
+## UC.ST.01.7 — Messages reach a running streaming session
+
+**Trigger:** S runs in Streaming Mode in a long turn. The User answers Focus items, and a worker of S reports (FR.12.41).
+
+1. The answers are written into the running turn. The items count as answered; nothing is stopped.
+2. The worker's message is written into it too, with the worker's name. The User does not see it in the queue strip (FR.12.42).
+3. The model reads both at its next step.
+4. If the process dies before it has read them, both run as their own turns afterwards.
+
+**Outcome:** a session in a long turn gets what it waits for, and no message is lost.

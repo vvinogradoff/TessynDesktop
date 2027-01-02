@@ -54,6 +54,7 @@ public sealed class DaemonHarness : IDisposable
 		Register(services, root, projectsDir, process);
 		var pool = codex ? Codex.CodexDaemonWiring.Register(services, root) : null;
 		var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = false });
+		_ = provider.GetRequiredService<RunningTurnInjector>(); // FR.12.41, as in DaemonHost
 
 		var settings = provider.GetRequiredService<IAppSettingsService>();
 		settings.Load();
@@ -153,6 +154,7 @@ public sealed class DaemonHarness : IDisposable
 		s.AddSingleton<ISessionTurnQueue, SessionTurnQueue>();
 		s.AddSingleton<FocusQueueTracker>();
 		s.AddSingleton<ISessionStopService, SessionStopService>();
+		s.AddSingleton<RunningTurnInjector>();
 		s.AddSingleton(sp => new Lazy<ISessionStopService>(sp.GetRequiredService<ISessionStopService>));
 		s.AddSingleton<IHeldDeliveries>(sp => (SchedulerService)sp.GetRequiredService<ISchedulerService>());
 		s.AddSingleton(sp => new Lazy<IHeldDeliveries>(sp.GetRequiredService<IHeldDeliveries>));

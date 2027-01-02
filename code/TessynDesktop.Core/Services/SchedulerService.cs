@@ -825,7 +825,7 @@ public sealed class SchedulerService : ISchedulerService, IHeldDeliveries
 			var ticket = _queue?.Enqueue(new TurnQueueRequest(targetNode.NodeId,
 				schedule.IsMailboxDelivery ? TurnQueueKind.WorkerResults : TurnQueueKind.Schedule,
 				schedule.IsMailboxDelivery ? Constants.Stop.LabelWorkerResults : Constants.Stop.LabelSchedule,
-				prompt));
+				prompt, JoinsRunningTurn: schedule.IsMailboxDelivery));
 			return new ClaimedFire(run, prompt, snapshot, ticket);
 		}
 	}

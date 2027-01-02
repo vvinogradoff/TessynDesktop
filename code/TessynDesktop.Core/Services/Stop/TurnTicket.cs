@@ -48,6 +48,15 @@ public sealed class TurnTicket
 	/// <summary>Completes when the turn is over, its last transcript lines written.</summary>
 	public Task Completion => _done.Task;
 
+	/// <summary>The turn waits for its start: its transcript entry and its journal record are written.</summary>
+	internal volatile bool IsAwaitingTurn;
+
+	/// <summary>Its message was written into a running turn that ended without confirming it: it runs as its own turn (FR.12.41).</summary>
+	internal volatile bool WasReturned;
+
+	/// <summary>The turns that were ahead of it when it was claimed.</summary>
+	internal TurnTicket[] ClaimedBehind { get; set; } = [];
+
 	internal bool IsFinished { get; set; }
 
 	internal CancellationTokenSource? Yield { get; set; }

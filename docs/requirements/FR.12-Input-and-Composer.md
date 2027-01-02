@@ -345,7 +345,7 @@ WPF and Web show it as a short notice above the input box, for example "Stopped.
     - The button reads **Send now (into the running turn)**.
   - **Otherwise** (a one-shot turn, the Codex engine, FR.33.12, or no live process), the button reads **Send now (stops the running turn)**. It stops only S's running turn (steps 2 and 3 of FR.12.38; no cascade, no hold) and runs this message next, ahead of the others.
   - In both cases the rest of the queue keeps its order.
-  - **Typing while a streaming turn runs is unchanged:** an ordinary Send still queues. Only Send now injects.
+  - **Typing while a streaming turn runs:** amended by FR.12.41, the message joins the running turn by itself.
   - **How the CLI takes it** (verified 2026-12-19, CLI 2.1.353, `C:\Projects\Personal\Tessyn-spike-018\report.md`):
     - While a tool call is pending or running, the message is absorbed into the running turn. The model reads it with the next tool result; the running tool is not interrupted.
     - While the model writes its final answer, the CLI runs the message as a follow-on turn straight after the first `result`.
@@ -356,3 +356,40 @@ WPF and Web show it as a short notice above the input box, for example "Stopped.
 - **Focus answers sent while S runs or has a queue** show `Queued (<n> ahead)` on their items in the Focus panel, in WPF and Web. The items stay in the queued state until their turn starts. They are not counted as answered until then.
 - **The live row** keeps its `N queued` count (FR.12.29). Clicking it scrolls to the strip.
 - **Protocol.** The daemon keeps the queue per session and publishes changes as `session.queue.changed`, with methods to read the queue and to remove, send now, deliver or discard an item. The methods are web-callable, so Tessyn Web has the same strip. The names and shapes go into `docs/refactoring/tdcp-spec.md` once these requirements are accepted.
+
+## Additions (Messages join a running streaming turn, 2027-01-02) — accepted (A14 and A15, 2027-01-02)
+
+Decisions: A14 of the session "Separating session output" and the Architect's message of the same day about the strip.
+
+| Existing | Amended by | Change |
+|---|---|---|
+| FR.12.38, FR.12.39, FR.12.40 The queue strip (rows of `send_to_session` messages and worker results, queued or held) | FR.12.42 | Messages between sessions are not listed. |
+| FR.12.40 Send now ("an ordinary Send still queues. Only Send now injects") | FR.12.41 | In Streaming Mode the message joins the running turn by itself. |
+| FR.12.40 Send now (an injected message leaves the queue when it is written) | FR.12.41 | It is kept until the CLI confirms it. |
+| FR.12.40, FR.23 Focus answers (`Queued (<n> ahead)` until their turn starts) | FR.12.41 | In Streaming Mode they join the running turn and count as answered then. |
+| FR.15.3 Async mailbox, `send_to_session` | FR.12.41 | A worker's message that joined the running turn of a session above it gets no result back. |
+| FR.19.11, FR.19.13 Headless turns serialise with the running turn | FR.12.41 | The messages listed there join it instead. |
+
+**FR.12.41 — Messages join a running streaming turn.** While S's turn runs in its live Persistent Session Process (Streaming Mode, FR.19), a waiting message is written into that turn without a click, as **Send now** does it (FR.12.40). Nothing is stopped; the model reads it at its next step.
+- **What joins:**
+  - a message typed in WPF or Tessyn Web;
+  - Focus answers (FR.23);
+  - a message a worker of S, at any depth, sends up to S with `send_to_session`;
+  - worker results and elevated-run outcomes (Mailbox Deliveries, FR.15.3, FR.15.19).
+- **What still waits for its own turn:**
+  - a task a supervisor sends down to S: the supervisor needs the answer of that turn;
+  - a schedule or a delayed send (FR.14), a Telegram message (FR.21), a turn resumed after a restart (FR.36), items held by a Stop;
+  - a slash command, a message sent with Auto-Compact or as a new branch;
+  - every message while a profile switch is queued for S: it is meant for the new profile.
+- **When it can't join** (a one-shot turn, the Codex engine, a compaction, a turn that is still starting) the message waits in the queue. It is tried again every second while S's streaming turn runs.
+- **Order.** Messages that join keep the order in which they arrived. They pass the ones that wait.
+- **Transcript.** As for Send now: `(sent during the turn)`, or the `[Sent now]` line for a typed message.
+- **A worker's message** names the worker and its id to the model, and says that the turn's answer is not sent back. The worker's `send_to_session` returns `Delivered into the running turn of '<S>'` (wait), or nothing further comes back (async).
+- **Nothing is lost.** This holds for Send now too. Until the CLI echoes the message, its journal record (FR.36.1) stays and the message counts as not delivered:
+  - the daemon stops or crashes: the message is sent after the restart, like a queued one;
+  - the process dies, or the turn ends without the echo: the message goes back to the front of the queue and runs as its own turn. A SYSTEM line says so. In the rare case that the model had read it, it reads it twice;
+  - Stop: the message is listed as not sent, and its Focus items reopen with their answers.
+
+**FR.12.42 — The strip lists no messages between sessions.** `send_to_session` messages and worker results are never listed in the queue strip, queued or held, in WPF or Tessyn Web. Sessions coordinate on their own.
+- They are still queued, held and delivered as before. Stop still cancels or holds them, and its transcript line still names them.
+- The positions of Focus answers (`Queued (<n> ahead)`) still count them.

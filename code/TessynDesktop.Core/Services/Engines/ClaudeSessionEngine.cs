@@ -171,9 +171,8 @@ public sealed class ClaudeSessionEngine : ISessionEngine
 	}
 
 	/// <inheritdoc />
-	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default) =>
-		_streamingManager.InjectAsync(node.NodeId, text, cancellationToken, onUnconfirmed: () => _files.AppendMessage(node.FileName,
-			Constants.SessionFile.RoleSystem, string.Format(Constants.Stop.SentNowUnconfirmedFormat, TurnQueueTexts.FirstLine(text))));
+	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, InjectionCallbacks? callbacks = null, CancellationToken cancellationToken = default) =>
+		_streamingManager.InjectAsync(node.NodeId, text, callbacks, cancellationToken);
 
 	/// <inheritdoc />
 	public void SendCorrection(SessionNodeModel node, TurnSettings settings, string prompt)

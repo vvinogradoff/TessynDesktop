@@ -159,7 +159,7 @@ public sealed partial class CodexSessionEngine : ISessionEngine, INativeCompacti
 		new CodexTurnPreparation(await _config.BuildAsync(node).ConfigureAwait(false));
 
 	/// <summary>Codex has no injection into a running turn (FR.12.40, FR.33.12): the caller falls back to stop-and-send.</summary>
-	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, CancellationToken cancellationToken = default) =>
+	public Task<bool> TryInjectAsync(SessionNodeModel node, string text, InjectionCallbacks? callbacks = null, CancellationToken cancellationToken = default) =>
 		Task.FromResult(false);
 
 	/// <summary>Never called: <see cref="IsAlive"/> is always false, so no headless turn is redirected into a live process (FR.19.13).</summary>
